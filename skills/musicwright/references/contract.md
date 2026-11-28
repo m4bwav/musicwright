@@ -33,7 +33,14 @@ Take lines: `{"type": "take", "date", "take", "file", "route", "recipe", "model"
 "caption", "lyrics", "duration_s", "bpm", "key", "params", "host", "measure"}`.
 
 Verdict lines: `{"type": "verdict", "date", "take", "file", "verdict": "keep|reject|maybe",
-"note", "by"}`. A take can have several verdicts; the latest wins.
+"note", "by"}`. A take can have several verdicts; the latest wins. A `by` starting with
+`agent`, `model` or `rule` marks a default, which `mw.py slots` never counts as a pick.
+
+## slots.json (optional)
+
+`{"slots": {"<slot>": {"candidates": ["<take>", ...], "default": "<take>"}}}`: one entry per
+sound the game or film needs. A slot is picked when exactly one candidate's latest verdict is a
+person's keep; `mw.py slots --ship` copies it to `out/<slot>.<ext>`.
 
 ## Studio (`MUSICWRIGHT_HOME`, default `~/.musicwright`)
 
