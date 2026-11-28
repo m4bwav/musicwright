@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.47 (2026-11-28)
+
+- musicwright-game `references/adaptive.md`, live sequencer: start values for an adaptive mix (intensity smoothing 1 s up and 2.5 s down, stance switch at 0.5 up and 0.25 down, fight-layer gain ramp, fresh gain buses per piece) from the kevintngo repo harvest (lumenwake, MIT; parameters only).
+
 ## 0.1.46 (2026-11-23)
 
 - `mw.py gen` warns when a lyric section tag names an instrument or a voice the caption does not, or a vocal tag sits under an instrumental caption. Warning only.

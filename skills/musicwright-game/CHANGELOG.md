@@ -2,7 +2,15 @@
 
 Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with the reason. Reasons cite findings in [RESEARCH.md](RESEARCH.md) (`R-`), lessons in [LEARNINGS.md](LEARNINGS.md) (`L-`), and test runs in [TESTS.md](TESTS.md) (`T-`). State in `evergreen.json`. Protocol: MAINTENANCE.md.
 
-Entry shape: `### C-20261105-9 · 2026-11-05 · State-change delay before switching music
+Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
+
+### C-20261128-1 · 2026-11-28 · Adaptive-mix start values for the live sequencer
+- because: harvest: kevintngo repo harvest 2026-11-28 (id kevintngo-audio; github.com/kevintngo/lumenwake, MIT: parameters only, nothing copied)
+- files: references/adaptive.md (Live code sequencer)
+
+Asymmetric smoothing of the intensity value, two-threshold stance switch, fight-layer gain ramp, fresh gain buses per piece, and a note on a 0.5 s scheduling window. Numbers were read from code, not judged by ear.
+
+### C-20261105-9 · 2026-11-05 · State-change delay before switching music
 - because: R-20261105-4
 - files: references/adaptive.md (Techniques)
 
@@ -50,7 +58,6 @@ Reverses "quantised to the beat". Quantising stays as a choice.
 - files: SKILL.md, references/adaptive.md, loops.md, unity.md, interactive.md (new)
 - Added and narrowed as the notes rank. Not applied: Sweet's immediate stingers, which reverse current guidance and wait on the owner. Not built yet: a chord check at the seam, a landmark check, `seam` tested on OGG.
 
-### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 ### C-20261023-3 · 2026-10-23 · Seam ratio wording matches the code
 - because: decisions 2026-10-23-listening-checks (bug list)
