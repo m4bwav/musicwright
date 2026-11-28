@@ -41,6 +41,7 @@ pointing at ffmpeg). Hosts: `MUSICWRIGHT_COMFYUI` (comma list, default `http://1
 | `analyze <files>` | tempo, beats, key estimate, tuning against A440 (cents, spread, trend), repetition share, harmonic change rate; files after the first report `cents_from_first`; flags OFF-A440, DRIFT, TUNING-GAP (librosa; prints the `uv run` line when it is missing) | `--sections` alone, a count, or tags `"Intro\|Verse\|Outro"`: section start and end in seconds and bars; `--bpm N` is an expected tempo (librosa `start_bpm`); `key_ends` gives the key of head and tail on files of 9 s or more |
 | `verdict <take> keep\|reject\|maybe` | append the listener's verdict to the ledger and `<studio>/verdicts.jsonl` with the take's recipe | `--note --by` |
 | `ledger [dir]` | takes with recipes and verdicts; lists unjudged takes | |
+| `slots [dir]` | the slots in `slots.json`, each with its candidates and latest verdicts: picked (one person's keep), waiting for ears, several keeps, no candidates; a keep `--by agent`, `model` or `rule` is a default, not a pick | `--ship` copies picks to `out/<slot>.<ext>`, exit 1 while any slot waits |
 | `note taste\|lesson\|recipe\|idea "<text>"` | append a dated line to the studio notes | `--source` |
 
 Recipes live in [recipes.json](recipes.json); loudness presets in [loudness.json](loudness.json).

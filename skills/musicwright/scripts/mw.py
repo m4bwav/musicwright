@@ -32,6 +32,7 @@ Commands
   transcribe audio to MIDI and notation (librosa pyin for one instrument, basic-pitch for several)
   verdict  record a listener's keep/reject/maybe with notes, copied to the studio
   ledger   list a project's takes with recipes and verdicts
+  slots    sound slots (slots.json) with candidate takes; a slot ships only a take a person kept
   note     append a taste note, lesson or recipe to the studio
 """
 import random
@@ -59,7 +60,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notation  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.1.46"
+VERSION = "0.1.47"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -2225,6 +2226,61 @@ def cmd_ledger(a):
     return {"ok": True, "ledger": str(led), "takes": takes, "unjudged": [t["take"] for t in takes if not t["verdicts"]]}
 
 
+AGENT_BY = ("agent", "model", "rule")
+
+
+def _slot_status(name, slot, latest):
+    cands = list(slot.get("candidates") or [])
+    keeps = [c for c in cands if latest.get(c, {}).get("verdict") == "keep"
+             and not str(latest[c].get("by") or "").lower().startswith(AGENT_BY)]
+    row = {"slot": name, "candidates": cands, "default": slot.get("default"),
+           "verdicts": {c: latest[c]["verdict"] for c in cands if c in latest}}
+    if not cands:
+        row["status"] = "no candidates"
+    elif len(keeps) == 1:
+        row.update(status="picked", pick=keeps[0])
+    elif len(keeps) > 1:
+        row.update(status="several keeps", keeps=keeps)
+    else:
+        row["status"] = "waiting for ears"
+    return row
+
+
+def cmd_slots(a):
+    d = Path(a.dir).resolve()
+    sf = d / "slots.json"
+    if not sf.is_file():
+        raise MwError(f"no slots.json in {d}: write {{\"slots\": {{\"<slot>\": {{\"candidates\": [\"<take>\", ...], \"default\": \"<take>\"}}}}}}")
+    slots = json.loads(sf.read_text(encoding="utf-8")).get("slots") or {}
+    led = find_ledger(d)
+    rows = read_jsonl(led) if led and led.exists() else []
+    files = {r.get("take"): r.get("file") for r in rows if r.get("type") == "take"}
+    latest = {}
+    for r in rows:
+        if r.get("type") == "verdict":
+            latest[r.get("take")] = r
+    table = [_slot_status(n, s, latest) for n, s in slots.items()]
+    shipped = []
+    if a.ship:
+        od = d / "out"
+        od.mkdir(exist_ok=True)
+        for row in table:
+            if row["status"] != "picked":
+                continue
+            src = Path(files.get(row["pick"]) or "")
+            if not src.is_file():
+                row["status"] = "pick has no file"
+                continue
+            dst = od / f"{slug(row['slot'])}{src.suffix}"
+            shutil.copyfile(src, dst)
+            shipped.append({"slot": row["slot"], "take": row["pick"], "file": str(dst)})
+    waiting = [r["slot"] for r in table if r["status"] != "picked"]
+    return {"ok": not (a.ship and waiting), "slots": table, "picked": len(table) - len(waiting),
+            "waiting": waiting, "shipped": shipped,
+            "reading": "a slot ships only a candidate a person kept (a keep --by agent/model/rule is a default, not a pick); "
+                       "the default is what to play first, never what ships"}
+
+
 NOTE_FILES = {"taste": "taste.md", "lesson": "lessons.md", "recipe": "recipes.md", "idea": "ideas.md"}
 
 
@@ -3454,6 +3510,11 @@ def build_parser():
     s = sub.add_parser("ledger", help="list takes, recipes and verdicts")
     s.add_argument("dir", nargs="?", default=".")
     s.set_defaults(fn=cmd_ledger)
+
+    s = sub.add_parser("slots", help="sound slots with candidate takes: which a person picked, which wait; --ship copies picks to out/")
+    s.add_argument("dir", nargs="?", default=".")
+    s.add_argument("--ship", action="store_true", help="copy each picked take to out/<slot>; fails while any slot waits")
+    s.set_defaults(fn=cmd_slots)
 
     s = sub.add_parser("note", help="append to the studio notes")
     s.add_argument("kind", choices=sorted(NOTE_FILES))

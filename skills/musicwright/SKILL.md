@@ -65,8 +65,14 @@ Most requests run generate, then one of produce, game or score.
    [listening.md](references/listening.md#log-sound-tests-with-askwright)). Without it, ask in chat.
 4. Record what they say: read the answers (`ask.py read <dir>/ask`), then `mw.py verdict <take>
    keep|reject|maybe --note "<their words>"` for each. It goes to the project ledger and the
-   studio, where musicwright-curate turns verdicts into taste.
+   studio, where musicwright-curate turns verdicts into taste. Your own preference is a default,
+   not a pick: record it with `--by agent`, never as a plain keep.
 5. Re-roll or change one knob at a time (musicwright-generate's cheat-sheet), then finish.
+
+A set of sounds (every cue of a game, every footstep surface) gets a `slots.json` in the project:
+`{"slots": {"<slot>": {"candidates": ["<take>", ...], "default": "<take>"}}}`. `mw.py slots`
+shows which slots a person picked, which still wait for ears and which have two keeps;
+`mw.py slots --ship` copies each picked take to `out/<slot>` and fails while any slot waits.
 
 ## Step 4: finish and hand over
 
