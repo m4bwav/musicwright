@@ -627,6 +627,35 @@ class Studio(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(led["unjudged"], ["boss_s22"])
 
+    def test_slots_ship_only_a_person_s_pick(self):
+        d = TMP / "proj_slots"
+        run("new", d, "--name", "Sfx", "--use", "game-cue")
+        names = ["step_a", "step_b", "door_a", "door_b", "bell_a", "bell_b"]
+        for n in names:
+            f = d / "takes" / f"{n}.wav"
+            f.write_bytes(b"RIFF" + n.encode())
+            mw.append_jsonl(d / "ledger.jsonl", {"type": "take", "date": mw.now(), "take": n, "file": str(f.resolve())})
+        (d / "slots.json").write_text(json.dumps({"slots": {
+            "step": {"candidates": ["step_a", "step_b"], "default": "step_a"},
+            "door": {"candidates": ["door_a", "door_b"], "default": "door_b"},
+            "bell": {"candidates": ["bell_a", "bell_b"]}, "horn": {"candidates": []}}}), encoding="utf-8")
+        run("verdict", d / "takes" / "step_a.wav", "reject", "--by", "tester")
+        run("verdict", d / "takes" / "step_b.wav", "keep", "--by", "tester")
+        run("verdict", d / "takes" / "door_b.wav", "keep", "--by", "agent")
+        run("verdict", d / "takes" / "bell_a.wav", "keep")
+        run("verdict", d / "takes" / "bell_b.wav", "keep")
+        code, r = run("slots", d)
+        self.assertEqual(code, 0)
+        st = {s["slot"]: s["status"] for s in r["slots"]}
+        self.assertEqual(st, {"step": "picked", "door": "waiting for ears", "bell": "several keeps", "horn": "no candidates"})
+        self.assertEqual(r["slots"][0]["pick"], "step_b")
+        code, r = run("slots", d, "--ship")
+        self.assertEqual(code, 1)
+        self.assertEqual(r["waiting"], ["door", "bell", "horn"])
+        self.assertEqual([s["slot"] for s in r["shipped"]], ["step"])
+        self.assertEqual((d / "out" / "step.wav").read_bytes(), b"RIFFstep_b")
+        self.assertFalse((d / "out" / "door.wav").exists())
+
     def test_verdict_on_unknown_take_still_records(self):
         d = TMP / "proj_unknown"
         run("new", d, "--name", "x", "--use", "song")

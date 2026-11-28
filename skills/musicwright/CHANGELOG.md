@@ -10,4 +10,9 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · mw.py arrange and reverb; .mws p
 ### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261128-1 · 2026-11-28 · mw.py slots: sound slots with candidates and a person's pick (0.1.47)
+- because: user request (harvest of a game's sound-slot table with a human pick gate, ideas only)
+- files: scripts/mw.py (slots), SKILL.md (Step 3, slots paragraph), references/contract.md (slots.json, agent keeps), references/cli.md (slots row)
+- New command; a keep recorded --by agent/model/rule is a default and never ships.
+
 Older entries: [ai-docs/changelog-archive/musicwright.md](../../ai-docs/changelog-archive/musicwright.md).
