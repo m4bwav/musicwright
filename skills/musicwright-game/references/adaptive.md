@@ -119,9 +119,12 @@ When the music is played by code (WebAudio oscillators or samples scheduled at r
 
 - **Pick it** for small web or jam games with no audio files, or when game state should drive tempo or key, not only layers.
 - **Write notes as scale degrees**, not pitches: one function maps degree to frequency through the current scale, so a mode change re-tunes the whole song. In minor, raise the 7th over the V chord.
-- **Schedule ahead**: a timer fills the next 100-200 ms of notes on the audio clock; never time notes with the frame loop.
+- **Schedule ahead**: a timer fills the next 100-200 ms of notes on the audio clock; never time notes with the frame loop; a longer window (one shipped web action RPG uses 0.5 s) survives a stalled tab better at the cost of slower reaction, so keep state changes on gains, not on already-queued notes.
 - **Tempo from state**: base bpm + k x progress, capped; fixed tempos for title and finale.
 - **Layers by threshold**: pad, arpeggio and extra voices enter as progress passes set values.
+- **Smooth the intensity value, rise fast and fall slow**: follow combat "heat" with about 1 s up and 2.5 s down, so one stray hit does not start the fight music and a lull does not drop it.
+- **Switch with two thresholds**: enter the fight stance at heat 0.5 and leave at 0.25; one threshold flickers. Ramp the fight layer's gain across heat 0.15 to 0.75 so it is heard before the switch, and ignore gain changes under 0.02.
+- **New gain buses per piece**: a new piece (biome, boss) gets fresh buses and the old ones fade and are retired over about 0.12 s, so no voice from the last piece hangs on. Start values read from the same game's code (harvest kevintngo-audio, 2026-11-28), not measured by ear.
 - **Change mode on a bar line only** (for example minor to its parallel major at half progress), with a short run or glissando to carry it.
 - **Stingers and pitched SFX read the live scale**: take notes from a pentatonic of the current mode so they always fit.
 
