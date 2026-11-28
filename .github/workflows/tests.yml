@@ -30,7 +30,7 @@ jobs:
       - name: ffmpeg (Ubuntu, static build; apt if the download fails)
         if: runner.os == 'Linux'
         timeout-minutes: 10
-        run: curl -fsSL --max-time 180 https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz -o /tmp/ff.tar.xz && tar -xJf /tmp/ff.tar.xz -C /tmp && echo "$(ls -d /tmp/ffmpeg-n9.0-*/bin)" >> "$GITHUB_PATH" || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+        run: curl -fsSL --max-time 180 https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz -o /tmp/ff.tar.xz && tar -xJf /tmp/ff.tar.xz -C /tmp && echo "$(ls -d /tmp/ffmpeg-n9.1-*/bin)" >> "$GITHUB_PATH" || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
       - name: ffmpeg (macOS, Homebrew)
         if: runner.os == 'macOS'
         run: brew install ffmpeg
@@ -64,7 +64,7 @@ jobs:
       - name: ffmpeg and librosa
         timeout-minutes: 15
         run: |
-          curl -fsSL --max-time 180 https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-linux64-gpl-9.0.tar.xz -o /tmp/ff.tar.xz && tar -xJf /tmp/ff.tar.xz -C /tmp && echo "$(ls -d /tmp/ffmpeg-n9.0-*/bin)" >> "$GITHUB_PATH" || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
+          curl -fsSL --max-time 180 https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.1-latest-linux64-gpl-9.1.tar.xz -o /tmp/ff.tar.xz && tar -xJf /tmp/ff.tar.xz -C /tmp && echo "$(ls -d /tmp/ffmpeg-n9.1-*/bin)" >> "$GITHUB_PATH" || { sudo apt-get update -q && sudo apt-get install -y -q ffmpeg; }
           python -m pip install librosa soundfile
       - name: mw.py tests with librosa
         env:
