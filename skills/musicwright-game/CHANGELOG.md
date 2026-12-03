@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261202-1 · 2026-12-02 · Stinger playback fields in the implementation check (0.1.48)
+- because: technique harvest leftovers (RimWorld sound defs, local study, ideas only; deferred as not edited in the first run)
+- files: references/interactive.md (Implementation check)
+- Stingers and layers hand over with no-repeat pools, voice cap 1, fade seconds and mute on pause. Triggers unchanged, so evals were not re-run.
+
 ### C-20261128-1 · 2026-11-28 · Adaptive-mix start values for the live sequencer
 - because: harvest: kevintngo repo harvest 2026-11-28 (id kevintngo-audio; github.com/kevintngo/lumenwake, MIT: parameters only, nothing copied)
 - files: references/adaptive.md (Live code sequencer)

@@ -79,6 +79,7 @@ Decide first whether it is **local** or **global**. A local stinger shares the t
 - Hook a marked placeholder first, then the real asset. Sketch in the engine early.
 - Lowercase filenames with exact case, one rule for marking a final version.
 - Log each state change and music switch in a play session, then read the log for flip-flops, missing cues and late changes. For an agent, this stands in for ears.
+- Hand each stinger and layer over with its playback fields: a pool of takes with no-repeat, a voice cap (1 for stingers, so two triggers never stack), fade in and out in seconds, and mute on pause. One shipped game sets these on every sustained sound.
 - Budget: minutes = allowed size / bitrate. Each layer takes a voice, so reserve voices.
 - Mix against effects: music premixed alone gets buried. If temporary effects or dialogue exist, compare with `mw.py mixcheck` and keep dense music out of their band.
 - Real-time filters: low-pass near death, high-pass on a long jump. Keep music out of 3D positioning unless it is in the world; a placed snare can be taken for gunfire.
