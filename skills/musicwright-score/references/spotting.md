@@ -69,6 +69,8 @@ cutting follows the beat, the bar or the phrase before matching cuts to the grid
 
 With several hits, try tempos in 0.25 bpm steps around the felt tempo, count how many frames each hit misses the nearest beat, and weight the critical hits. Changing one bar's meter (3/4, 5/4) can put a hit on a downbeat. From one practitioner and one course handout.
 
+For a motion-graphics film whose cues are placed by frame, stretch the track (about 1% is enough) so one beat is a whole number of frames: 130 bpm at 60 fps is 27.69 frames a beat, and rounding each beat of 38 bars to its nearest frame jitters up to 0.46 frames (mean 0.25); at 128.57 bpm a beat is exactly 28 frames and every cue sits on a frame. Compute cue frames from the bar index, never by adding beat lengths, so nothing drifts (R-20261204-1).
+
 ## Movements
 
 Render each movement a few seconds longer than its slot (short renders often fade early), pick

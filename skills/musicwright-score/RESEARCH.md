@@ -46,6 +46,13 @@ Best sources: practitioner scoring texts, delivery specs, tool docs. Noisy: SEO 
 
 ## Findings log
 
+### R-20261204-1 · 2026-12-04 · Whole-frame beat grid for frame-placed cues
+- Finding: a stretch of about 1% that makes a beat a whole number of frames puts every cue exactly on a frame; measured at 130 bpm and 60 fps, nearest-frame rounding over 38 bars jitters at most 0.462 frames (mean 0.248), no drift when cues come from the bar index.
+- Track: practice
+- Sources: technique harvest of Leonxlnx/tastecode-v0.5-launch-film (MIT, method only, its timeline runs 128.57 bpm at 60 fps, 28 frames a beat)
+- Magnitude: 1
+- Applied: C-20261204-1
+
 ### R-20261120-1 · 2026-11-20 · Refresh: video-to-music research, nothing usable locally
 
 - Summary: subject: NarraScore (Feb 2026, global mood anchor + local emotion tracking) and JenBridge (Jun 2026, per-segment scoring joined across scene transitions) are papers, not local tools; JenBridge's segment-then-join design matches the skill's render-movements-and-join advice. Tooling, practice, testing: nothing new.
