@@ -54,6 +54,7 @@ Cue function (Hill, *Scoring the Screen*, ch. 3 and 11):
   on sharp events such as a door slam or a hard cut; softer moments need less. If it must miss, miss
   late: about 100 ms early reads as wrong. A general rule from Karlin and Wright ch. 8, no study cited.
 - Fitting after rendering: cut or repeat at bar lines; time-stretch up to about ±5% before it
+- Whole-frame beats: stretch the track by about 1% so one beat is an exact number of frames (130 BPM at 60 fps: 27.69 frames, stretched 1.1% to 28). Every cut and cue then sits on a frame, with no rounding miss (otherwise up to 0.46 frames, mean 0.25, at those numbers) and no drift. From the tastecode-v0.5-launch-film harvest (Leonxlnx, MIT).
   sounds processed.
 
 Hit style (Hill ch. 13-14): mark each hit `integrated` (played by an instrument already in the
