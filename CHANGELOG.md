@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.49 (2026-12-04)
+
+- musicwright-score `references/spotting.md`: stretch a track about 1% so one beat is a whole number of frames when cues are placed by frame (130 bpm at 60 fps jitters up to 0.46 frames; 128.57 bpm is exactly 28 frames a beat), from the Leonxlnx/tastecode-v0.5-launch-film harvest (MIT, method only).
+
 ## 0.1.47 (2026-11-28)
 
 - musicwright-game `references/adaptive.md`, live sequencer: start values for an adaptive mix (intensity smoothing 1 s up and 2.5 s down, stance switch at 0.5 up and 0.25 down, fight-layer gain ramp, fresh gain buses per piece) from the kevintngo repo harvest (lumenwake, MIT; parameters only).
