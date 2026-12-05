@@ -116,13 +116,7 @@ repeat; three movements of about 3 min crossfaded hold up better.
 
 ## References
 
-- [references/models.md](references/models.md): every model by task, VRAM, ComfyUI support, length, status.
-- [references/acestep.md](references/acestep.md): ACE-Step captions, sections, parameters, failure modes.
-- [references/minimax3.md](references/minimax3.md): MiniMax Music 3's three-heading caption and its quirks.
-- [references/acestep-rest.md](references/acestep-rest.md): the REST server, launch, payloads, cover, repaint, extract.
-- [references/hosted.md](references/hosted.md): Lyria, ElevenLabs, Suno, Udio, Mureka: routes, prices, terms.
-- [references/licences.md](references/licences.md): output rights, disclosure lines, platform rules.
-- [references/style-lora.md](references/style-lora.md): train a style LoRA (Side-Step), check it, use it in ComfyUI.
+Each reference is linked where it applies above. Hosted services (Lyria, ElevenLabs, Suno, Udio, Mureka: routes, prices, terms): [references/hosted.md](references/hosted.md).
 
 ## Maintenance
 
