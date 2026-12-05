@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.50 (2026-12-05)
+
+- musicwright-generate SKILL.md: the References list is one line, since every reference but hosted.md is already linked where it applies (2,541 to under 2,500 tokens). The installed folder (783 KB) and repository (2,816 KB) stay yellow: scripts, ComfyUI nodes and README samples.
+
 ## 0.1.49 (2026-12-04)
 
 - musicwright-score `references/spotting.md`: stretch a track about 1% so one beat is a whole number of frames when cues are placed by frame (130 bpm at 60 fps jitters up to 0.46 frames; 128.57 bpm is exactly 28 frames a beat), from the Leonxlnx/tastecode-v0.5-launch-film harvest (MIT, method only).
