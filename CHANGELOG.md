@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.51 (2026-12-05)
+
+- The size budget counts only what an agent reads. The installed-folder KB row is now "readable markdown in skills/, KB" (.md and .txt under skills/, evals and fixtures excluded; green 500, yellow 800, 389 KB today). Raw installed size, tracked repository size and the largest file under skills/ are info rows: printed, never yellow, red only past an accident ceiling (installed 5 MB, repository 20 MB, any file under skills/ 1 MB). No skill content changed.
+
 ## 0.1.50 (2026-12-05)
 
 - musicwright-generate SKILL.md: the References list is one line, since every reference but hosted.md is already linked where it applies (2,541 to under 2,500 tokens). The installed folder (783 KB) and repository (2,816 KB) stay yellow: scripts, ComfyUI nodes and README samples.
