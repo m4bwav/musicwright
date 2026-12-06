@@ -111,6 +111,7 @@ lessons, recipes and every verdict across projects.
 - [references/listening.md](references/listening.md): reading a sheet, the critique checklist, what to tell the listener.
 - [references/contract.md](references/contract.md): the project folder, `music.json` and ledger fields for other plugins.
 - [references/tools.md](references/tools.md): other skills, MCP servers and DAW bridges, and when to use them.
+- [audio-players.md](https://github.com/m4bwav/wikiwright/blob/master/skills/wikiwright/references/audio-players.md) (wikiwright): demo tracks as inline players on a GitHub README or wiki.
 - [references/recipes.json](references/recipes.json), [references/loudness.json](references/loudness.json): data mw.py reads.
 
 ## Maintenance
