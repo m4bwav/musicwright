@@ -33,6 +33,26 @@ The sheet showed what a text reply would have hidden: the first take slipped a d
 went silent for its last 19 seconds, the third is one clean melodic line. The third is in
 [.github/samples](.github/samples/flute-solo-s63389.mp3) (ACE-Step 1.5 XL, MIT, seed 63389).
 
+## Hear it
+
+Four clips made with `mw.py gen --recipe acestep-xl-sft` (ACE-Step 1.5 XL SFT, MIT weights) on one RTX 5060 Ti. Two takes each, picked with `mw.py mixcheck` and loudness-matched `mw.py preview`, then trimmed to the best stretch with a fade-out. Re-run a command with the same seed for the same take.
+
+**Battle loop** (seed 36380): `--caption "epic orchestral game battle loop, driving taiko drums, staccato strings, brass stabs, choir pads, intense, cinematic, high energy" --bpm 150 --key "D minor"`
+
+https://github.com/user-attachments/assets/0d9d28f9-554f-46ed-a789-7b8bf68f6390
+
+**Calm menu** (seed 36437, bass folded with `mw.py monobass`): `--caption "calm ambient game menu music, soft felt piano, warm synth pads, gentle harp arpeggios, airy, peaceful, lush reverb" --bpm 80 --key "F major"`
+
+https://github.com/user-attachments/assets/f046e483-1dc7-45ac-899b-5cce1a99ee03
+
+**Victory sting** (seed 36478): `--caption "short triumphant victory jingle fanfare, bright brass and glockenspiel, orchestral hit ending, game level complete sting" --duration 12 --bpm 120 --key "C major"`
+
+https://github.com/user-attachments/assets/e857c065-f09f-4295-8d92-2815e44e24aa
+
+**Song with vocals** (seed 36387): `--caption "upbeat indie pop song, female lead vocal, clean electric guitar, bass, punchy drums, catchy chorus, bright modern production" --bpm 110 --key "A major" --lyrics "[Verse] City lights are calling out my name ... [Chorus] We run, we run into the gold ..."`
+
+https://github.com/user-attachments/assets/aaba7fa9-475d-4bd8-876c-78aa652e6b24
+
 ## The skills
 
 | Skill | Job | Tier |
