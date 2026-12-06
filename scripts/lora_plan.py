@@ -2,6 +2,7 @@
 
 Provenance: written fresh by musicwright from the epoch table in the ACE-Step 1.5 LoRA training tutorial
 (docs/en/LoRA_Training_Tutorial.md, commit ca1e85f, read 2026-12-05); harvest item acestep15-docs-training.
+Source: https://github.com/ACE-Music/ACE-Step-1.5/blob/ca1e85fe9430179831e6bc6be790c332190a3866/docs/en/LoRA_Training_Tutorial.md
 Usage: python scripts/lora_plan.py --clips 100 [--minutes-per-epoch 2.0] [--name slide]
 """
 import argparse

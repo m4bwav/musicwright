@@ -1,7 +1,8 @@
 """Lint an ACE-Step 1.5 caption and lyrics before the first render (stdlib).
 
 Provenance: written fresh by musicwright from the prompting advice in the ACE-Step 1.5 musician's guide and
-tutorial (docs/en, commit ca1e85f, read 2026-12-05); harvest item acestep15-docs-prompting. Upstream advice,
+tutorial (docs/en, commit ca1e85f, read 2026-12-05); harvest item acestep15-docs-prompting.
+Source: https://github.com/ACE-Music/ACE-Step-1.5/blob/ca1e85fe9430179831e6bc6be790c332190a3866/docs/en/ace_step_musicians_guide.md Upstream advice,
 not measured here: each warning is a reason to look, not a rule.
 Usage: python promptlint.py --caption "..." [--lyrics-file F] [--recipe acestep-rest] [--cfg 7] [--json]
 """

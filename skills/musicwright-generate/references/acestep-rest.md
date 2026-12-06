@@ -1,5 +1,7 @@
 # ACE-Step REST server
 
+Sources include the ACE-Step 1.5 docs (harvest item acestep15-docs-inference, https://github.com/ACE-Music/ACE-Step-1.5/blob/ca1e85fe9430179831e6bc6be790c332190a3866/docs/en/INFERENCE.md, read 2026-12-05).
+
 The ACE-Step 1.5 repository ships an API server (`acestep-api`, default `http://127.0.0.1:8001`).
 It runs the 2B turbo model with the 5Hz LM planner and offers the tasks ComfyUI core lacks.
 API reference: https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/API.md
