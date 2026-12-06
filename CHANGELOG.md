@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.52 (2026-12-05)
+
+- Harvest of the official ACE-Step 1.5 English docs (commit ca1e85f; upstream advice, nothing generated). style-lora.md: official LoKr defaults and the epoch table (about 500 epochs for about 100 songs; our 100-epoch run was far below it), detector-filled bpm/key, a checkpoint audition step; new `scripts/lora_plan.py`. acestep.md / acestep-rest.md / SKILL.md: `use_cot_caption: false` with hand-written captions, `vocal_language`, `infer_method`, bpm as a +-2 anchor, word-only repaint, cfg ignored on turbo, server defaults (mp3, batch 2), `/v1/init` model switching, DCW and LM fields, caption/lyrics limits; models.md: scragvae alternate VAE. New `skills/musicwright/scripts/promptlint.py` with tests.
+
 ## 0.1.51 (2026-12-05)
 
 - The size budget counts only what an agent reads. The installed-folder KB row is now "readable markdown in skills/, KB" (.md and .txt under skills/, evals and fixtures excluded; green 500, yellow 800, 389 KB today). Raw installed size, tracked repository size and the largest file under skills/ are info rows: printed, never yellow, red only past an accident ceiling (installed 5 MB, repository 20 MB, any file under skills/ 1 MB). No skill content changed.

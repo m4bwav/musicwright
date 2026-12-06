@@ -5,6 +5,8 @@ server. Upstream guide: https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/
 
 ## Caption (ComfyUI `tags`, REST `prompt`)
 
+Hard limits: caption 512 characters, lyrics 4096. `duration` -1 lets the model size a vocal song from its lyrics (ACE-Step 1.5 docs, 2026-12-05).
+
 Dimensions the model reads: style/genre, emotion, instruments, timbre texture, era and
 production, vocal character, speed/rhythm feel, structure hints ("fade-out ending", "slow build").
 
@@ -38,11 +40,14 @@ serene, spacious, contemplative, instrumental
 
 ## Lyrics field (`lyrics`)
 
+Lint before the first render: `python skills/musicwright/scripts/promptlint.py --caption "..." --lyrics-file L --recipe R` (tempo or key in the caption, stacked tag modifiers, stretched vowels, lines outside 6-10 syllables, cfg on turbo).
+
 - Instrumental: `[Instrumental]`, or a section map such as `[Intro - guitar swells]` blank line
   `[Groove - drums enter]` ... `[Outro - fade out]`.
 - Tags the model knows: [Intro] [Verse] [Pre-Chorus] [Chorus] [Bridge] [Outro] [Build] [Drop]
   [Breakdown] [Instrumental] [Guitar Solo] [Piano Interlude] [Fade Out] [Silence]; one modifier
   after a hyphen.
+- Non-English vocals: set `vocal_language` and write the lyrics in that language; a song may mix languages. Stretched vowels ("feeeling") are unreliable: often ignored or mispronounced (ACE-Step 1.5 docs, checked 2026-12-05; upstream advice, untested here).
 - Vocals: 6-10 syllables a line, sections tagged, 50+ languages; stressed syllables on strong
   beats (musicwright-compose: vocabulary.md, "Lyrics that sing").
 - Tags that say who plays carry the arrangement: `[Intro - pad and kick only]`, `[Build - layers
@@ -68,7 +73,8 @@ serene, spacious, contemplative, instrumental
 | planner (clip_name2) | qwen_1.7b_ace15 | 0.6B fast, 4B smarter but crowds a 16 GB card beside the XL DiT |
 | LM cfg_scale | 2.0 | raise to 3 when the caption is ignored |
 | LM temperature | 0.85 | 1.0 for more variety |
-| bpm, keyscale, timesignature | set by brief | 30-300 bpm accepted; extremes unstable; 4/4 most reliable. Set keyscale even when it does not matter to the brief: it cleared major against minor clashes between parts in one user's test (discussion #1268) |
+| bpm, keyscale, timesignature | set by brief | bpm is an anchor, not a click: expect +-2 bpm, so measure (`mw.py pulse`) before lining a take up with other material; common keys (C G D Am Em) hold best. 30-300 bpm accepted; extremes unstable; 4/4 most reliable. Set keyscale even when it does not matter to the brief: it cleared major against minor clashes between parts in one user's test (discussion #1268) |
+| infer_method | ode | ode is deterministic; sde adds variety on a locked seed (REST `--set '{"infer_method":"sde"}'`) (ACE-Step 1.5 docs, checked 2026-12-05; upstream advice, untested here) |
 | duration | 10-600 s | 2-4 min is the stable zone |
 
 ## Control map: change only the wrong level

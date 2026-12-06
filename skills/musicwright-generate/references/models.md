@@ -85,3 +85,5 @@ Checked 2026-11-13 (R-20261113-1). The ACE-Step LoKr route was run 2026-11-14 on
 - Source audio from mixes: Demucs `htdemucs_6s` guitar stem, UVR or MVSep; no slide-specific separator. Bleed is acceptable for a LoRA or timbre model, risky for notes heard bare; sparse recordings (one guitar and a voice) separate best.
 - Rights for a style LoRA on old records: US sound recordings published before 1923 entered the public domain on 1 January 2022, and each later year enters on 1 January 100 years after publication (1925 in 2026). Check each record. Caption in generic style words, never a performer's name; keep a model trained on non-public-domain audio out of anything that may be sold, and disclose AI content where a store asks.
 - Full study with sources: the repository's ai-docs/research/2026-11-13-slide-guitar-study.md.
+
+Alternate VAE: `ACESTEP_VAE_CHECKPOINT=scragvae` (MIT community finetune of the Oobleck VAE, auto-downloads, no GGUF) for a timbre and transient A/B on the REST route; untested here (ACE-Step 1.5 ALT_VAE doc, 2026-12-05).
