@@ -32,3 +32,7 @@ Make 8 new versions of musicwright's "Calm menu" demo (README "Hear it" section)
 
 - The battle demo was redone because one take repeated a 2 s figure, and mixcheck did not catch it. Check repetition with short-lag chroma self-similarity (the 2026-12-05 log has the method). The original menu take is the baseline.
 - Nothing here gets published, so no wiki or README changes are needed.
+
+## Resume (if this prompt runs again)
+
+Read `ai-docs/HANDOFF.md` first. If the eight loops already exist and the askwright set `menu-loops/ask` has answers, do not regenerate. Apply the answers instead: verdicts with `--by` the listener, a re-roll of the slots that were not kept (same chain, fresh seeds; see the 2026-12-05 menu-loops log), and a new page for the replacements only. If it has no answers yet, stop. At the end, update HANDOFF.md and print `Execute ai-docs/plans/2026-12-05-menu-loops-prompt.md`.
