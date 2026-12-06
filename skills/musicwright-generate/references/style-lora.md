@@ -6,6 +6,7 @@ Checked 2026-11-13 (R-20261113-2). Training measured on one run. The first blind
 
 - Clips of at most about 120 s, each with `<clip>.caption.txt`, `<clip>.lyrics.txt` (`[Instrumental]`) and a dataset.json listing them.
 - Every caption starts with a trigger word nobody else uses (`slidesteel`, `fretwood`), then generic style words. Put era and noise words (`1920s, vintage mono 78rpm recording, surface noise`) in the caption so the hiss binds to them, not to the trigger; leave them out at generation time.
+- Fill `bpm`, `keyscale` and `timesignature` from a detector, never from the LM (it makes them up); keep Genre Ratio at 0. The official tutorial says trigger tags have limited effect, so judge style transfer by caption words, not by the trigger alone.
 - Never a performer's name in a caption or file name.
 - Licence tag per set, kept beside the adapter: **sellable** (public-domain recordings, CC0, own recordings) or **personal-only** (anything else). A personal-only adapter never goes into a product that may be sold, and stores that ask get an AI disclosure either way. See [licences.md](licences.md).
 
@@ -18,7 +19,9 @@ python train.py --plain --yes fixed --checkpoint-dir ./checkpoints --model-varia
 python train.py --plain --yes fixed --checkpoint-dir ./checkpoints --model-variant turbo --dataset-dir ./preprocessed_tensors/<name> --output-dir ./lora_output/<name> --adapter-type lokr --epochs 100 --save-every 10 --offload-encoder
 ```
 
-- Measured on a 16 GB RTX 5060 Ti: about 8.9 GB VRAM in use during training, about 2 min per epoch over about 100 clips (so 100 epochs is about 3.3 h). Progress goes to TensorBoard (`lora_output/<name>/runs`), not the console.
+- Measured on a 16 GB RTX 5060 Ti: about 8.9 GB VRAM in use during training, about 2 min per epoch over about 100 clips (so 100 epochs is about 3.3 h). The docs call 16 GB the minimum: long clips can run out of memory, so free VRAM between auto-labelling, preprocessing and training. Progress goes to TensorBoard (`lora_output/<name>/runs`), not the console.
+- Official defaults (ACE-Step 1.5 LoRA tutorial, checked 2026-12-05; vendor advice, not measured here): LoKr dim 64, alpha 128, DoRA on, lr 0.03, gradient accumulation 4, training shift 3.0; about **500 epochs for about 100 songs, 800 for 10-20**. Our first run (100 epochs) was far below that, which may explain L-003. If VRAM runs out, turn on gradient checkpointing or cap clips at 125 s. Plain LoRA on a small set: rank 8-32, alpha twice the rank, dropout 0.1, lr 1e-4, warmup 50-100 steps. `python scripts/lora_plan.py --clips N` prints the epoch count, wall time and checkpoints to audition.
+- Evaluate: audition three checkpoints (about 40%, 70% and 100% of the epochs) on fixed seeds against the base model, blind; the TensorBoard loss should fall steadily without spikes. The REST server also trains (`POST /v1/training/start_lokr` on :8001). Full SFT needs 8 GPUs of 40 GB or more, so it is out of reach here.
 - Checkpoints: `lora_output/<name>/checkpoints/epoch_N_loss_X/lokr_weights.safetensors` (LyCORIS LoKr, keys `lycoris_<decoder module>`; metadata names the algo and targets, by default q/k/v/o projections).
 
 ## Use it in ComfyUI (native nodes, no custom pack)

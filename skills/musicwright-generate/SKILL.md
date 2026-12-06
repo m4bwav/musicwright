@@ -64,7 +64,7 @@ Model details, VRAM and licences: [references/models.md](references/models.md) a
 
 ## Step 3: fish, then lock
 
-1. Fish: 3-6 seeds at the target length (or 120-180 s for long pieces), same caption.
+1. Fish: 3-6 seeds at the target length (or 120-180 s for long pieces), same caption. A short caption leaves more freedom between seeds (explore); a full caption hits a brief.
 2. Look and report (hub Step 3), get a verdict, lock the best seed.
 3. Change **one** knob, re-render the locked seed, compare on matched copies (`mw.py preview`) on an askwright page when `mw.py doctor` reports `askwright` (hub Step 3).
    Then scale up.
@@ -76,7 +76,7 @@ Cheat-sheet (ACE-Step XL):
 
 | Problem | Change |
 |---|---|
-| harsh, brittle | cfg down (7 to 4-5); the default recipe is already 4.5 |
+| harsh, brittle | cfg down (7 to 4-5); the default recipe is already 4.5. cfg only acts on sft/base: on turbo (including `acestep-rest`) lower shift or switch recipe |
 | boring, static | better sections; LM temperature 0.85 to 1.0 (`--set '{"temperature":1.0}'`) |
 | ignores the caption | LM cfg 2 to 3 (`--set '{"lm_cfg":3}'`), or recipe `acestep-xl-sft-classic` |
 | mushy, smeared | shift 3 to 4 |

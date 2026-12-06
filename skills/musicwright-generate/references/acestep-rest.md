@@ -38,9 +38,10 @@ curl http://127.0.0.1:8001/health        # models_initialized false until the fi
 through `GET /v1/audio?path=...`. `mw.py gen --recipe acestep-rest` does all of this.
 
 Text-to-music payload: `prompt` (caption), `lyrics` (`[instrumental]` when none), `audio_duration`,
-`audio_format` (`wav` default, keep it for loops), `batch_size`, `thinking` (LM planner on),
+`audio_format` (server default mp3; mw.py sends wav, keep it for loops), `batch_size` (server default 2, max 8; mw.py sends 1), `thinking` (LM planner on),
 `bpm`, `key_scale`, `use_random_seed` false + `seed`, or `sample_query` for a plain-language
 description the LM turns into caption and lyrics.
+With a hand-written caption send `use_cot_caption: false` (and `use_cot_language: false` with `vocal_language` set): the LM rewrites the caption whenever it is loaded, thinking on or off (ACE-Step 1.5 docs, checked 2026-12-05; upstream advice, untested here).
 
 ## Working from existing audio (`--task`)
 
@@ -53,7 +54,7 @@ description the LM turns into caption and lyrics.
 | `complete` | add a backing band to a single part | base only | `--task complete --src F --track drums,bass` |
 | `extract` | pull one part out of a mix | base only | `--task extract --src F --track vocals` |
 
-Repaint works on 3-90 s per pass; chain passes to extend further. The window edge is soft by default (`chunk_mask_mode` `auto`); when audio outside it must not move, add `--set '{"chunk_mask_mode": "explicit"}'` for a hard mask. Untested here; a check: repaint one window both ways, then `mw.py diff` outside it should be near silent for explicit.
+Repaint can also swap only the words, or turn a verse into a chorus, inside the window while melody and band stay: give the new lyrics for that window (ACE-Step 1.5 docs, checked 2026-12-05; upstream advice, untested here). Repaint works on 3-90 s per pass; chain passes to extend further. The window edge is soft by default (`chunk_mask_mode` `auto`); when audio outside it must not move, add `--set '{"chunk_mask_mode": "explicit"}'` for a hard mask. Untested here; a check: repaint one window both ways, then `mw.py diff` outside it should be near silent for explicit.
 
 Smoothing a join between two takes (upstream suggestion, untested here): `mw.py join a.wav b.wav` with a short crossfade, repaint a 4-8 s window centred on the seam, then `mw.py seam` on the result and listen.
 
@@ -61,6 +62,7 @@ ComfyUI is now the first choice for cover, repaint and extract: in a blind pair 
 
 - Parts (`--track`): woodwinds, brass, fx, synth, strings, percussion, keyboard, guitar, bass, drums,
   backing_vocals, vocals. There is no "flute": use `woodwinds` and say flute in the caption.
+- `POST /v1/init {"model": ..., "slot": 1-3, "init_llm": false}` switches DiT or LM without a restart (slots 2-3 need `ACESTEP_CONFIG_PATH2/3` at start); requests take a `model` field; `GET /v1/models` and `GET /v1/stats` report state. An unset `ACESTEP_LM_MODEL_PATH` plans with the 0.6B LM. With `ACESTEP_API_KEY` set, send a Bearer header or `ai_token` (ACE-Step 1.5 API/INFERENCE docs, checked 2026-12-05; server was down, unverified live).
 - The server loads one DiT at start, named by `ACESTEP_CONFIG_PATH` (default `acestep-v15-turbo`).
   For lego, complete and extract start it with `acestep-v15-base` (2B, 4.8 GB download) or
   `acestep-v15-xl-base` (4B, 20 GB as fp32 shards; needs `ACESTEP_OFFLOAD_TO_CPU=true` on 16 GB).
@@ -71,6 +73,7 @@ ComfyUI is now the first choice for cover, repaint and extract: in a blind pair 
   with it on, servers before PR #1287 (2026-08-16) ignore the source (R-20261017-4).
 - `--cfg`, `--steps`, `--shift` and `--set '{json}'` go into the payload; `--sampler`, `--scheduler`
   and `--planner` do not exist on this route and are listed under `ignored`.
+- Turbo forces guidance to 1.0 (so `--cfg` does nothing) and ignores shift; DCW is on by default for turbo, off for base/sft (`dcw_mode` low/high/double/pix, default double; `dcw_scaler` 0.05, `dcw_high_scaler` 0.02, range 0-0.1). Base/sft levers: `use_adg`, steps 32-64 (64+ best), `cfg_interval_start/end`, `infer_method` ode/sde, custom `timesteps`. LM fields: `lm_cfg_scale` (REST default 2.5), `lm_top_k`, `lm_top_p` 0.9, `lm_negative_prompt`, `lm_repetition_penalty`. `POST /format_input` or `use_format` has the LM rewrite caption and lyrics (same caveat as a hand-written caption) (ACE-Step 1.5 API/INFERENCE docs, checked 2026-12-05; server was down, unverified live).
 - Sheet the result beside the source: check whether it is the new part alone or a mix, and whether
   its notes start in the source's rests (an answer) or on top of its notes (a double).
   `mw.py answer PART --lead SRC` measures it, and `mw.py analyze SRC PART` gives the part's
