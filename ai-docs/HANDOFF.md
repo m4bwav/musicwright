@@ -1,5 +1,9 @@
 # Handoff
 
+## Menu loops waiting on the listener (2026-12-05)
+
+Eight 150 s loops of the Calm menu demo were delivered in the owner's Music folder (`menu-loops/out`, table in RESULTS.md there; [log](log/2026-12-05-230000-menu-loops.md)). The askwright set `menu-loops/ask` asks which to keep, whether any seam is audible, and for notes. Next: `ask.py read` it, then record `mw.py verdict` with `--by` the listener and re-roll any slots that are not kept. Nothing to publish.
+
 ## Style LoRA "fretwood" rejected (2026-11-14)
 
 The owner's acoustic-guitar folder became a personal-only dataset (commercial recordings, never in sold projects): 106 clips, trigger `fretwood`, LoKr on turbo, 50 epochs (loss 1.069 to 1.027). e30 and e50 were installed in ComfyUI with `lora-check`, and 20 same-seed takes went on a blind askwright page. Verdict: rejected, nothing kept (metallic tone, artifacts, near-identical variants; the one pick copied a training melody). Detail lives in the owner's private acoustic-lora README. No retrain without a new plan. Lesson: answers for private datasets live beside the data, so run `ask.py pending` first, never a file search in this repo. The finished chain prompts for the slide and style LoRA runs were archived beside the private datasets, not committed.
