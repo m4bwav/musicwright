@@ -37,9 +37,9 @@ went silent for its last 19 seconds, the third is one clean melodic line. The th
 
 Four clips made with `mw.py gen --recipe acestep-xl-sft` (ACE-Step 1.5 XL SFT, MIT weights) on one RTX 5060 Ti. Two takes each, picked with `mw.py mixcheck` and loudness-matched `mw.py preview`, then trimmed to the best stretch with a fade-out. Re-run a command with the same seed for the same take.
 
-**Battle loop** (seed 36380): `--caption "epic orchestral game battle loop, driving taiko drums, staccato strings, brass stabs, choir pads, intense, cinematic, high energy" --bpm 150 --key "D minor"`
+**Battle loop** (seed 38100, 75 s take, bass folded with `mw.py monobass`; this clip is 28 s from 0:10): `--caption "epic orchestral boss battle theme, heroic brass melody that develops and modulates, soaring string countermelody, taiko and snare drive, choir swells, call-and-response between sections, evolving arrangement, cinematic video game combat music" --sections "Intro - drums and low brass build|Theme A - heroic horn melody|Theme B - strings take the melody, choir enters|Bridge - breakdown, tension rising|Climax - full orchestra restates the theme" --bpm 140 --key "D minor"`
 
-https://github.com/user-attachments/assets/0d9d28f9-554f-46ed-a789-7b8bf68f6390
+https://github.com/user-attachments/assets/7c6d269e-f0cc-4729-a0f4-a79d92367558
 
 **Calm menu** (seed 36437, bass folded with `mw.py monobass`): `--caption "calm ambient game menu music, soft felt piano, warm synth pads, gentle harp arpeggios, airy, peaceful, lush reverb" --bpm 80 --key "F major"`
 
