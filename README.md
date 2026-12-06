@@ -95,8 +95,10 @@ plugins use (folder layout, `music.json`, ledger): [contract.md](skills/musicwri
 
 ## Install
 
+New to this? Start with [Getting started](https://github.com/m4bwav/musicwright/wiki/Getting-Started).
+
 The skills install nothing and spend nothing on their own. ffmpeg, ComfyUI and its model weights, the ACE-Step
-server, FluidSynth and a SoundFont, librosa or basic-pitch for transcription, hosted APIs and DAW bridges are yours to install or pay for; `mw.py doctor` says what is missing.
+server, FluidSynth and a SoundFont ([how to install](https://github.com/m4bwav/musicwright/wiki/Install-FluidSynth)), librosa or basic-pitch for transcription, hosted APIs and DAW bridges are yours to install or pay for; `mw.py doctor` says what is missing.
 
 In Claude Code:
 
@@ -112,7 +114,7 @@ into the agent's skills directory. Keep all seven together, because the siblings
     # macOS / Linux
     for s in musicwright/skills/*/; do ln -s "$PWD/$s" ~/.claude/skills/; done
 
-Needs: Python 3.9+ and ffmpeg. For generating: ComfyUI with ACE-Step 1.5 XL (or MiniMax Music 3) weights, or the
+Needs: Python 3.9+ ([how to install](https://github.com/m4bwav/musicwright/wiki/Install-Python)) and ffmpeg ([how to install](https://github.com/m4bwav/musicwright/wiki/Install-Ffmpeg)). For generating: ComfyUI ([how to install](https://github.com/m4bwav/musicwright/wiki/Install-ComfyUI)) with ACE-Step 1.5 XL (or MiniMax Music 3) weights, or the
 ACE-Step REST server. Optional: librosa for tempo, key, tuning, repetition and sections (`mw.py analyze` prints a one-line `uv run` that needs
 no install). Hosts: `MUSICWRIGHT_COMFYUI` and `MUSICWRIGHT_ACESTEP`, or `config.json` in your studio
 (`MUSICWRIGHT_HOME`, default `~/.musicwright`).
