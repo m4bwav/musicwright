@@ -20,6 +20,7 @@ production, vocal character, speed/rhythm feel, structure hints ("fade-out endin
 - EDM and house captions can sit on one chord for minutes. Adding "evolving sections, varied and moving chord harmony" fixed it in one user's A/B test, while seed, strength and guidance did not (discussion #1268; small sample, not tried here).
 - A chord progression in the caption or lyrics gives no reliable bar-level control, says the maintainer (issue #1277). For exact chords use notation and `mw.py render`, then cover.
 - Leaving an instrument out by asking is unreliable (discussion #1071, one report): name what plays instead.
+- Prose works as well as tags. Upstream's tutorial says the format hardly matters, and all 200 text2music example prompts it ships have prose captions (median about 220 characters). None of them carries a tempo, and none names something to leave out: for no voice, "instrumental" is the word upstream's description parser and planner genre list know, and "no vocals" is in neither. A hosted service's guide that calls prose a mistake, caps a caption at 12 keywords or puts the bpm in the tags is describing its own front end (R-20261208-2; counted in text, not heard).
 
 Examples that a listener kept:
 
@@ -59,6 +60,7 @@ Lint before the first render: `python skills/musicwright/scripts/promptlint.py -
   `mw.py join`, than as a trim of a render that just stops.
 - How much section tags steer is disputed: they helped 3-minute instrumentals, but did not shape
   a 48 s mood arc or a 2-minute loudness curve. Shape short cues in post.
+- How upstream writes tags: in its 200 text2music examples 1,704 of 1,710 section tag lines start with a capital, and beyond the list above they use `[Build-up]` (9 times, `[Build]` 5), `[Instrumental Break]` (34), `[Hook]`, `[Post-Chorus]`, `[Final Chorus]` and free ending tags such as `[Song ends abruptly]`. `[inst]` never appears as a section; the REST server takes it, or `[instrumental]`, to mean an instrumental only when it is the whole lyrics. A hosted guide's all-lowercase tag list is its house style (R-20261208-2; counted in text, not heard).
 
 - Upstream's songwriting skill lists vocal tags such as `[whispered]`, `[falsetto]`, `[raspy vocal]`, `[harmonies]`, says uppercase lines sing harder and parentheses mark background vocals, and keeps matching lines within 1-2 syllables. No results shown; not tried here. A songwriting text disagrees on the last: syllables between stresses barely matter and unmatched lengths carry meaning (Pattison ch. 14, 18). Neither view is tested here.
 
