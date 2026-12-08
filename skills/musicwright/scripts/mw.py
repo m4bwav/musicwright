@@ -49,6 +49,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -2415,6 +2416,7 @@ def graph_acestep_sft_pack(r, caption, lyrics, seed, duration, bpm, key, prefix,
 
 
 GRAPHS = {"acestep15": graph_acestep, "acestep-sft-pack": graph_acestep_sft_pack, "minimax3": graph_minimax3, "stableaudio3": graph_stableaudio3, "yue2": graph_yue2}
+ACE_GRAPHS = ("acestep15", "acestep-sft-pack")
 COMFY_TASKS = ("cover", "repaint", "extract")
 
 
@@ -2658,6 +2660,8 @@ def gen_comfy(a, r, seeds, caption, lyrics, outdir):
             ov[k] = v
     if a.planner:
         ov["clip2"] = a.planner
+    if a.language and r["graph"] in ACE_GRAPHS:
+        ov["language"] = a.language
     jobs, recipe_used, audio = [], None, None
     if a.task:
         if a.dry_run:
@@ -2685,17 +2689,17 @@ def gen_comfy(a, r, seeds, caption, lyrics, outdir):
             raise MwError(f"ComfyUI rejected the graph: {json.dumps(resp['node_errors'])[:600]}")
         jobs.append({"seed": s, "prompt_id": resp["prompt_id"]})
     notes = {}
-    if r["graph"] in ("acestep15", "acestep-sft-pack"):
+    if r["graph"] in ACE_GRAPHS:
         filled = [f"{k} {v}" for k, given, v in (("bpm", a.bpm, recipe_used.get("bpm", 90)),
                                                   ("key", a.key, recipe_used.get("keyscale", "C major"))) if not given]
         if filled:
             notes["filled_in"] = filled
             notes["filled_note"] = "the ACE-Step text encoder needs a tempo and a key, so the recipe's values were sent; pass --bpm and --key to choose them"
     else:
-        ignored = [o for o in ("bpm", "key") if getattr(a, o, None)]
+        ignored = [o for o in ("bpm", "key", "language") if getattr(a, o, None)]
         if ignored:
             notes["ignored"] = ignored
-            notes["ignored_note"] = "this model has no tempo or key input; put them in the caption"
+            notes["ignored_note"] = "this model has no tempo, key or language input; put tempo and key in the caption"
     if a.dry_run:
         return {"ok": True, "dry_run": True, "host": host, "jobs": jobs, "params": recipe_used, **notes}
     base = {"host": host, "queue_before": q, "jobs": jobs, "params": recipe_used, **notes}
@@ -2747,6 +2751,8 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
             payload["bpm"] = a.bpm
         if a.key:
             payload["key_scale"] = a.key
+        if a.language:
+            payload.update({"vocal_language": a.language, "use_cot_language": False})
         if task != "text2music":
             payload["task_type"] = task
             # With the planner on, servers before ACE-Step PR #1287 (2026-08-16) wrote audio codes from the
@@ -2951,6 +2957,8 @@ def cmd_gen(a):
         raise MwError(f"unknown recipe {a.recipe}; choose from {', '.join(sorted(rs))}")
     r = rs[a.recipe]
     check_task(a, r)
+    if a.language and a.language not in ACE_LANGUAGES:
+        raise MwError(f"unknown --language {a.language}; ACE-Step 1.5 takes {', '.join(ACE_LANGUAGES)}")
     if a.no_wait and r["route"] != "comfy":
         raise MwError("--no-wait is for ComfyUI recipes; the REST route waits for each take")
     if a.duration is None:
@@ -2977,6 +2985,8 @@ def cmd_gen(a):
     fn = gen_comfy if r["route"] == "comfy" else gen_rest
     res = fn(a, r, seeds, caption, lyrics, outdir)
     warns = tag_conflicts(caption, lyrics)
+    if r["route"] == "rest" or r.get("graph") in ACE_GRAPHS:
+        warns += language_warnings(lyrics, sent_language(r, res))
     if warns:
         res["warnings"] = res.get("warnings", []) + warns
     if res.get("dry_run"):
@@ -3028,6 +3038,67 @@ def tag_conflicts(caption, lyrics):
                 elif any(re.search(r"\b" + c + r"\b", cap) for c in clash) and not re.search(r"\b" + word + r"\b", cap):
                     warn.append(f"[{tag}] asks for a {word} voice; the caption describes a {clash[0]} one")
     return sorted(set(warn))
+
+
+# harvestwright: comfyui-wiki-acestep https://comfyui-wiki.com/en/tutorial/advanced/audio/ace-step/ace-step-v1 tier - 2026-12-08
+# Written fresh. The codes are the `language` options of ComfyUI's TextEncodeAceStepAudio1.5 node, which are also the
+# REST server's `vocal_language` values (VALID_LANGUAGES in ACE-Step 1.5, MIT); both read 2026-12-08.
+ACE_LANGUAGES = (
+    "ar", "az", "bg", "bn", "ca", "cs", "da", "de", "el", "en", "es", "fa", "fi", "fr", "he", "hi", "hr", "ht", "hu",
+    "id", "is", "it", "ja", "ko", "la", "lt", "ms", "ne", "nl", "no", "pa", "pl", "pt", "ro", "ru", "sa", "sk", "sr",
+    "sv", "sw", "ta", "te", "th", "tl", "tr", "uk", "ur", "vi", "yue", "zh", "unknown")
+# first word of a letter's Unicode name -> what to call the script, and the codes written in it
+LYRIC_SCRIPTS = {
+    "HIRAGANA": ("Japanese kana", ("ja",)), "KATAKANA": ("Japanese kana", ("ja",)), "HANGUL": ("Hangul", ("ko",)),
+    "CJK": ("Chinese characters", ("zh", "yue", "ja")), "CYRILLIC": ("Cyrillic", ("ru", "uk", "bg", "sr")),
+    "ARABIC": ("Arabic script", ("ar", "fa", "ur")), "DEVANAGARI": ("Devanagari", ("hi", "ne", "sa")),
+    "HEBREW": ("Hebrew", ("he",)), "GREEK": ("Greek", ("el",)), "THAI": ("Thai", ("th",)), "BENGALI": ("Bengali", ("bn",)),
+    "TAMIL": ("Tamil", ("ta",)), "TELUGU": ("Telugu", ("te",)), "GURMUKHI": ("Gurmukhi", ("pa",)),
+}
+V1_LANGUAGE_LINE = re.compile(r"\[([A-Za-z]{2,3})\]")  # a line that starts with a code; counted only when in ACE_LANGUAGES
+
+
+def sent_language(r, res):
+    """The lyric language an ACE-Step gen result carries: the ComfyUI graph's `language`, or the REST
+    `vocal_language`. None when the REST planner is left to detect it (no code sent, use_cot_language on)."""
+    if r["route"] != "rest":
+        return (res.get("params") or {}).get("language", "en")
+    sent = res["jobs"][0]["payload"] if res.get("dry_run") else res.get("params") or {}
+    return sent.get("vocal_language") or ("en" if sent.get("use_cot_language") is False else None)
+
+
+def language_warnings(lyrics, language):
+    """Warnings for ACE-Step 1.5 lyrics that disagree with the language code sent beside them.
+
+    The usual ACE-Step 1.5 form is lyrics in their own script under one language code. Guides for ACE-Step V1 say
+    to romanise each line and start it with a code ([zh], [ko]). That form is rare in 1.5's own examples (6 of the
+    200 in examples/text2music at ca1e85f, two with a code alone on a line), not absent, so it is named, not refused.
+    """
+    warn, coded, counts, latin = [], {}, {}, 0
+    for n, line in enumerate((lyrics or "").splitlines(), 1):
+        line = line.strip()
+        m = V1_LANGUAGE_LINE.match(line)
+        if m and m.group(1).lower() in ACE_LANGUAGES:
+            coded.setdefault(m.group(1).lower(), []).append(n)
+            continue
+        for ch in re.sub(r"\[[^\]]*\]", " ", line):
+            if not ch.isalpha():
+                continue
+            script = unicodedata.name(ch, "").split(" ")[0]
+            if script == "LATIN":
+                latin += 1
+            elif script in LYRIC_SCRIPTS:
+                counts[script] = counts.get(script, 0) + 1
+    for code, lines in coded.items():
+        warn.append(f"{len(lines)} lyric line(s) from line {lines[0]} start with [{code}]: a per-line language code is the "
+                    f"ACE-Step V1 form, rare in 1.5's own examples; the usual 1.5 form is the lyrics in their own script with --language {code}")
+    if not counts or language in (None, "unknown") or sum(counts.values()) <= latin:
+        return warn
+    kana = [s for s in ("HIRAGANA", "KATAKANA") if s in counts]  # Japanese mixes kana with Chinese characters
+    name, codes = LYRIC_SCRIPTS[kana[0] if kana else max(counts, key=counts.get)]
+    if language not in codes:
+        warn.append(f"the lyrics are in {name} but the language sent is {language}: pass --language {' or '.join(codes)}")
+    return warn
 
 
 def lyric_words(text):
@@ -3208,6 +3279,7 @@ def build_parser():
     s.add_argument("--duration", type=float, help="seconds; default 120, or the --src length for source tasks")
     s.add_argument("--bpm", type=int)
     s.add_argument("--key", help="e.g. 'A minor', 'D major'")
+    s.add_argument("--language", metavar="CODE", help="ACE-Step: the language the lyrics are in, e.g. ja, ko, zh, es (ComfyUI `language`, REST `vocal_language`); default en in ComfyUI, the planner's guess on REST")
     s.add_argument("--seeds", help="comma separated; default random")
     s.add_argument("--takes", type=int, default=3, help="number of seeds when --seeds is not given")
     s.add_argument("--name", default="take")
