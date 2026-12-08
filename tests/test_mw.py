@@ -492,6 +492,48 @@ class GenDryRun(unittest.TestCase):
         p = d["jobs"][0]["payload"]
         self.assertEqual((p["bpm"], p["key_scale"], p["lyrics"]), (128, "A minor", "[Chorus]\nhey"))
 
+    def test_language_reaches_the_graph_and_the_payload(self):
+        """--language sets ComfyUI's `language` and REST's `vocal_language`; lyrics in another script than the
+        code sent, or in ACE-Step V1's romanised `[zh]` lines, draw a warning (harvest item comfyui-wiki-acestep,
+        https://comfyui-wiki.com/en/tutorial/advanced/audio/ace-step/ace-step-v1)."""
+        ru = "[Verse]\nутро над рекой"  # Cyrillic, made for this test
+        lang = lambda d: [w for w in d.get("warnings", []) if "language" in w]
+        code, d = self.gen("acestep-xl-sft", "--lyrics", ru, "--language", "ru")
+        self.assertEqual(code, 0, d)
+        self.assertEqual(self.node(d["jobs"][0]["graph"], "TextEncodeAceStepAudio1.5")["inputs"]["language"], "ru")
+        self.assertEqual(lang(d), [])
+        code, d = self.gen("acestep-xl-sft", "--lyrics", ru)
+        self.assertEqual(self.node(d["jobs"][0]["graph"], "TextEncodeAceStepAudio1.5")["inputs"]["language"], "en")
+        self.assertEqual(len(lang(d)), 1, d.get("warnings"))
+        self.assertIn("Cyrillic", lang(d)[0])
+        self.assertIn("--language ru", lang(d)[0])
+        code, d = self.gen("acestep-xl-sft", "--lyrics", ru, "--set", '{"language": "uk"}')
+        self.assertEqual(lang(d), [])
+        code, d = self.gen("acestep-xl-sft", "--lyrics", "[Verse]\nwalking home beneath the city light")
+        self.assertEqual(lang(d), [])
+        code, d = self.gen("acestep-xl-sft")  # instrumental
+        self.assertEqual(lang(d), [])
+        code, d = self.gen("acestep-xl-sft", "--lyrics", "[verse]\n[es]camino a casa\n[es]bajo la luz")
+        self.assertEqual(len(lang(d)), 1, d.get("warnings"))
+        self.assertIn("V1 syntax", lang(d)[0])
+        code, d = self.gen("acestep-xl-sft-pack", "--lyrics", ru, "--language", "ru")
+        self.assertEqual(self.node(d["jobs"][0]["graph"], "AceStepSFTTextEncode")["inputs"]["language"], "ru")
+        code, d = self.gen("acestep-rest", "--lyrics", ru, "--language", "ru")
+        p = d["jobs"][0]["payload"]
+        self.assertEqual((p["vocal_language"], p["use_cot_language"]), ("ru", False))
+        self.assertEqual(lang(d), [])
+        code, d = self.gen("acestep-rest", "--lyrics", ru)  # no code sent: the server's planner detects the language
+        self.assertNotIn("vocal_language", d["jobs"][0]["payload"])
+        self.assertEqual(lang(d), [])
+        code, d = self.gen("acestep-rest", "--lyrics", ru, "--language", "ja")
+        self.assertEqual(len(lang(d)), 1, d.get("warnings"))
+        code, d = self.gen("minimax-music3", "--lyrics", ru, "--language", "ru")
+        self.assertEqual(d["ignored"], ["language"])
+        self.assertEqual(lang(d), [])
+        code, d = self.gen("acestep-xl-sft", "--language", "xx")
+        self.assertNotEqual(code, 0)
+        self.assertIn("unknown --language", d["error"])
+
     def test_rest_sends_cfg_steps_and_set_and_names_ignored_options(self):
         code, d = self.gen("acestep-rest", "--cfg", "5", "--steps", "32", "--shift", "2", "--set", '{"use_adg": true}', "--sampler", "euler")
         p = d["jobs"][0]["payload"]

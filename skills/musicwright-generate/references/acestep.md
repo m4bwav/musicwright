@@ -3,6 +3,8 @@
 Applies to the XL models through ComfyUI (`acestep-xl-sft`) and the 2B model through the REST
 server. Upstream guide: https://github.com/ace-step/ACE-Step-1.5/blob/main/docs/en/Tutorial.md
 
+The lyric language rule under "Lyrics field" comes from harvest item comfyui-wiki-acestep (https://comfyui-wiki.com/en/tutorial/advanced/audio/ace-step/ace-step-v1, a guide to ACE-Step V1, read 2026-12-08 beside ComfyUI's 1.5 text encoder; R-20261208-1).
+
 ## Caption (ComfyUI `tags`, REST `prompt`)
 
 Hard limits: caption 512 characters, lyrics 4096. `duration` -1 lets the model size a vocal song from its lyrics (ACE-Step 1.5 docs, 2026-12-05).
@@ -47,7 +49,7 @@ Lint before the first render: `python skills/musicwright/scripts/promptlint.py -
 - Tags the model knows: [Intro] [Verse] [Pre-Chorus] [Chorus] [Bridge] [Outro] [Build] [Drop]
   [Breakdown] [Instrumental] [Guitar Solo] [Piano Interlude] [Fade Out] [Silence]; one modifier
   after a hyphen.
-- Non-English vocals: set `vocal_language` and write the lyrics in that language; a song may mix languages. Stretched vowels ("feeeling") are unreliable: often ignored or mispronounced (ACE-Step 1.5 docs, checked 2026-12-05; upstream advice, untested here).
+- Non-English vocals: write the lyrics in the language's own script and send its code with `mw.py gen --language ja` (one of 50 codes, or `unknown`). It sets `language` on the ComfyUI text encoder, which otherwise sends `en`, and `vocal_language` with `use_cot_language` false on REST, where the planner guesses when no code is sent. `gen` warns when the script and the code disagree. A song may mix languages. Guides to ACE-Step V1 (the 3.5B model) say to romanise each line and start it with a code (`[zh]wo3...`, `[ko]...`): that feeds V1's lyric tokenizer. ComfyUI's 1.5 encoder has no such step and would read the code and the romanised words as the text to sing, so `gen` warns about those lines too (R-20261208-1; read from source, nothing sung or heard here). Stretched vowels ("feeeling") are unreliable: often ignored or mispronounced (ACE-Step 1.5 docs, checked 2026-12-05; upstream advice, untested here).
 - Vocals: 6-10 syllables a line, sections tagged, 50+ languages; stressed syllables on strong
   beats (musicwright-compose: vocabulary.md, "Lyrics that sing").
 - Tags that say who plays carry the arrangement: `[Intro - pad and kick only]`, `[Build - layers
