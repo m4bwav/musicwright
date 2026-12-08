@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.53 (2026-12-07)
+
+- Harvest of the Comfy-Org ACE-Step 1.5 repackage on Hugging Face and ComfyUI's seven ACE-Step 1.5 workflow templates (JSON and file listings only; nothing downloaded or generated). The bundled turbo LoRA workflow and style-lora.md now name the turbo DiT `acestep_v1.5_turbo.safetensors`, the published file (same SHA-256 as upstream's turbo `model.safetensors`), in place of `acestep_v1.5_turbo_bf16.safetensors`: a host that holds the file under the old name needs a rename or `--set`. models.md: template defaults per variant (turbo 8 steps cfg 1, XL SFT 50 steps cfg 7, XL base 50 steps cfg 6, planner settings) and the XL turbo file, which has no recipe. A test keeps the workflow, the documented `mw.py gen` line and the graph `gen` builds in step. Research: musicwright-generate R-20261207-1.
+
 ## 0.1.52 (2026-12-05)
 
 - Harvest of the official ACE-Step 1.5 English docs (commit ca1e85f; upstream advice, nothing generated). style-lora.md: official LoKr defaults and the epoch table (about 500 epochs for about 100 songs; our 100-epoch run was far below it), detector-filled bpm/key, a checkpoint audition step; new `scripts/lora_plan.py`. acestep.md / acestep-rest.md / SKILL.md: `use_cot_caption: false` with hand-written captions, `vocal_language`, `infer_method`, bpm as a +-2 anchor, word-only repaint, cfg ignored on turbo, server defaults (mp3, batch 2), `/v1/init` model switching, DCW and LM fields, caption/lyrics limits; models.md: scragvae alternate VAE. New `skills/musicwright/scripts/promptlint.py` with tests.

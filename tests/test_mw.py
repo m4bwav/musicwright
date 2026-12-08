@@ -292,6 +292,33 @@ class GenDryRun(unittest.TestCase):
         code, d = self.gen("acestep-xl-sft", "--lora", "bad:x")
         self.assertNotEqual(code, 0)
 
+    def test_bundled_turbo_lora_workflow_is_the_documented_graph(self):
+        """The API workflow beside style-lora.md is the graph its `mw.py gen` line builds, and both name the turbo
+        file as Comfy-Org/ACE-Step-1.5 publishes it (file listing read 2026-12-07; harvest item
+        acestep-comfy-workflows, https://huggingface.co/Comfy-Org/ACE-Step-1.5)."""
+        ref = Path(ROOT) / "skills" / "musicwright-generate" / "references"
+        wf = json.loads((ref / "workflows" / "acestep15-turbo-lora.api.json").read_text(encoding="utf-8"))
+        doc = (ref / "style-lora.md").read_text(encoding="utf-8")
+        self.check_links(wf)
+        unet = self.node(wf, "UNETLoader")["inputs"]["unet_name"]
+        self.assertEqual(unet, "acestep_v1.5_turbo.safetensors")
+        self.assertIn('--set "{\\"unet\\":\\"%s\\"}"' % unet, doc)
+        lora = wf["lora1"]["inputs"]
+        code, d = self.gen("acestep-xl-sft", "--set", json.dumps({"unet": unet}), "--steps", "8", "--cfg", "1.0",
+                           "--sampler", "euler", "--scheduler", "simple",
+                           "--lora", "%s:%s" % (lora["lora_name"], lora["strength_model"]))
+        self.assertEqual(code, 0, d)
+        g = d["jobs"][0]["graph"]
+        self.assertEqual(sorted(n["class_type"] for n in wf.values()), sorted(n["class_type"] for n in g.values()))
+        same = {"UNETLoader": ("unet_name", "weight_dtype"), "DualCLIPLoader": ("clip_name1", "clip_name2", "type"),
+                "VAELoader": ("vae_name",), "LoraLoaderModelOnly": ("model", "lora_name", "strength_model"),
+                "ModelSamplingAuraFlow": ("shift", "model"),
+                "KSampler": ("steps", "cfg", "sampler_name", "scheduler", "denoise"),
+                "TextEncodeAceStepAudio1.5": ("cfg_scale", "temperature", "top_p", "top_k", "min_p")}
+        for cls, fields in same.items():
+            for f in fields:
+                self.assertEqual(self.node(wf, cls)["inputs"][f], self.node(g, cls)["inputs"][f], "%s.%s" % (cls, f))
+
     def test_lora_check_matches_keys_and_shapes(self):
         import struct
 

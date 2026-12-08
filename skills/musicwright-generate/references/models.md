@@ -2,7 +2,8 @@
 
 "16 GB" = runs on a 16 GB consumer GPU (measured where marked). ComfyUI: native = core node,
 partner = paid API node, custom = third-party pack. Sources and finding numbers (R-0xx) are in
-ai-docs/research/01-models-landscape.md.
+ai-docs/research/01-models-landscape.md. The ACE-Step 1.5 template paragraph under "ComfyUI audio nodes" is
+from harvest item acestep-comfy-workflows (https://huggingface.co/Comfy-Org/ACE-Step-1.5, read 2026-12-07).
 
 ## Full songs and instrumentals
 
@@ -53,6 +54,14 @@ MiniMax Music 3 (`MiniMaxMusic3TextEncode`, `EmptyMiniMaxMusic3LatentAudio`), St
 LoadAudio, SaveAudio (FLAC), SaveAudioMP3, SaveAudioOpus, TrimAudioDuration, AudioConcat,
 VAEDecodeAudioTiled. Partner: ElevenLabs (no music node), Sonilo (music). No Lyria, Suno or
 Udio nodes. Templates ship for every native model (`audio_*` in the workflow templates).
+
+ACE-Step 1.5 template defaults (seven templates and the Comfy-Org/ACE-Step-1.5 files, read 2026-12-07,
+R-20261207-1): every turbo graph runs 8 steps, cfg 1, euler/simple, shift 3, whether it loads
+`acestep_v1.5_turbo` (4.79 GB), the all-in-one `ace_step_1.5_turbo_aio` checkpoint (10.0 GB, through
+CheckpointLoaderSimple) or `acestep_v1.5_xl_turbo_bf16` (9.97 GB). XL SFT runs 50 steps at cfg 7 and XL base
+50 at cfg 6, both euler/simple, shift 3. Every XL template loads the 4B planner (8.4 GB); the recipes here
+use the 1.7B one beside the XL DiT on 16 GB. Planner settings are cfg 2, temperature 0.85 and top_p 0.9,
+except top_p 1.0 in the XL SFT template. XL turbo has no recipe: no take made with it has been heard here.
 
 ## Measured here
 
