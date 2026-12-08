@@ -2,6 +2,8 @@
 
 Checked 2026-11-13 (R-20261113-2). Training measured on one run. The first blind verdict (2026-11-14, LEARNINGS L-003) found the slide adapter no better than its base model, so nothing here is a recipe.
 
+File names and turbo settings in "Use it in ComfyUI" follow the Comfy-Org repackage and ComfyUI's templates (harvest item acestep-comfy-workflows, https://huggingface.co/Comfy-Org/ACE-Step-1.5, read 2026-12-07; R-20261207-1).
+
 ## Data and captions
 
 - Clips of at most about 120 s, each with `<clip>.caption.txt`, `<clip>.lyrics.txt` (`[Instrumental]`) and a dataset.json listing them.
@@ -28,11 +30,11 @@ python train.py --plain --yes fixed --checkpoint-dir ./checkpoints --model-varia
 
 ComfyUI's LoRA loader already maps `lycoris_*` and `base_model.model.*` keys onto the ACE-Step 1.5 decoder, and its weight adapters include LoKr, so no key conversion is needed. What must match is the **model size**: an adapter trained on turbo (2B, hidden 2048) does not fit the XL files (hidden 2560) and loads nothing. An adapter trained on the XL SFT model fits `acestep_v1.5_xl_sft_bf16` in ComfyUI (360 modules matched, 2026-11-14) and runs on the acestep-xl-sft recipe.
 
-1. Put the DiT it was trained on into `models/diffusion_models`. For turbo, the checkout's `checkpoints/acestep-v15-turbo/model.safetensors` has the same key layout as the ComfyUI repackaged files and loads in UNETLoader as is (copy it as e.g. `acestep_v1.5_turbo_bf16.safetensors`, 4.8 GB).
+1. Put the DiT it was trained on into `models/diffusion_models`. For turbo that is `acestep_v1.5_turbo.safetensors` (4.79 GB): download it from Comfy-Org/ACE-Step-1.5 (`split_files/diffusion_models`) or copy the checkout's `checkpoints/acestep-v15-turbo/model.safetensors` under that name. They are one file (same size and SHA-256 on Hugging Face, 2026-12-07), and ComfyUI's turbo templates load it by that name; `acestep_v1.5_base.safetensors` is the 2B base checkpoint in the same way.
 2. Check and install the adapter:
    `mw.py lora-check <lokr_weights.safetensors> --unet <models/diffusion_models/that file> --install <ComfyUI>/models/loras --name <trigger>_turbo_lokr_eN`
    It reports matched modules, keys ComfyUI will not map and shape mismatches (the wrong model size), and copies only when everything fits.
 3. Generate with the LoRA chained after the UNETLoader (`LoraLoaderModelOnly`, repeat `--lora` to stack):
-   `mw.py gen --recipe acestep-xl-sft --set "{\"unet\":\"acestep_v1.5_turbo_bf16.safetensors\"}" --steps 8 --cfg 1.0 --sampler euler --scheduler simple --lora <file>:1.0 --caption "<trigger>, <style words>" ...`
-   Turbo is distilled: the ACE-Step docs recommend 8 steps; cfg 1.0 is the usual distilled setting and has not been judged here. Sweep strength (0.6, 0.8, 1.0) on fixed seeds and let the listener pick.
+   `mw.py gen --recipe acestep-xl-sft --set "{\"unet\":\"acestep_v1.5_turbo.safetensors\"}" --steps 8 --cfg 1.0 --sampler euler --scheduler simple --lora <file>:1.0 --caption "<trigger>, <style words>" ...`
+   Turbo is distilled: the ACE-Step docs recommend 8 steps, and each of ComfyUI's turbo templates (2B, 2B with the 4B planner, the all-in-one checkpoint, XL turbo) runs 8 steps, cfg 1, euler, simple, shift 3. No listener has judged these settings here. Sweep strength (0.6, 0.8, 1.0) on fixed seeds and let the listener pick.
 4. Or open [workflows/acestep15-turbo-lora.api.json](workflows/acestep15-turbo-lora.api.json) in ComfyUI (API format, the same graph) and change the LoRA name, strength and caption.
