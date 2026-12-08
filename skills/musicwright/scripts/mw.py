@@ -3055,7 +3055,7 @@ LYRIC_SCRIPTS = {
     "HEBREW": ("Hebrew", ("he",)), "GREEK": ("Greek", ("el",)), "THAI": ("Thai", ("th",)), "BENGALI": ("Bengali", ("bn",)),
     "TAMIL": ("Tamil", ("ta",)), "TELUGU": ("Telugu", ("te",)), "GURMUKHI": ("Gurmukhi", ("pa",)),
 }
-V1_LANGUAGE_LINE = re.compile(r"\[([A-Za-z]{2})\](?=\S)")
+V1_LANGUAGE_LINE = re.compile(r"\[([A-Za-z]{2,3})\]")  # a line that starts with a code; counted only when in ACE_LANGUAGES
 
 
 def sent_language(r, res):
@@ -3070,8 +3070,9 @@ def sent_language(r, res):
 def language_warnings(lyrics, language):
     """Warnings for ACE-Step 1.5 lyrics that disagree with the language code sent beside them.
 
-    ACE-Step 1.5 reads lyrics in their own script under one language code. Guides for ACE-Step V1 say to
-    romanise each line and start it with a code ([zh], [ko]); 1.5 has no such syntax and reads the code as text.
+    The usual ACE-Step 1.5 form is lyrics in their own script under one language code. Guides for ACE-Step V1 say
+    to romanise each line and start it with a code ([zh], [ko]). That form is rare in 1.5's own examples (6 of the
+    200 in examples/text2music at ca1e85f, two with a code alone on a line), not absent, so it is named, not refused.
     """
     warn, coded, counts, latin = [], {}, {}, 0
     for n, line in enumerate((lyrics or "").splitlines(), 1):
@@ -3089,8 +3090,8 @@ def language_warnings(lyrics, language):
             elif script in LYRIC_SCRIPTS:
                 counts[script] = counts.get(script, 0) + 1
     for code, lines in coded.items():
-        warn.append(f"{len(lines)} lyric line(s) from line {lines[0]} start with [{code}]: a language code on a romanised line is "
-                    f"ACE-Step V1 syntax; 1.5 takes the lyrics in their own script and one --language {code}")
+        warn.append(f"{len(lines)} lyric line(s) from line {lines[0]} start with [{code}]: a per-line language code is the "
+                    f"ACE-Step V1 form, rare in 1.5's own examples; the usual 1.5 form is the lyrics in their own script with --language {code}")
     if not counts or language in (None, "unknown") or sum(counts.values()) <= latin:
         return warn
     kana = [s for s in ("HIRAGANA", "KATAKANA") if s in counts]  # Japanese mixes kana with Chinese characters
