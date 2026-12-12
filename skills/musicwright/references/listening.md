@@ -37,7 +37,7 @@ sounds like a known song.
   often reads as its relative major or minor). `tuning.cents` is the offset from A440; it matters
   only when something else will play with the take. A high `spread_cents` with no `trend_cents`
   is bends, vibrato or a pitch effect, not drift. `repetition.share` near 1 on a long track means
-  one block keeps coming back: ask the listener whether it feels stuck.
+  one block keeps coming back: ask the listener whether it feels stuck. For a game loop, pick the take with the least short-lag repetition: a take that repeats one 2 s figure passes mixcheck and still fails by ear.
 
 ## Numbers that point at the mix (`mw.py mixcheck`)
 

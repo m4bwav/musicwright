@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.54 (2026-12-12)
+
+- musicwright-generate L-004 and listening.md: caption a game loop as a developing theme with `--sections` and compare takes on short-lag repetition before picking. Because: a "battle loop" demo take that repeated one 2 s figure passed mixcheck and was rejected by ear.
+
 ## 0.1.53 (2026-12-07)
 
 - Harvest of the Comfy-Org ACE-Step 1.5 repackage on Hugging Face and ComfyUI's seven ACE-Step 1.5 workflow templates (JSON and file listings only; nothing downloaded or generated). The bundled turbo LoRA workflow and style-lora.md now name the turbo DiT `acestep_v1.5_turbo.safetensors`, the published file (same SHA-256 as upstream's turbo `model.safetensors`), in place of `acestep_v1.5_turbo_bf16.safetensors`: a host that holds the file under the old name needs a rename or `--set`. models.md: template defaults per variant (turbo 8 steps cfg 1, XL SFT 50 steps cfg 7, XL base 50 steps cfg 6, planner settings) and the XL turbo file, which has no recipe. A test keeps the workflow, the documented `mw.py gen` line and the graph `gen` builds in step. Research: musicwright-generate R-20261207-1.
