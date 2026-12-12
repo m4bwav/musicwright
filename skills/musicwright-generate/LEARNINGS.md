@@ -16,6 +16,14 @@ Write an entry the moment a real signal happens: a user correction, the same err
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-17
 -->
 
+### L-004 · 2026-12-05 · A "battle loop" caption made a 2 s figure on repeat, not a combat track
+- Trigger: a README demo take captioned "battle loop, driving taiko drums, staccato strings, brass stabs, choir pads, intense" (seed 36380) was heard as one 2 s figure repeated; the listener said a battle loop means a full combat track that loops seamlessly, with melody and sections. mixcheck (loudness spread 0.8 LU) flagged nothing.
+- Hypothesis: the word "loop" plus a list of percussive textures asks for an ostinato; with no melody or sections in the caption the model repeats one bar.
+- Rule: for any game "loop" (battle, menu, exploration), caption a developing theme (a melody that develops, a countermelody, call and response) and pass `--sections` (for example Intro|Theme A|Theme B|Bridge|Climax); generate at full length and cut the loop afterwards. Before picking, compare takes on short-lag repetition (chroma self-similarity at a 2 s lag, or `mw.py analyze` repetition.share): mixcheck does not catch repetition.
+- Evidence: rejected take: chroma self-similarity at 2 s lag 3.86, 4 s block variety 0.012; three re-takes at 75 s with a melody caption and sections: 2.1 to 2.8 and 0.020 to 0.044; the most varied (seed 38100) replaced it in the README, 2026-12-05.
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-12-05
+
 ### L-003 · 2026-11-14 · A slide LoKr from 1915-24 Hawaiian 78s did not beat its base model in a blind test
 - Trigger: blind askwright set slide-ab-nov14, six prompts (delta blues, country, Hawaiian waltz, southern rock, swamp blues, western swing), five arms each on the same seed: turbo base, turbo LoKr epoch 20 and 50, XL SFT base, XL SFT LoKr epoch 50 (strength 1.0, 45 s). First picks: XL base 4, XL LoKr 1, none 1. Every turbo arm, adapter or not, was rejected in every prompt. The Hawaiian waltz, the genre the adapter was trained on, failed on all five ("no hint of steel guitar"). XL takes sounded like a fiddle more than a steel guitar in country.
 - Hypothesis: 104 noisy acoustic 78 clips teach era and surface noise more than the instrument's glide; the base model size matters more than the adapter. Loss went flat by epoch 20 on both sizes.
