@@ -64,6 +64,9 @@ Best sources: ai-docs research 00-02 (first pass), ComfyUI releases, the repos n
 
 Newest first. `Track` is subject, tooling, practice, or testing.
 
+### R-20261213-1 · 2026-12-13 · VCSL as a free instrument source for render
+- VCSL (Versilian Community Sample Library) is CC0 1.0 with no credit asked: single-note WAV recordings plus SFZ instruments (orchestral, folk, percussion). Licence file checked 2026-12-02 for sfxwright's rights table; a 2026-12-13 harvest found a project building its instrument notes from it. Magnitude: small (a source pointer for the SoundFont route in references/cli.md).
+
 ### R-20261017-2 · 2026-10-17 · Sheet test on real takes
 - Summary: mw.py sheet on three ACE-Step XL flute takes (2026-10-17) showed one clean solo line, one take with a low drone band from about 20 s, one with a 19 s silent tail; mw.py measure agreed (tail silence, gaps). Confirms the sheet as the agent's ranking signal, with a person's ear as the verdict.
 - Track: testing
