@@ -2,6 +2,10 @@
 
 Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with the reason. Reasons cite findings in [RESEARCH.md](RESEARCH.md) (`R-`), lessons in [LEARNINGS.md](LEARNINGS.md) (`L-`), and test runs in [TESTS.md](TESTS.md) (`T-`). State in `evergreen.json`. Protocol: MAINTENANCE.md.
 
+### C-20261213-1 · 2026-12-13 · spotting.md: accents on a few chosen moments, not every cut
+- because: technique harvest earshot-launch-norms (https://github.com/Leonxlnx/earshot/blob/main/docs/launch-video-sound.md, MIT): across seven measured launch films, hits on cuts were no more frequent than chance. harvestwright: earshot-launch-norms https://github.com/Leonxlnx/earshot/blob/main/docs/launch-video-sound.md tier - 2026-12-13
+- files: references/spotting.md (one line, source comment)
+
 ### C-20261204-1 · 2026-12-04 · Whole-frame beat grid for frame-placed cues
 - because: R-20261204-1
 - files: references/spotting.md (Tempo and hits), RESEARCH.md

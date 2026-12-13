@@ -1,5 +1,7 @@
 # Spotting, hits and ducking
 
+<!-- harvestwright: earshot-launch-norms https://github.com/Leonxlnx/earshot/blob/main/docs/launch-video-sound.md tier - 2026-12-13 -->
+
 ## Spotting notes
 
 One line per cue:
@@ -62,6 +64,8 @@ many stingers on small actions read as mickey-mousing. With generated audio, int
 picking a take whose own accent falls on the hit (the tempo search below); a stinger is an overlaid
 sound from sfxwright. In a `play through` cue under cross-cut action, hit the story turns, not every
 cut.
+In seven measured product launch films, hits landed on picture cuts no more often than chance: put the
+accents on a few chosen moments, not on every cut (earshot, MIT, 2026; an observation, not a standard).
 
 Cutting rhythm (Bordwell, *Film Art*, p. 282): picture and music tempos need not match, and cuts
 can land on phrases rather than beats (about one cut per 5 s over a fast track). Decide whether the

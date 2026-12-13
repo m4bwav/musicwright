@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.55 (2026-12-13)
+
+- musicwright-score spotting.md: accents go on a few chosen moments rather than every cut; in seven measured launch films hits on cuts were no more frequent than chance. Source: Leonxlnx/earshot docs/launch-video-sound.md (MIT), in our words.
+
 ## 0.1.54 (2026-12-12)
 
 - musicwright-generate L-004 and listening.md: caption a game loop as a developing theme with `--sections` and compare takes on short-lag repetition before picking. Because: a "battle loop" demo take that repeated one 2 s figure passed mixcheck and was rejected by ear.
