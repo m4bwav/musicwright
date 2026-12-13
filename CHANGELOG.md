@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.56 (2026-12-13)
+
+- musicwright references/cli.md: the render row names VCSL (CC0, WAV and SFZ) as a free instrument source when no SoundFont is installed. Source: harvest note on Leonxlnx/earshot's note credits, licence as checked for sfxwright.
+
 ## 0.1.55 (2026-12-13)
 
 - musicwright-score spotting.md: accents go on a few chosen moments rather than every cut; in seven measured launch films hits on cuts were no more frequent than chance. Source: Leonxlnx/earshot docs/launch-video-sound.md (MIT), in our words.
