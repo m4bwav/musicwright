@@ -67,6 +67,7 @@ Lint before the first render: `python skills/musicwright/scripts/promptlint.py -
 - How upstream writes tags: in its 200 text2music examples 1,704 of 1,710 section tag lines start with a capital, and beyond the list above they use `[Build-up]` (9 times, `[Build]` 5), `[Instrumental Break]` (34), `[Hook]`, `[Post-Chorus]`, `[Final Chorus]` and free ending tags such as `[Song ends abruptly]`. `[inst]` never appears as a section; the REST server takes it, or `[instrumental]`, to mean an instrumental only when it is the whole lyrics. A hosted guide's all-lowercase tag list is its house style (R-20261208-2; counted in text, not heard).
 
 - Upstream's songwriting skill lists vocal tags such as `[whispered]`, `[falsetto]`, `[raspy vocal]`, `[harmonies]`, says uppercase lines sing harder and parentheses mark background vocals, and keeps matching lines within 1-2 syllables. No results shown; not tried here. A songwriting text disagrees on the last: syllables between stresses barely matter and unmatched lengths carry meaning (Pattison ch. 14, 18). Neither view is tested here.
+- Picking sung takes: screen with `mw.py lyriccheck`, not upstream's Gradio "Auto Score". Its lyric-alignment score reads the model's own cross-attention, the kind of signal 1.5's training rewarded, so the model grades what it learned to raise; REST and ComfyUI do not return it anyway (R-20261215-2; read, not measured).
 
 ## Parameters (ComfyUI graph)
 
