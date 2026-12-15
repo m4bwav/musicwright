@@ -62,7 +62,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.1.56"
+VERSION = "0.1.57"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -2873,16 +2873,23 @@ def turbo_warnings(payload, task):
     if task in BASE_TASKS or (model and "turbo" not in model):
         return []
     warn = []
-    steps = payload.get("inference_steps", 8)
-    shift = float(payload.get("shift", 3.0))
-    cfg = payload.get("guidance_scale")
+    def num(key, default):
+        try:
+            return float(payload.get(key, default))
+        except (TypeError, ValueError):  # a value the server will reject or read its own way: say nothing about it
+            return None
+    steps, shift, cfg = num("inference_steps", 8), num("shift", 3.0), num("guidance_scale", 1.0)
+    if steps is None or shift is None or cfg is None:
+        return []
+    steps = int(steps) if steps == int(steps) else steps
+    continuous = "continuous" in model
     who = model or "the server's default DiT, if it is turbo,"
-    if cfg is not None and float(cfg) != 1.0:
-        warn.append(f"{who} forces guidance to 1.0, so cfg {cfg} does nothing: lower shift or use an sft recipe instead")
-    if steps > 20:
+    if not continuous and cfg != 1.0:
+        warn.append(f"{who} forces guidance to 1.0, so cfg {cfg:g} does nothing: lower shift or use an sft recipe instead")
+    if not continuous and steps > 20:
         warn.append(f"{who} runs at most 20 steps: the server clamps inference_steps {steps} to 20")
-    if "continuous" not in model and (steps != 8 or shift not in TURBO_SHIFTS):
-        warn.append(f"{who} gets {min(steps, 20)} steps at shift {shift:g}, off the 8-step schedules for shift 1, 2 and 3 "
+    if not continuous and (steps != 8 or shift not in TURBO_SHIFTS):
+        warn.append(f"{who} gets {min(steps, 20)} step{'' if min(steps, 20) == 1 else 's'} at shift {shift:g}, off the 8-step schedules for shift 1, 2 and 3 "
                     "that upstream's turbo code snaps custom timesteps to (acestep-v15-turbo-continuous takes shift 1-5); "
                     "untested here, so compare with steps 8 at shift 1, 2 or 3")
     return warn

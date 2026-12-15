@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.57 (2026-12-15)
+
+- musicwright `gen` on acestep-rest warns what a turbo DiT does with the steps, shift and cfg it is sent: guidance forced to 1.0, steps clamped to 20, and schedules only for 8 steps at shift 1, 2 or 3 (turbo-continuous is exempt). Numbers given as strings through `--set` are read as numbers, and a value that is not a number gets no warning. Research: musicwright-generate R-20261215-5.
+
 ## 0.1.56 (2026-12-13)
 
 - musicwright references/cli.md: the render row names VCSL (CC0, WAV and SFZ) as a free instrument source when no SoundFont is installed. Source: harvest note on Leonxlnx/earshot's note credits, licence as checked for sfxwright.

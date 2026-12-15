@@ -589,13 +589,20 @@ class GenDryRun(unittest.TestCase):
         self.assertIn("gets 20 steps at shift 3", w[1])
         w = turbo("--cfg", "5")
         self.assertEqual(len(w), 1, w)
-        self.assertIn("cfg 5.0 does nothing", w[0])
+        self.assertIn("cfg 5 does nothing", w[0])
         self.assertEqual(len(turbo("--shift", "4")), 1)
         self.assertEqual(turbo("--model", "acestep-v15-xl-sft", "--steps", "50", "--cfg", "7"), [])
         self.assertEqual(turbo("--model", "acestep-v15-turbo-continuous", "--shift", "4.5"), [])
         self.assertIn("acestep-v15-xl-turbo gets 12 steps at shift 2.5",
                       turbo("--model", "acestep-v15-xl-turbo", "--steps", "12", "--shift", "2.5")[0])
         self.assertEqual(mw.turbo_warnings({"inference_steps": 50}, "lego"), [])  # base-only tasks run a base DiT
+        # --set may carry numbers as strings, as main accepted before these warnings
+        self.assertIn("gets 12 steps at shift 3", turbo("--set", '{"inference_steps": "12"}')[0])
+        self.assertIn("cfg 4 does nothing", mw.turbo_warnings({"guidance_scale": "4"}, "text2music")[0])
+        self.assertEqual(mw.turbo_warnings({"inference_steps": "many"}, "text2music"), [])
+        self.assertIn("gets 1 step at shift", mw.turbo_warnings({"inference_steps": 1}, "text2music")[0])
+        self.assertEqual(mw.turbo_warnings({"model": "acestep-v15-turbo-continuous", "inference_steps": 40,
+                                            "guidance_scale": 6, "shift": "5"}, "text2music"), [])
 
     def test_rest_sends_cfg_steps_and_set_and_names_ignored_options(self):
         code, d = self.gen("acestep-rest", "--cfg", "5", "--steps", "32", "--shift", "2", "--set", '{"use_adg": true}', "--sampler", "euler")
