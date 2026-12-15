@@ -2638,5 +2638,121 @@ class LyricChecks(unittest.TestCase):
         self.assertFalse(d["ok"])
 
 
+def drum_beat(path, bpm, bars, pattern, jitter_ms=0.0, seed=3, rate=44100):
+    """A drum loop written sample by sample: pitch-dropping sine kick, noise snare with a body, differentiated-noise
+    hat, each hit at its 16-step position plus an offset in ms (and a seeded jitter). The bar starts at 0.25 s."""
+    rng = mw.random.Random(seed)
+    step = 60.0 / bpm / 4
+    x = [0.0] * int((bars * 16 * step + 1.0) * rate)
+    for b in range(bars):
+        for inst, hits in pattern.items():
+            for st, off in hits:
+                i0 = int(round((0.25 + (b * 16 + st) * step + (off + rng.uniform(-jitter_ms, jitter_ms)) / 1000) * rate))
+                if inst == "kick":
+                    ph = 0.0
+                    for i in range(int(0.25 * rate)):
+                        t = i / rate
+                        ph += 2 * mw.math.pi * (50 + 90 * mw.math.exp(-t * 30)) / rate
+                        x[i0 + i] += 0.8 * mw.math.sin(ph) * mw.math.exp(-t * 12)
+                elif inst == "snare":
+                    for i in range(int(0.18 * rate)):
+                        t = i / rate
+                        x[i0 + i] += (0.5 * rng.uniform(-1, 1) * mw.math.exp(-t * 25)
+                                      + 0.3 * mw.math.sin(2 * mw.math.pi * 190 * t) * mw.math.exp(-t * 30))
+                else:
+                    w = [0.0] + [rng.uniform(-1, 1) for _ in range(int(0.05 * rate))]
+                    for i in range(len(w) - 1):
+                        x[i0 + i] += 0.3 * (w[i + 1] - w[i]) * mw.math.exp(-i / rate * 90)
+    peak = max(abs(v) for v in x)
+    with wave.open(str(path), "wb") as w:
+        w.setparams((1, 2, rate, 0, "NONE", ""))
+        w.writeframes(b"".join(int(29000 * v / peak).to_bytes(2, "little", signed=True) for v in x))
+    return str(path)
+
+
+def step_row(band, step):
+    return next(r for r in band["steps"] if r["step"] == step)
+
+
+@NEEDS_FFMPEG
+class Groove(unittest.TestCase):
+    """groove: offsets of kick, snare and hat hits from a grid fitted to the kick, per step of the bar."""
+
+    def test_early_snare_against_the_kick(self):
+        hats = [(k, 0) for k in range(0, 16, 2)]
+        f = drum_beat(TMP / "audio" / "early_snare.wav", 90, 4,
+                      {"kick": [(0, 0), (8, 0)], "snare": [(4, -18), (12, -18)], "hat": hats})
+        code, d = run("groove", f, "--bpm", 90)
+        self.assertEqual(code, 0, d)
+        self.assertEqual(d["anchor"], "low")
+        self.assertAlmostEqual(d["bpm_fitted"], 90, delta=0.05)
+        low, mid, high = d["bands"]["low"], d["bands"]["mid"], d["bands"]["high"]
+        for st in (1, 9):  # the kicks are the grid
+            self.assertAlmostEqual(step_row(low, st)["median_ms"], 0, delta=0.5)
+        for st in (5, 13):  # snare 18 ms early, read in the mid band
+            self.assertAlmostEqual(step_row(mid, st)["median_ms"], -18, delta=1.0)
+            self.assertLess(step_row(low, st)["level_db"], -6)  # its body leaks into low, well under the kick
+        for st in (3, 7, 11, 15):  # hats alone on the off-beat eighths, on time
+            self.assertAlmostEqual(step_row(high, st)["median_ms"], 0, delta=1.0)
+        self.assertAlmostEqual(high["swing_pct"]["eighth"], 50, delta=1.0)
+        self.assertGreater(d["band_delay_ms"]["low"], 0.3)  # the low-pass delay was measured and taken off
+
+    def test_late_kick_swung_sixteenths_and_a_tempo_slightly_off(self):
+        hats = [(k, 25 if k % 2 else 0) for k in range(16)]
+        f = drum_beat(TMP / "audio" / "late_kick.wav", 88.4, 6,
+                      {"kick": [(0, 12), (7, 12), (10, 12)], "snare": [(4, -9), (12, -9)], "hat": hats}, jitter_ms=2)
+        code, d = run("groove", f, "--bpm", 88)
+        self.assertEqual(code, 0, d)
+        self.assertAlmostEqual(d["bpm_fitted"], 88.4, delta=0.1)
+        self.assertEqual([r["step"] for r in d["bands"]["low"]["steps"] if r["level_db"] > -6], [1, 8, 11])
+        # against the kick, 12 ms late: snare 21 ms early, hats 12 ms early on the beat and 13 ms late off it
+        mid, high = d["bands"]["mid"], d["bands"]["high"]
+        self.assertAlmostEqual(step_row(mid, 5)["median_ms"], -21, delta=1.5)
+        self.assertAlmostEqual(step_row(high, 3)["median_ms"], -12, delta=1.5)
+        self.assertAlmostEqual(step_row(high, 4)["median_ms"], 13, delta=1.5)
+        self.assertAlmostEqual(high["swing_pct"]["sixteenth"], 57.4, delta=1.0)  # 50 * (1 + 25 / 169.7)
+        # the same beat read against the snare: the kick is 21 ms late
+        code, d = run("groove", f, "--bpm", 88, "--anchor", "mid")
+        self.assertEqual(code, 0, d)
+        self.assertAlmostEqual(step_row(d["bands"]["low"], 1)["median_ms"], 21, delta=1.5)
+
+    def test_triplet_grid_and_options(self):
+        f = drum_beat(TMP / "audio" / "triplets.wav", 100, 3,
+                      {"kick": [(0, 0), (8, 0)], "hat": [(k, 0) for k in range(16)]})
+        code, d = run("groove", f, "--bpm", 100, "--steps", 12, "--beats", 4)
+        self.assertEqual(code, 0, d)
+        self.assertEqual(d["step_ms"], 200.0)
+        self.assertGreater(d["bands"]["high"]["off_grid"], 0)  # sixteenths fall between triplet steps
+        code, d = run("groove", f, "--bpm", 100, "--steps", 10, "--beats", 4)
+        self.assertIn("multiple", d["error"])
+        self.assertEqual(run("groove", f, "--bpm", 100, "--anchor", "all")[0], 1)
+        code, d = run("groove", f, "--bpm", 100, "--no-bands")
+        self.assertEqual(code, 0, d)
+        self.assertEqual(list(d["bands"]), ["all"])
+        self.assertEqual(d["band_delay_ms"], {})
+
+    def test_silence_fails_soft(self):
+        quiet = lavfi(f"anullsrc=r={RATE}:cl=mono", TMP / "audio" / "groove_quiet.wav", extra=("-t", "2"))
+        code, d = run("groove", quiet, "--bpm", 90)
+        self.assertEqual(code, 1, d)
+        self.assertFalse(d["ok"])
+        self.assertIn("--bpm", d["error"])
+
+
+class GrooveMaths(unittest.TestCase):
+    def test_swing_and_grid_fit(self):
+        import groove
+        step = 0.125  # 120 bpm sixteenths
+        self.assertEqual(groove.swing_pct({0: [0, 0], 1: [step * 1000 / 3] * 2}, step, 1), 66.7)  # triplet swing
+        self.assertEqual(groove.swing_pct({0: [5, 5], 2: [5, 5]}, step, 2), 50.0)
+        self.assertIsNone(groove.swing_pct({0: [0]}, step, 1))
+        times = [0.1 + k * 0.5004 for k in range(12)]
+        ph = groove.beat_phase(times, 0.5)
+        fit = groove.fit_grid(times, 0.5, ph)
+        self.assertAlmostEqual(fit[1], 0.5004, places=5)
+        self.assertEqual(fit[2], 12)
+        self.assertIsNone(groove.fit_grid([0.1, 0.6], 0.5, 0.1))
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

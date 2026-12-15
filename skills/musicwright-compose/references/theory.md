@@ -86,6 +86,11 @@ After DeSantis, *Making Music* ch. 30, 37, 39-40, 42 and 47.
 - Groove is small offsets and accents against parts that stay on the grid: quantise only some
   pieces, accent the first and third sixteenths, push hats late for weight or early for urgency,
   and use ghost notes that lead into the downbeat. An offset is heard only against a part that holds still.
+- The size of a "drunk" feel, measured on records rather than guessed: on 2000-era Detroit hip-hop the
+  snare sits about 9 to 30 ms ahead of the kick's grid, over swung hats, where mid-1990s boom-bap tracks put
+  it on the beat (one maker's measurements on 30 s clips, R-20261215-6). Past that range the groove breaks
+  down. Write such offsets in milliseconds at the tempo, not as a swing percentage, and check a render with
+  `mw.py groove take.wav --bpm N`: it reads each drum's offset per step of the bar against the kick.
 - Choose what fills the space between notes: true silence (dry, short, surgical sounds) or a steady
   bed of noise and ambience (dub techno, downtempo). Say which in the caption, since models default to a wash.
 - A found sound does one of two jobs: an audible signpost to a place, or a hidden layer blended under an
