@@ -555,6 +555,25 @@ class GenDryRun(unittest.TestCase):
         self.assertEqual(code, 0, d)
         self.assertEqual(lang(d), [])
 
+    def test_rest_warns_on_dropped_timesteps_and_unseeded_planner(self):
+        def warned(d, text):
+            return any(text in w for w in d.get("warnings", []))
+        code, d = self.gen("acestep-rest", "--set", '{"timesteps": "0.97,0.5,0"}')
+        self.assertEqual(code, 0, d)
+        self.assertTrue(warned(d, "drops `timesteps`"), d)
+        self.assertTrue(warned(d, "will not re-render"), d)  # the recipe plans with thinking on
+        self.assertEqual(sum("re-render" in w for w in d["warnings"]), 1)  # once per run, not per seed
+        code, d = self.gen("acestep-rest", "--set", '{"thinking": false, "use_cot_caption": false}')
+        self.assertFalse(warned(d, "re-render") or warned(d, "timesteps"), d)
+        code, d = self.gen("acestep-rest", "--set", '{"thinking": false}')  # the caption rewrite still samples
+        self.assertTrue(warned(d, "will not re-render"), d)
+        code, d = self.gen("acestep-xl-sft")
+        self.assertFalse(warned(d, "re-render"), d)  # ComfyUI seeds its planner
+        if HAVE_FFMPEG:
+            code, d = run("gen", "--recipe", "acestep-rest", "--task", "cover", "--src", FX["tone"], "--caption", "x",
+                          "--seeds", "1", "--out", TMP / "gen_out", "--dry-run")
+            self.assertFalse(warned(d, "re-render"), d)  # source tasks run with the planner off
+
     def test_rest_sends_cfg_steps_and_set_and_names_ignored_options(self):
         code, d = self.gen("acestep-rest", "--cfg", "5", "--steps", "32", "--shift", "2", "--set", '{"use_adg": true}', "--sampler", "euler")
         p = d["jobs"][0]["payload"]
@@ -2131,6 +2150,35 @@ class GenAgainstFakeHost(unittest.TestCase):
         self.assertEqual((sent["prompt"], sent["seed"], sent["bpm"]), ("quick draft", 9, 100))
         rows = mw.read_jsonl(TMP / "gen_rest" / "ledger.jsonl")
         self.assertEqual(rows[-1]["route"], "rest")
+
+    def test_rest_repaint_reports_the_level_outside_the_window(self):
+        # the server's whole-file peak normalisation, imitated: source outside 4-6 s scaled by -3 dB, a louder window
+        rate, tmpd = 48000, TMP / "repaint_fx"
+        tmpd.mkdir(exist_ok=True)
+        x = mw.decode_f32(FX["tone"], rate, tmpd)
+        g = 10 ** (-3 / 20)
+        y = [v * g for v in x]
+        for i in range(2 * 4 * rate, 2 * 6 * rate):
+            y[i] = x[i] * 4 * g
+        normalised = tmpd / "normalised.wav"
+        mw.encode_f32(y, rate, normalised, tmpd)
+        old, old_wav = os.environ["MUSICWRIGHT_ACESTEP"], self.fake.wav
+        os.environ["MUSICWRIGHT_ACESTEP"] = self.fake.url
+        try:
+            self.fake.wav = normalised.read_bytes()
+            code, r = run("gen", "--recipe", "acestep-rest", "--task", "repaint", "--src", FX["tone"], "--start", "4", "--end", "6",
+                          "--caption", "x", "--seeds", "3", "--name", "rp", "--out", TMP / "gen_rest_repaint")
+            self.fake.wav = Path(FX["tone"]).read_bytes()  # a server that left the rest alone
+            code2, r2 = run("gen", "--recipe", "acestep-rest", "--task", "repaint", "--src", FX["tone"], "--start", "4", "--end", "6",
+                            "--caption", "x", "--seeds", "4", "--name", "rp", "--out", TMP / "gen_rest_repaint")
+        finally:
+            os.environ["MUSICWRIGHT_ACESTEP"], self.fake.wav = old, old_wav
+        self.assertEqual((code, code2), (0, 0), (r, r2))
+        self.assertAlmostEqual(r["takes"][0]["outside_gain_db"], -3.0, delta=0.05)
+        self.assertTrue(any("-3.00 dB from the source" in w for w in r["warnings"]), r)
+        self.assertAlmostEqual(r2["takes"][0]["outside_gain_db"], 0.0, delta=0.01)
+        self.assertFalse(any("repaint window" in w for w in r2.get("warnings", [])), r2)
+        self.assertIsNone(mw.outside_gain_db(FX["tone"], FX["tone"], 0, None, margin=0))  # nothing outside the window
 
     def test_rest_lego_uploads_the_source(self):
         old = os.environ["MUSICWRIGHT_ACESTEP"]

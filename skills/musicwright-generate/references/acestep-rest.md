@@ -19,7 +19,13 @@ curl http://127.0.0.1:8001/health        # models_initialized false until the fi
 - Source tasks on base checkpoints need a server at or after commit ca1e85f (PRs #1273 and #1282):
   older servers force DCW on and base and sft models then return noise (issues #1259, #1288, #1299). mw.py sends
   `dcw_enabled: false` for these tasks; an older server ignores the field, so update the checkout.
-- The Gradio UI (port 7860) is a separate process and does not serve this API.
+- The Gradio UI (port 7860) is a separate process. Started with `--enable-api` it mounts the same routes, but
+  runs each job inside the request, so one long job holds up every other call (issue #1381, open at 2e59c9d):
+  use `acestep-api`, which queues.
+- On cards without bf16 (Pascal, Turing: T4, P40, 1080 Ti, RTX 6000) the model runs in fp16, and any take with
+  lyrics fails with "NaN or Inf latents" while instrumentals work: the lyric encoder overflows fp16. The
+  `ACESTEP_DTYPE=float32` the error suggests is not read anywhere; the fix (PR #1377) was open at 2e59c9d. Render
+  sung takes through ComfyUI or on a bf16 card.
 - The first `/release_task` loads the models inside the request (about 2.5 min on a 16 GB card):
   use a 900 s submit timeout (mw.py does).
 - It peaks about 10.4 GB with the 2B turbo and planner, 7.5 GB with the 2B base (16-25 s per 60 s
@@ -45,6 +51,14 @@ Text-to-music payload: `prompt` (caption), `lyrics` (`[instrumental]` when none)
 description the LM turns into caption and lyrics.
 With a hand-written caption send `use_cot_caption: false` (and `use_cot_language: false` with `vocal_language` set): the LM rewrites the caption whenever it is loaded, thinking on or off (ACE-Step 1.5 docs, checked 2026-12-05; upstream advice, untested here).
 
+The seed does not fix a take on this route while the planner writes anything: at one take per request its
+sampling ignores the seed (the default vllm backend never uses it; the PyTorch one seeds only batches of two or
+more), so with `thinking` or the caption rewrite on, the same seed gives a different take (PR #1283, open at
+2e59c9d; read in the code, untested here). `mw.py gen` says so. To fish and then lock a seed here, render with
+`--set '{"thinking": false, "use_cot_caption": false}'` and give `--bpm` and `--key`, since the planner still
+fills any field left empty; or fish through a ComfyUI recipe, whose planner takes the seed (R-20261106-2
+re-rendered a kept take to the same MD5).
+
 ## Working from existing audio (`--task`)
 
 | `task_type` | Does | Checkpoint | mw.py |
@@ -57,6 +71,14 @@ With a hand-written caption send `use_cot_caption: false` (and `use_cot_language
 | `extract` | pull one part out of a mix | base only | `--task extract --src F --track vocals` |
 
 Repaint can also swap only the words, or turn a verse into a chorus, inside the window while melody and band stay: give the new lyrics for that window (ACE-Step 1.5 docs, checked 2026-12-05; upstream advice, untested here). Repaint works on 3-90 s per pass; chain passes to extend further. The window edge is soft by default (`chunk_mask_mode` `auto`); when audio outside it must not move, add `--set '{"chunk_mask_mode": "explicit"}'` for a hard mask. Untested here; a check: repaint one window both ways, then `mw.py diff` outside it should be near silent for explicit.
+
+The server peak-normalises every result to -1 dBFS, and for repaint that includes the source it splices back
+in, with no request field to turn it off (issue #1374, closed by the stale bot unfixed; still so at 2e59c9d). The
+rest of the track keeps its level only when the source already peaks at -1 dBFS and the new window peaks no
+higher, as with a source this server made (the bit-identical check in recipes.json). A mastered or imported
+source comes back louder or quieter outside the window, and a loud new window pulls the whole song down.
+`mw.py gen --task repaint` on this route reports `outside_gain_db` per take and warns from 0.1 dB; ComfyUI's
+repaint does not normalise.
 
 Smoothing a join between two takes (upstream suggestion, untested here): `mw.py join a.wav b.wav` with a short crossfade, repaint a 4-8 s window centred on the seam, then `mw.py seam` on the result and listen.
 
@@ -75,7 +97,7 @@ ComfyUI is now the first choice for cover, repaint and extract: in a blind pair 
   with it on, servers before PR #1287 (2026-08-16) ignore the source (R-20261017-4).
 - `--cfg`, `--steps`, `--shift` and `--set '{json}'` go into the payload; `--sampler`, `--scheduler`
   and `--planner` do not exist on this route and are listed under `ignored`.
-- Turbo forces guidance to 1.0 (so `--cfg` does nothing) and ignores shift; DCW is on by default for turbo, off for base/sft (`dcw_mode` low/high/double/pix, default double; `dcw_scaler` 0.05, `dcw_high_scaler` 0.02, range 0-0.1). Base/sft levers: `use_adg`, steps 32-64 (64+ best), `cfg_interval_start/end`, `infer_method` ode/sde, custom `timesteps`. LM fields: `lm_cfg_scale` (REST default 2.5), `lm_top_k`, `lm_top_p` 0.9, `lm_negative_prompt`, `lm_repetition_penalty`. `POST /format_input` or `use_format` has the LM rewrite caption and lyrics (same caveat as a hand-written caption) (ACE-Step 1.5 API/INFERENCE docs, checked 2026-12-05; server was down, unverified live).
+- Turbo forces guidance to 1.0 (so `--cfg` does nothing) and ignores shift; DCW is on by default for turbo, off for base/sft (`dcw_mode` low/high/double/pix, default double; `dcw_scaler` 0.05, `dcw_high_scaler` 0.02, range 0-0.1). Base/sft levers: `use_adg`, steps 32-64 (64+ best), `cfg_interval_start/end`, `infer_method` ode/sde, custom `timesteps` (Python and Gradio only: `/release_task` declares the field and drops it, issue #1382, its fix PR #1383 closed unmerged; mw.py warns). LM fields: `lm_cfg_scale` (REST default 2.5), `lm_top_k`, `lm_top_p` 0.9, `lm_negative_prompt`, `lm_repetition_penalty`. `POST /format_input` or `use_format` has the LM rewrite caption and lyrics (same caveat as a hand-written caption) (ACE-Step 1.5 API/INFERENCE docs, checked 2026-12-05; server was down, unverified live).
 - Sheet the result beside the source: check whether it is the new part alone or a mix, and whether
   its notes start in the source's rests (an answer) or on top of its notes (a double).
   `mw.py answer PART --lead SRC` measures it, and `mw.py analyze SRC PART` gives the part's

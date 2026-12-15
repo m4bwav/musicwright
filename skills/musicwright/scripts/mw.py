@@ -2743,7 +2743,7 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
         raise MwError(f"no ACE-Step REST server at {host} ({type(e).__name__}); start it (see musicwright-generate references/acestep-rest.md) or use a comfy recipe")
     p = dict(r["params"])
     task = a.task or "text2music"
-    takes, t0 = [], time.time()
+    takes, warns, t0 = [], [], time.time()
     for s in seeds:
         payload = {"audio_duration": a.duration, "audio_format": p.get("format", "wav"), "batch_size": 1,
                    "thinking": p.get("thinking", True), "prompt": caption or "", "lyrics": lyrics or "[instrumental]",
@@ -2784,6 +2784,8 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
             payload["shift"] = a.shift
         if a.set:
             payload.update(json.loads(a.set))
+        if s == seeds[0]:
+            warns += rest_warnings(payload, task)
         if a.dry_run:
             takes.append({"seed": s, "payload": payload, **({"upload": {"src_audio": str(a.src)}} if a.src else {})})
             continue
@@ -2817,9 +2819,20 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
             url = fu if fu.startswith("http") else host + fu
             dst = outdir / f"{slug(a.name)}_s{s}.{payload['audio_format']}"
             dst.write_bytes(http_get_bytes(url))
-            takes.append({"seed": s, "file": dst, "task_id": tid, "metas": item.get("metas")})
+            take = {"seed": s, "file": dst, "task_id": tid, "metas": item.get("metas")}
+            if task == "repaint" and a.src:
+                g = outside_gain_db(a.src, dst, a.start or 0.0, a.end)
+                take["outside_gain_db"] = g
+                if g is not None and abs(g) >= 0.1:
+                    warns.append(f"seed {s}: the audio outside the repaint window came back {g:+.2f} dB from the source, though none of "
+                                 "it was regenerated: the ACE-Step server peak-normalises the whole result to -1 dBFS (ACE-Step issue "
+                                 "#1374). When the rest of the track must keep its level, repaint through a ComfyUI recipe "
+                                 "(acestep-xl-sft), which does not normalise")
+            takes.append(take)
     ignored = [o for o in ("sampler", "scheduler", "planner") if getattr(a, o, None)]
     extra = {"ignored": ignored, "ignored_note": "the REST route has no sampler, scheduler or planner file choice"} if ignored else {}
+    if warns:
+        extra["warnings"] = warns
     if a.dry_run:
         return {"ok": True, "dry_run": True, "host": host, "task": task, "jobs": takes, **extra}
     return {"ok": True, "host": host, "task": task, "params": {**p, **{k: v for k, v in payload.items() if k not in ("prompt", "lyrics", "seed")}},
@@ -2828,6 +2841,44 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
 
 REST_TASKS = ("text2music", "cover", "repaint", "lego", "complete", "extract")
 BASE_TASKS = ("lego", "complete", "extract")
+
+
+# harvestwright: acestep15-issues-2026-12 https://github.com/ace-step/ACE-Step-1.5/issues tier - 2026-12-15
+# Written fresh from the harvest notes: what ACE-Step 1.5's REST server (read at 2e59c9d, MIT) does without saying so.
+# R-20261215-4 in musicwright-generate.
+def rest_warnings(payload, task):
+    """Warnings for REST fields the server drops or settings under which the seed does not fix the take."""
+    warn = []
+    if "timesteps" in payload:
+        warn.append("the ACE-Step REST server drops `timesteps`: /release_task declares the field but never passes it on, so "
+                    "the take uses inference_steps and shift (ACE-Step issue #1382; its fix, PR #1383, was closed unmerged)")
+    if task == "text2music" and (payload.get("thinking") or payload.get("use_cot_caption", True) is not False):
+        warn.append("this seed will not re-render this take: the server's planner samples without the seed (batch size 1, "
+                    "ACE-Step PR #1283 open), and with thinking or caption rewrite on its output differs every run. "
+                    "To lock seeds on this route, fish with --set '{\"thinking\": false, \"use_cot_caption\": false}' "
+                    "and give --bpm and --key, or use a ComfyUI recipe, which seeds its planner")
+    return warn
+
+
+def outside_gain_db(src, take, start, end, rate=16000, margin=1.0):
+    """Level of a repaint take against its source outside the window (minus a margin for the crossfades), in dB.
+    Least-squares gain of take on source; None when the outside is silent or empty. 0 means the rest kept its level."""
+    tmpd = tempfile.mkdtemp(prefix="mw_repaint_")
+    try:
+        x, y = decode_f32(src, rate, tmpd), decode_f32(take, rate, tmpd)
+    finally:
+        shutil.rmtree(tmpd, ignore_errors=True)
+    n = min(len(x), len(y)) // 2
+    lo = max(0, int((start - margin) * rate))
+    hi = n if end is None or end < 0 else min(n, int((end + margin) * rate))
+    xy = xx = 0.0
+    for f0, f1 in ((0, lo), (hi, n)):
+        for i in range(2 * f0, 2 * f1):
+            xy += x[i] * y[i]
+            xx += x[i] * x[i]
+    if xx < 1e-9 or xy <= 0:
+        return None
+    return round(20 * math.log10(xy / xx), 2)
 TRACKS = ("woodwinds", "brass", "fx", "synth", "strings", "percussion",
           "keyboard", "guitar", "bass", "drums", "backing_vocals", "vocals")
 
