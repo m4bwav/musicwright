@@ -2516,6 +2516,26 @@ class LyricChecks(unittest.TestCase):
         self.assertEqual(code, 0, d)
         self.assertTrue(any("guitar" in x for x in d.get("warnings", [])), d)
 
+    def test_lyric_rate(self):
+        import promptlint
+        verse = "[Verse]\n" + "\n".join(["walking home beneath the city light"] * 20)  # 9 syllables a line
+        codes = lambda d: [c for c, _ in promptlint.lint("", verse, duration=d)]
+        self.assertIn("lyric-rate", codes(40))      # 180 syllables in 40 s: 4.5 a second
+        self.assertNotIn("lyric-rate", codes(120))  # 1.5 a second
+        self.assertNotIn("lyric-rate", codes(None))
+        self.assertEqual(promptlint.sung_syllables("[Chorus]\n\u6771\u4eac\u306e\u591c"), 4)  # one per kana or kanji
+        self.assertNotIn("lyric-rate", [c for c, _ in promptlint.lint("", "[instrumental]", duration=10)])
+
+    def test_gen_dry_run_warns_lyric_rate(self):
+        lyr = "\n".join(["walking home beneath the city light"] * 20)
+        code, d = run("gen", "--recipe", "acestep-xl-sft", "--caption", "warm piano pop", "--lyrics", lyr,
+                      "--duration", "40", "--seeds", "1", "--out", TMP / "rate_out", "--dry-run")
+        self.assertEqual(code, 0, d)
+        self.assertTrue(any("a second" in x for x in d.get("warnings", [])), d)
+        code, d = run("gen", "--recipe", "acestep-xl-sft", "--caption", "warm piano pop", "--lyrics", lyr,
+                      "--duration", "120", "--seeds", "1", "--out", TMP / "rate_out", "--dry-run")
+        self.assertFalse(any("a second" in x for x in d.get("warnings", [])), d)
+
     def test_score_logic(self):
         lyrics = "[Verse]\nthe river runs to the sea\nI wait by the open door\n[Chorus]\nhold on hold on"
         r = mw.lyric_score(lyrics, "the river runs to sea. hold on, hold on")

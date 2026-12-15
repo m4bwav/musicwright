@@ -60,6 +60,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notation  # noqa: E402  (same folder; stdlib only)
+import promptlint  # noqa: E402  (same folder; stdlib only)
 
 VERSION = "0.1.56"
 HERE = Path(__file__).resolve().parent
@@ -2987,6 +2988,8 @@ def cmd_gen(a):
     warns = tag_conflicts(caption, lyrics)
     if r["route"] == "rest" or r.get("graph") in ACE_GRAPHS:
         warns += language_warnings(lyrics, sent_language(r, res))
+        # lyrics sung faster than upstream's example songs (R-20261215-1 in musicwright-generate)
+        warns += [m for c, m in promptlint.lint("", lyrics, duration=a.duration) if c == "lyric-rate"]
     if warns:
         res["warnings"] = res.get("warnings", []) + warns
     if res.get("dry_run"):

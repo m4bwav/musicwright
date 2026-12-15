@@ -43,7 +43,9 @@ serene, spacious, contemplative, instrumental
 
 ## Lyrics field (`lyrics`)
 
-Lint before the first render: `python skills/musicwright/scripts/promptlint.py --caption "..." --lyrics-file L --recipe R` (tempo or key in the caption, stacked tag modifiers, stretched vowels, lines outside 6-10 syllables, cfg on turbo).
+Lint before the first render: `python skills/musicwright/scripts/promptlint.py --caption "..." --lyrics-file L --duration S --recipe R` (tempo or key in the caption, stacked tag modifiers, stretched vowels, lines outside 6-10 syllables, cfg on turbo, lyrics sung faster than 3 syllables a second).
+
+- Lyric length: fit the lyrics to the duration. Upstream's 200 example songs sing a median 0.9 syllables a second over the whole take (English 0.6 words a second) and only 4 go past 3; a community guide's 2-3 words a second is three to five times that, so do not follow it. `gen` warns past 3 a second (its default duration is 120 s), and promptlint does with `--duration`. One of ComfyUI's seven 1.5 templates trips it: 57 sung lines in 120 s, a structure upstream's songwriting skill sizes at 180 s or more (R-20261215-1; counted, not heard).
 
 - Instrumental: `[Instrumental]`, or a section map such as `[Intro - guitar swells]` blank line
   `[Groove - drums enter]` ... `[Outro - fade out]`.
