@@ -21,6 +21,14 @@ uvx --with numpy demucs -n htdemucs_ft song.wav          # drums, bass, other, v
 
 uv installs the CPU build of torch from PyPI. For the GPU, add `--with torch --index https://download.pytorch.org/whl/cu128` (unchecked) or run it in a venv that already has CUDA torch, and pass `-d cuda`.
 
+Lead vocal apart from backing vocals (karaoke, a lead to replace, harmonies to keep): run two
+RoFormer models, one that takes out every voice and a karaoke model that takes out only the lead.
+Then derive by subtraction: backing = mix minus all voices, backing vocals = all voices minus lead.
+Turn the separator's output normalisation off first (python-audio-separator: normalization
+threshold 1.0), since a rescaled stem cannot be subtracted, and give all tracks one shared gain.
+They sum to the mix by construction, so stemcheck's residual says nothing here: the separators'
+misses land in the derived tracks, so listen to those. Not yet run here (RESEARCH R-20261215-7).
+
 After separating, run `mw.py stemcheck song.wav separated/htdemucs/song/*.wav`: do the stems sum back to the mix (residual, per band), each stem's share, and bleed between pairs; generative separators (SAM Audio, FLOMSS-style flow models) need it most.
 
 Then `mw.py measure` each stem: all layers of one piece must share length, tempo
