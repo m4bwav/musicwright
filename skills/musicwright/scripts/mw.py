@@ -2857,6 +2857,34 @@ def rest_warnings(payload, task):
                     "ACE-Step PR #1283 open), and with thinking or caption rewrite on its output differs every run. "
                     "To lock seeds on this route, fish with --set '{\"thinking\": false, \"use_cot_caption\": false}' "
                     "and give --bpm and --key, or use a ComfyUI recipe, which seeds its planner")
+    return warn + turbo_warnings(payload, task)
+
+
+# harvestwright: acestep15-model-cards https://huggingface.co/ACE-Music tier - 2026-12-15
+TURBO_SHIFTS = (1.0, 2.0, 3.0)
+
+
+def turbo_warnings(payload, task):
+    """What a turbo DiT does with the steps, shift and cfg it is sent. Applies when the request names a turbo model,
+    or names none for a text2music, cover or repaint task (the server's default DiT is turbo). Upstream's turbo code
+    at 2e59c9d: guidance forced to 1.0, at most 20 steps, and custom timesteps snapped to the 8-step schedules of
+    shift 1, 2 and 3; the REST defaults are 8 steps and shift 3."""
+    model = str(payload.get("model") or "")
+    if task in BASE_TASKS or (model and "turbo" not in model):
+        return []
+    warn = []
+    steps = payload.get("inference_steps", 8)
+    shift = float(payload.get("shift", 3.0))
+    cfg = payload.get("guidance_scale")
+    who = model or "the server's default DiT, if it is turbo,"
+    if cfg is not None and float(cfg) != 1.0:
+        warn.append(f"{who} forces guidance to 1.0, so cfg {cfg} does nothing: lower shift or use an sft recipe instead")
+    if steps > 20:
+        warn.append(f"{who} runs at most 20 steps: the server clamps inference_steps {steps} to 20")
+    if "continuous" not in model and (steps != 8 or shift not in TURBO_SHIFTS):
+        warn.append(f"{who} gets {min(steps, 20)} steps at shift {shift:g}, off the 8-step schedules for shift 1, 2 and 3 "
+                    "that upstream's turbo code snaps custom timesteps to (acestep-v15-turbo-continuous takes shift 1-5); "
+                    "untested here, so compare with steps 8 at shift 1, 2 or 3")
     return warn
 
 

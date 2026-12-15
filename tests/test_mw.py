@@ -574,6 +574,29 @@ class GenDryRun(unittest.TestCase):
                           "--seeds", "1", "--out", TMP / "gen_out", "--dry-run")
             self.assertFalse(warned(d, "re-render"), d)  # source tasks run with the planner off
 
+    def test_rest_says_what_a_turbo_dit_does_with_steps_shift_and_cfg(self):
+        """Turbo forces guidance to 1.0, clamps steps to 20 and was given schedules for shift 1, 2 and 3 at 8 steps
+        (harvest item acestep15-model-cards, https://huggingface.co/ACE-Music, upstream code at 2e59c9d)."""
+        def turbo(*args):
+            code, d = self.gen("acestep-rest", "--set", '{"thinking": false, "use_cot_caption": false}', *args)
+            self.assertEqual(code, 0, d)
+            return [w for w in d.get("warnings", []) if "turbo" in w or "DiT" in w]
+        self.assertEqual(turbo(), [])
+        self.assertEqual(turbo("--steps", "8", "--shift", "2"), [])
+        w = turbo("--steps", "50")
+        self.assertEqual(len(w), 2, w)
+        self.assertIn("clamps inference_steps 50 to 20", w[0])
+        self.assertIn("gets 20 steps at shift 3", w[1])
+        w = turbo("--cfg", "5")
+        self.assertEqual(len(w), 1, w)
+        self.assertIn("cfg 5.0 does nothing", w[0])
+        self.assertEqual(len(turbo("--shift", "4")), 1)
+        self.assertEqual(turbo("--model", "acestep-v15-xl-sft", "--steps", "50", "--cfg", "7"), [])
+        self.assertEqual(turbo("--model", "acestep-v15-turbo-continuous", "--shift", "4.5"), [])
+        self.assertIn("acestep-v15-xl-turbo gets 12 steps at shift 2.5",
+                      turbo("--model", "acestep-v15-xl-turbo", "--steps", "12", "--shift", "2.5")[0])
+        self.assertEqual(mw.turbo_warnings({"inference_steps": 50}, "lego"), [])  # base-only tasks run a base DiT
+
     def test_rest_sends_cfg_steps_and_set_and_names_ignored_options(self):
         code, d = self.gen("acestep-rest", "--cfg", "5", "--steps", "32", "--shift", "2", "--set", '{"use_adg": true}', "--sampler", "euler")
         p = d["jobs"][0]["payload"]
