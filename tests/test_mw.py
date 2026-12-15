@@ -2660,16 +2660,12 @@ def drum_beat(path, bpm, bars, pattern, jitter_ms=0.0, seed=3, rate=44100):
                         x[i0 + i] += (0.5 * rng.uniform(-1, 1) * mw.math.exp(-t * 25)
                                       + 0.3 * mw.math.sin(2 * mw.math.pi * 190 * t) * mw.math.exp(-t * 30))
                 else:
-                    prev = 0.0
-                    for i in range(int(0.05 * rate)):
-                        w = rng.uniform(-1, 1)
-                        x[i0 + i] += 0.3 * (w - prev) * mw.math.exp(-i / rate * 90)
-                        prev = w
+                    w = [0.0] + [rng.uniform(-1, 1) for _ in range(int(0.05 * rate))]
+                    for i in range(len(w) - 1):
+                        x[i0 + i] += 0.3 * (w[i + 1] - w[i]) * mw.math.exp(-i / rate * 90)
     peak = max(abs(v) for v in x)
     with wave.open(str(path), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(rate)
+        w.setparams((1, 2, rate, 0, "NONE", ""))
         w.writeframes(b"".join(int(29000 * v / peak).to_bytes(2, "little", signed=True) for v in x))
     return str(path)
 
@@ -2728,10 +2724,8 @@ class Groove(unittest.TestCase):
         self.assertEqual(d["step_ms"], 200.0)
         self.assertGreater(d["bands"]["high"]["off_grid"], 0)  # sixteenths fall between triplet steps
         code, d = run("groove", f, "--bpm", 100, "--steps", 10, "--beats", 4)
-        self.assertEqual(code, 1, d)
         self.assertIn("multiple", d["error"])
-        code, d = run("groove", f, "--bpm", 100, "--anchor", "all")
-        self.assertEqual(code, 1, d)
+        self.assertEqual(run("groove", f, "--bpm", 100, "--anchor", "all")[0], 1)
         code, d = run("groove", f, "--bpm", 100, "--no-bands")
         self.assertEqual(code, 0, d)
         self.assertEqual(list(d["bands"]), ["all"])

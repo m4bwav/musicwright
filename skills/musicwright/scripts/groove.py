@@ -1,14 +1,7 @@
-"""Drum microtiming: how far each hit sits from the beat grid, per band and per step of the bar, in milliseconds.
-
-Standard-library Python 3.9+. The caller (mw.py groove) decodes the audio with ffmpeg into one mono float signal
-per band (low for the kick, mid for the snare, high for the hats) and hands them over with the tempo. Every bar
-is stacked on the others: each onset goes to the nearest step of a 16-step (by default) bar on a grid fitted to
-one band's hits, and each step reports the mean, median and spread of its hits' offsets. Negative is early.
-
+"""Drum microtiming (stdlib): each hit's offset in ms from a grid fitted to one band, every bar stacked per step.
+mw.py groove decodes one mono float signal per band (low kick, mid snare, high hats). Negative is early.
 harvestwright: luckystrike-dilla-groove https://www.theluckystrike.co.uk/writing/dilla blog - 2026-12-15
-(method only: a drum machine write-up that measured snares sitting 9-30 ms ahead of the beat on 2000-era records
-by stacking every bar of a short clip against the grid; no code was published, this is written fresh)
-"""
+(method only, no code was published; written fresh)"""
 import math
 
 HOP_S = 0.001  # 1 ms frames
@@ -25,28 +18,21 @@ REF = "all"  # the unfiltered signal: when it comes with bands, it times them an
 def envelope_db(x, rate):
     """Frame levels in dB: mean square over WIN_S, every HOP_S, from a running sum (linear in the length)."""
     hop, win = max(1, int(round(rate * HOP_S))), max(1, int(round(rate * WIN_S)))
-    acc, cum = 0.0, [0.0]
+    cum = [0.0]
     for v in x:
-        acc += v * v
-        cum.append(acc)
-    env = []
-    for i in range(0, max(len(x) - win, 0) + 1, hop):
-        s = (cum[i + win] - cum[i]) / win
-        env.append(10 * math.log10(s) if s > 1e-14 else -140.0)
-    return env, hop / rate, win / rate
+        cum.append(cum[-1] + v * v)
+    env = [(cum[i + win] - cum[i]) / win for i in range(0, max(len(x) - win, 0) + 1, hop)]
+    return [10 * math.log10(s) if s > 1e-14 else -140.0 for s in env], hop / rate, win / rate
 
 
 def onsets(x, rate):
-    """Onsets as (seconds, peak dB): rises of the level, each placed where the level first gets halfway (in dB)
-    from the quiet before the hit to the hit's peak. A sudden attack crosses that point within a fraction of a
-    millisecond of its start, so hits of one kit share the same small bias."""
+    """Onsets as (seconds, peak dB), each placed where the level first gets halfway (in dB) from the quiet before
+    the hit to its peak: within a fraction of a millisecond of a sudden attack, a bias shared by one kit's hits."""
     env, hop, win = envelope_db(x, rate)
     if not env:
         return []
     top = max(env)
-    rise = [0.0] * len(env)
-    for i in range(RISE_FRAMES, len(env)):
-        rise[i] = max(0.0, env[i] - env[i - RISE_FRAMES])
+    rise = [0.0] * RISE_FRAMES + [max(0.0, env[i] - env[i - RISE_FRAMES]) for i in range(RISE_FRAMES, len(env))]
     mean = sum(rise) / len(rise)
     sd = math.sqrt(sum((v - mean) ** 2 for v in rise) / len(rise))
     thr = max(mean + 3 * sd, 6.0)
@@ -64,11 +50,8 @@ def onsets(x, rate):
                 while j < i + look and env[j] < half:
                     j += 1
                 # interpolate between frames j-1 and j for sub-millisecond placement
-                frac = 0.0
-                if j > 0 and env[j] != env[j - 1]:
-                    frac = (half - env[j - 1]) / (env[j] - env[j - 1])
-                t = (j - 1 + frac) * hop + win
-                out.append((t, pk))
+                frac = (half - env[j - 1]) / (env[j] - env[j - 1]) if j > 0 and env[j] != env[j - 1] else 0.0
+                out.append(((j - 1 + frac) * hop + win, pk))
                 last = i
                 i += gap
                 continue
@@ -84,31 +67,20 @@ def beat_phase(times, period):
     steps = max(1, int(period * 1000))
     for s in range(steps):
         ph = period * s / steps
-        score = 0.0
-        for t in times:
-            d = (t - ph) / period
-            d = abs(d - round(d)) * period
-            if d <= win:
-                score += 1 - d / win
+        score = sum(max(0.0, 1 - abs((t - ph) / period - round((t - ph) / period)) * period / win) for t in times)
         if score > best:
             best, phase = score, ph
     return phase
 
 
 def fit_grid(times, period, phase):
-    """A least-squares line (phase, period) through the hit times within an eighth of a beat of the grid at
-    `phase`, refined three times. Returns (phase, period, hits used) or None with under 3 such hits."""
+    """Least-squares (phase, period, hits used) through hits within an eighth of a beat of the grid, 3 passes."""
     if len(times) < 3:
         return None
     win = period / 8
 
     def near(ph, per):
-        pts = []
-        for t in times:
-            k = round((t - ph) / per)
-            if abs(t - (ph + k * per)) <= win:
-                pts.append((k, t))
-        return pts
+        return [(round((t - ph) / per), t) for t in times if abs(t - (ph + round((t - ph) / per) * per)) <= win]
 
     ph, per = phase, period
     pts = near(ph, per)
@@ -129,10 +101,8 @@ def fit_grid(times, period, phase):
 
 
 def align(band, ref):
-    """A band filter delays its onsets (a 150 Hz lowpass by about a millisecond); the unfiltered signal's onsets do
-    not. The band's delay is the median gap from its loudest hits to the nearest unfiltered onset within
-    ALIGN_S, and every band onset moves back by it. Returns (onsets, delay ms) or (onsets, None) with under
-    3 matches."""
+    """Take off a band filter's delay: the median gap from its loudest hits to the nearest unfiltered onset within
+    ALIGN_S. Returns (onsets, delay ms), or (onsets, None) with under 3 matches."""
     if not band or not ref:
         return band, None
     top = max(p for _, p in band)
@@ -146,24 +116,18 @@ def align(band, ref):
             gaps.append(t - near)
     if len(gaps) < 3:
         return band, None
-    gaps.sort()
-    d = gaps[len(gaps) // 2]
+    d = sorted(gaps)[len(gaps) // 2]
     return [(t - d, p) for t, p in band], round(d * 1000, 2)
 
 
 def _stats(v):
-    n = len(v)
-    m = sum(v) / n
-    s = sorted(v)
-    med = s[n // 2] if n % 2 else (s[n // 2 - 1] + s[n // 2]) / 2
-    sd = math.sqrt(sum((a - m) ** 2 for a in v) / n)
-    return round(m, 1), round(med, 1), round(sd, 1)
+    import statistics
+    return round(statistics.mean(v), 1), round(statistics.median(v), 1), round(statistics.pstdev(v), 1)
 
 
 def swing_pct(by_step, step_s, span):
-    """Swing of note pairs `span` steps apart (the eighths: half a beat; the sixteenths: 1 step): where the off
-    note sits in its pair, as a percent (50 straight, 66.7 triplet), from the median offsets of the on and off
-    steps. None when either side has under 2 hits."""
+    """Where the off note of pairs `span` steps apart sits, in percent (50 straight, 66.7 triplet), from the median
+    offsets of on and off steps; None with under 2 hits a side."""
     on = [o for k, offs in by_step.items() for o in offs if k % (2 * span) == 0]
     off = [o for k, offs in by_step.items() for o in offs if k % (2 * span) == span]
     if len(on) < 2 or len(off) < 2:
@@ -231,15 +195,9 @@ def measure(bands, rate, bpm, steps=16, beats=4, anchor="low", first_beat=None, 
         row = {"onsets": len(ts), "on_grid": len(allo), "off_grid": off_grid, "steps": rows}
         if allo:
             row["mean_ms"], row["median_ms"], row["sd_ms"] = _stats(allo)
-        sw = {}
-        if spb % 2 == 0:
-            v = swing_pct(by_step, step_s, spb // 2)
-            if v is not None:
-                sw["eighth"] = v
-        if spb >= 4:
-            v = swing_pct(by_step, step_s, 1)
-            if v is not None:
-                sw["sixteenth"] = v
+        sw = {"eighth": swing_pct(by_step, step_s, spb // 2) if spb % 2 == 0 else None,
+              "sixteenth": swing_pct(by_step, step_s, 1) if spb >= 4 else None}
+        sw = {k: v for k, v in sw.items() if v is not None}
         if sw:
             row["swing_pct"] = sw
         report[name] = row

@@ -63,7 +63,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.1.57"
+VERSION = "0.1.58"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -1250,9 +1250,7 @@ def cmd_groove(a):
         bands = {}
         for n in names:
             raw = tmpd / f"{n}.f32"
-            # causal filters: a forward-and-backward (zero-phase) run rings before each hit and placed kicks
-            # about 11 ms early on a synthetic beat; forward only, the low band reads about 1 ms late, which
-            # groove.align measures against the unfiltered signal and takes off
+            # causal filters: zero-phase ringing read kicks about 11 ms early; the ~1 ms delay groove.align takes off
             af = [] if n == "all" else ["-af", GROOVE_BANDS[n]]
             ffmpeg(["-y", "-i", str(p), "-ac", "1"] + af + ["-ar", str(GROOVE_RATE), "-f", "f32le", "-c:a", "pcm_f32le", str(raw)])
             b = array("f")
@@ -1273,13 +1271,11 @@ def cmd_groove(a):
         warnings.append(f"the {d['anchor']} hits fit {d['bpm_fitted']} bpm, more than 2% from --bpm; check the tempo")
     if d["anchor"] != anchor:
         warnings.append(f"too few {anchor} hits near a beat; the grid was fitted to the {d['anchor']} band instead")
-    return dict({"ok": True, "command": "groove", "file": str(p)}, **d, warnings=warnings,
-                reading="offsets in ms against a grid fitted to the anchor band's hits (negative = early, ahead of the beat); "
-                        "the anchor's own mean sits near 0 by construction, so read the other bands against it. Steps are "
-                        "numbered from the beat nearest the anchor's first hit (--first-beat moves it). Each sound's attack "
-                        "adds a constant of about a millisecond; compare hits of one kit, and bars of one take, not "
-                        "absolute numbers across records. Bands overlap: a loud snare can leak into high. "
-                        "swing_pct: where the off note of each pair sits, 50 straight, 66.7 triplet.")
+    return dict({"ok": True, "command": "groove", "file": str(p)}, **d, warnings=warnings, reading=(
+        "offsets in ms against a grid fitted to the anchor band's hits (negative = early); the anchor sits near 0 by "
+        "construction, so read the other bands against it. Steps count from the beat nearest the first kick (--first-beat "
+        "moves it). Each attack adds about 1 ms: compare hits of one kit, not numbers across records. Bands overlap: a loud "
+        "snare can leak into high. swing_pct: where the off note of each pair sits, 50 straight, 66.7 triplet."))
 
 
 def _decode_f32(path, rate, tmpd, tag):
