@@ -21,6 +21,7 @@ Commands
   duck     duck music under dialogue or a video's own sound, optionally remux the video
   mix      layer stems (gain, offset, pan) into one file and write the aligned stems
   pulse    is there a beat: onsets, inter-onset spread, autocorrelation and grid fit (stdlib)
+  groove   drum microtiming: offsets of each hit from the beat in ms, per band and step of the bar; swing (stdlib)
   answer   does a layered part answer the lead: its level in the lead's rests against under its notes
   mixcheck band balance, peak-to-loudness, loudness contour, stereo and low-end mono, with flags (stdlib)
   compare  mixcheck a take beside a reference the user owns, with the differences
@@ -1229,6 +1230,56 @@ def cmd_pulse(a):
             "reading": "steady: a beat a percussion part can lock to (tempo_bpm may be doubled or halved); "
                        "weak or none: free time, so place accents on phrases or re-render on a fixed tempo rather than adding a beat. "
                        "a track that builds from a quiet intro: rerun with --threshold adaptive, the global one misses the quiet hits. grid_deviation near grid_chance means the onsets ignore the grid; ioi_cv above about 0.8 is rubato or phrase-led; onset_rise_db under 1 means no hits at all; vibrato and tremolo can make false onsets"}
+
+
+GROOVE_RATE = 22050
+GROOVE_BANDS = {"low": "lowpass=f=150,lowpass=f=150", "mid": "highpass=f=250,highpass=f=250,lowpass=f=5000",
+                "high": "highpass=f=7000,highpass=f=7000"}  # kick, snare, hats
+
+
+def cmd_groove(a):
+    """Drum microtiming: each hit's offset from a beat grid fitted to one band, per step of the bar (groove.py)."""
+    import groove
+    p = need_file(a.file)
+    names = ["all"] if a.no_bands else list(GROOVE_BANDS) + ["all"]  # "all" times the bands (groove.align)
+    anchor = "all" if a.no_bands else a.anchor
+    if anchor not in names or (anchor == "all" and not a.no_bands):
+        raise MwError("--anchor must be low, mid or high (or use --no-bands)")
+    tmpd = Path(tempfile.mkdtemp(prefix="mw_groove_"))
+    try:
+        bands = {}
+        for n in names:
+            raw = tmpd / f"{n}.f32"
+            # causal filters: a forward-and-backward (zero-phase) run rings before each hit and placed kicks
+            # about 11 ms early on a synthetic beat; forward only, the low band reads about 1 ms late, which
+            # groove.align measures against the unfiltered signal and takes off
+            af = [] if n == "all" else ["-af", GROOVE_BANDS[n]]
+            ffmpeg(["-y", "-i", str(p), "-ac", "1"] + af + ["-ar", str(GROOVE_RATE), "-f", "f32le", "-c:a", "pcm_f32le", str(raw)])
+            b = array("f")
+            b.frombytes(raw.read_bytes())
+            if sys.byteorder == "big":
+                b.byteswap()
+            bands[n] = b
+    finally:
+        shutil.rmtree(tmpd, ignore_errors=True)
+    if not any(len(b) for b in bands.values()):
+        raise MwError("the file decoded empty")
+    try:
+        d = groove.measure(bands, GROOVE_RATE, a.bpm, a.steps, a.beats, anchor, a.first_beat, a.max_share)
+    except ValueError as e:
+        return {"ok": False, "command": "groove", "file": str(p), "error": str(e)}
+    warnings = []
+    if abs(d["bpm_fitted"] - a.bpm) > 0.02 * a.bpm:
+        warnings.append(f"the {d['anchor']} hits fit {d['bpm_fitted']} bpm, more than 2% from --bpm; check the tempo")
+    if d["anchor"] != anchor:
+        warnings.append(f"too few {anchor} hits near a beat; the grid was fitted to the {d['anchor']} band instead")
+    return dict({"ok": True, "command": "groove", "file": str(p)}, **d, warnings=warnings,
+                reading="offsets in ms against a grid fitted to the anchor band's hits (negative = early, ahead of the beat); "
+                        "the anchor's own mean sits near 0 by construction, so read the other bands against it. Steps are "
+                        "numbered from the beat nearest the anchor's first hit (--first-beat moves it). Each sound's attack "
+                        "adds a constant of about a millisecond; compare hits of one kit, and bars of one take, not "
+                        "absolute numbers across records. Bands overlap: a loud snare can leak into high. "
+                        "swing_pct: where the off note of each pair sits, 50 straight, 66.7 triplet.")
 
 
 def _decode_f32(path, rate, tmpd, tag):
@@ -3531,6 +3582,17 @@ def build_parser():
     s.add_argument("--threshold", choices=["global", "adaptive"], default="global",
                    help="adaptive: a moving-median onset threshold, for tracks whose level changes (a quiet intro, a build)")
     s.set_defaults(fn=cmd_pulse)
+
+    s = sub.add_parser("groove", help="drum microtiming: ms offsets of kick, snare and hat hits per step of the bar, swing (stdlib)")
+    s.add_argument("file")
+    s.add_argument("--bpm", type=float, required=True, help="the tempo (from pulse or analyze); the grid is then fitted to the hits")
+    s.add_argument("--steps", type=int, default=16, help="steps in a bar")
+    s.add_argument("--beats", type=int, default=4, help="beats in a bar")
+    s.add_argument("--anchor", default="low", help="band the grid is fitted to: low (kick), mid (snare), high (hats)")
+    s.add_argument("--first-beat", type=float, help="seconds: a downbeat; fits the grid through it and numbers steps from it")
+    s.add_argument("--no-bands", action="store_true", help="one band, the whole signal")
+    s.add_argument("--max-share", type=float, default=0.25, help="a hit further than this share of a step from it is off grid")
+    s.set_defaults(fn=cmd_groove)
 
     s = sub.add_parser("envelopes", help="per-frame band energies, 200 ms loudness, onsets, beats and chroma for visuals (stdlib)")
     s.add_argument("file")
