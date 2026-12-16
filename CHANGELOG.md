@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.60 (2026-12-16)
+
+- `promptlint.py --model flash` lints a prompt for ACE Music v1 Flash, whose format differs from ACE-Step's: the 4,096-character limit and the 20 characters under it where the end of the lyrics is cut, a missing description, a duration past 600 s, lines before the first section tag, an empty chorus tag beside a written one, numbering or emoji in sung lines, a voice named over tag-only lyrics. The ACE-Step checks gave 4,186 warnings on Flash's own 200 examples; this mode gives 1. musicwright-generate: new references/acemusic.md; models.md says ComfyUI has native Flash nodes and a template. Research: musicwright-generate R-20261216-2.
+
 ## 0.1.59 (2026-12-16)
 
 - musicwright `promptlint.py` no longer applies the 6-10 syllables-a-line check to a lyric line that holds kana, Chinese characters or Hangul: a line with one English word in it used to be warned on that word alone (all 75 such lines in upstream's 200 examples). musicwright-generate: models.md names the ComfyUI file of the community ScragVAE and the `--set` that swaps it, and a community SFT/turbo merge; acestep.md notes that upstream's Japanese examples keep kanji. Research: musicwright-generate R-20261216-1.

@@ -13,6 +13,7 @@ The 6-10 check leaves out any line with kana, Chinese characters or Hangul, an E
 such mixed lines in upstream's Japanese, Korean and Chinese examples were warned on their Latin words alone
 (R-20261216-1 in musicwright-generate).
 Usage: python promptlint.py --caption "..." [--lyrics-file F] [--duration 120] [--recipe acestep-rest] [--cfg 7] [--json]
+       python promptlint.py --model flash --caption "..." [--lyrics-file F] [--duration 180] [--json]
 """
 import argparse
 import json
@@ -43,7 +44,71 @@ def sung_syllables(lyrics):
     return total
 
 
-def lint(caption, lyrics="", recipe="", cfg=None, duration=None):
+# ACE Music v1 Flash (its own `acemusic` service, not an ACE-Step checkpoint) reads another prompt format, so
+# --model flash runs these checks in place of the ACE-Step ones above and below.
+# harvestwright: ace-music-v1-flash https://github.com/ACE-Music/ACE-Music-V1-Flash tier - 2026-12-16
+# Written fresh from docs/PROMPTING.md, docs/API.md and the request checks in acemusic/options.py and
+# acemusic/lm/contract.py (Apache 2.0, commit 1ee1691, read 2026-12-16), and from counts over its 200 example
+# prompts (R-20261216-2 in musicwright-generate). Nothing was generated or heard: each warning is a reason to look.
+FLASH_MAX = 4096      # description + lyrics, each stripped: the service refuses a longer request
+FLASH_HEADINGS = 20   # the language model's prompt adds two headings (20 characters), then is cut at FLASH_MAX
+FLASH_SECONDS = 600
+NOT_SUNG = re.compile(r"^(\d{1,2}[.)]\s|[-*\u2022]\s)|[\u2600-\u27bf\U0001f300-\U0001faff]")
+VOICE = re.compile(r"\b(vocals?|singer|sung|sings?|rapper|rapped)\b", re.I)
+NO_VOICE = re.compile(r"\b(instrumental|no vocals?|without vocals?|vocal[- ]less|wordless)\b", re.I)
+
+
+def lint_flash(caption, lyrics="", duration=None):
+    """Checks for ACE Music v1 Flash: the limits its service enforces and the lyric layout its examples share."""
+    out = []
+    cap, lyr = (caption or "").strip(), (lyrics or "").strip()
+    if not cap:
+        out.append(("flash-caption", "no description: the service refuses a request without one"))
+    size = len(cap) + len(lyr)
+    if size > FLASH_MAX:
+        out.append(("flash-length", f"description and lyrics are {size} characters together; the service refuses "
+                                    f"more than {FLASH_MAX}: cut {size - FLASH_MAX}"))
+    elif size + FLASH_HEADINGS > FLASH_MAX:
+        out.append(("flash-length", f"description and lyrics are {size} characters together; with its headings the "
+                                    f"language model's prompt is cut at {FLASH_MAX}, so the last "
+                                    f"{size + FLASH_HEADINGS - FLASH_MAX} characters of the lyrics are lost: cut that many"))
+    if duration and duration > FLASH_SECONDS:
+        out.append(("flash-duration", f"{duration:g} s asked; Flash writes at most {FLASH_SECONDS} s"))
+    tagged, sung, chorus, cur = False, 0, [], None
+    for n, raw in enumerate(lyr.splitlines(), 1):
+        line = raw.strip()
+        if not line:
+            continue
+        m = TAG.match(line)
+        if m:
+            name = m.group(1).split(" - ")[0].strip().lower()
+            cur = [n, 0] if "chorus" in name and not name.startswith(("pre", "post")) else None
+            if cur:
+                chorus.append(cur)
+            tagged = True
+            continue
+        sung += 1
+        if cur:
+            cur[1] += 1
+        if not tagged and sung == 1:
+            out.append(("flash-no-section", f"line {n}: sung lines before the first section tag; every one of "
+                                            "upstream's 200 example lyrics opens with a tag such as [Intro] or [Verse 1]"))
+        if NOT_SUNG.search(line):
+            out.append(("flash-not-sung", f"line {n}: numbering, a bullet or an emoji is read as words to sing: {line[:40]}"))
+    if any(k for _, k in chorus):
+        for n, k in chorus:
+            if not k:
+                out.append(("flash-chorus-once", f"line {n}: a chorus tag with no lines under it is an instrumental "
+                                                 "passage; Flash sings only what is written, so write the chorus out again"))
+    if lyr and not sung and VOICE.search(cap) and not NO_VOICE.search(cap):
+        out.append(("flash-no-words", "the description names a voice but the lyrics hold only tags: the language "
+                                      "model is then told [Instrumental]; add the sung lines or say instrumental"))
+    return out
+
+
+def lint(caption, lyrics="", recipe="", cfg=None, duration=None, model="acestep"):
+    if model == "flash":
+        return lint_flash(caption, lyrics, duration)
     out = []
     if TEMPO_KEY.search(caption or ""):
         out.append(("caption-meta", "tempo, key or meter in the caption: put them in bpm/keyscale/timesignature"))
@@ -82,10 +147,13 @@ def main():
     ap.add_argument("--duration", type=float, help="seconds of the take; checks how densely the lyrics are sung")
     ap.add_argument("--recipe", default="")
     ap.add_argument("--cfg", type=float)
+    ap.add_argument("--model", choices=["acestep", "flash"], default="acestep",
+                    help="flash: ACE Music v1 Flash's prompt format (length limits, section tags, repeated "
+                         "choruses) in place of the ACE-Step 1.5 checks; --recipe and --cfg are then unused")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
     lyr = open(a.lyrics_file, encoding="utf-8").read() if a.lyrics_file else ""
-    res = lint(a.caption, lyr, a.recipe, a.cfg, a.duration)
+    res = lint(a.caption, lyr, a.recipe, a.cfg, a.duration, a.model)
     if a.json:
         print(json.dumps([{"code": c, "message": m} for c, m in res]))
     else:

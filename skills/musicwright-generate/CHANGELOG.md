@@ -7,6 +7,11 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · Three cheat-sheet rows to aceste
 - files: SKILL.md (Step 3 cheat-sheet: one pointer row), references/acestep.md (More fixes, rows moved whole)
 - No text lost. Evals not re-run (no trigger change).
 
+### C-20261216-2 · 2026-12-16 · ACE Music v1 Flash: prompt format, limits and routes (0.1.60)
+- because: R-20261216-2
+- files: SKILL.md (Step 1, pointer after the licence line), references/acemusic.md (new), references/models.md (Full songs row; ComfyUI audio nodes), ../musicwright/scripts/promptlint.py (`--model flash`), RESEARCH.md
+- Flash reads another prompt than ACE-Step and runs in its own `acemusic` program or ComfyUI's template; the reference says how to write for it and the linter checks it. No recipe and no default changed. Evals not re-run (no trigger change).
+
 ### C-20261216-1 · 2026-12-16 · Japanese lyric script, ScragVAE in ComfyUI, an SFT/turbo merge (0.1.59)
 - because: R-20261216-1
 - files: references/acestep.md (Lyrics field: lint line, Non-English vocals), references/models.md (Alternate VAE), ../musicwright/scripts/promptlint.py (per-line check), RESEARCH.md

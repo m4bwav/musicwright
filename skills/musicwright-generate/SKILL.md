@@ -31,6 +31,8 @@ Check what can run here first: `mw.py doctor` lists `recipes_runnable`. Then:
 
 Model details, VRAM and licences: [references/models.md](references/models.md) and
 [references/licences.md](references/licences.md). Say which licence applies before rendering.
+ACE Music v1 Flash (its own `acemusic` program or ComfyUI's template; no recipe yet) reads another prompt
+format: [references/acemusic.md](references/acemusic.md).
 
 ## Step 2: write the prompt (ACE-Step; MiniMax differs, see references/minimax3.md)
 
