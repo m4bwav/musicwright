@@ -2604,6 +2604,51 @@ class LyricChecks(unittest.TestCase):
         self.assertEqual(promptlint.sung_syllables("[Chorus]\n\u6771\u4eac\u306e\u591c"), 4)  # one per kana or kanji
         self.assertNotIn("lyric-rate", [c for c, _ in promptlint.lint("", "[instrumental]", duration=10)])
 
+    def test_promptlint_flash(self):
+        """--model flash: ACE Music v1 Flash's prompt format (harvest item ace-music-v1-flash,
+        https://github.com/ACE-Music/ACE-Music-V1-Flash at 1ee1691). Its own examples stack arrangement notes in a
+        tag, carry a tempo in the description and write vocalizations out, which the ACE-Step checks warn about."""
+        import promptlint
+        flash = lambda *a, **k: [c for c, _ in promptlint.lint(*a, model="flash", **k)]
+        cap = "Retrowave, punchy drums, expressive female vocal, 118 BPM"
+        lyr = ("[Intro - Driving Piano, Clean Drums]\nHey hey hey\n\n[Verse 1 - Soft Lead, Tight Bass]\n"
+               "Aaaaah, walking home tonight\n(oh yeah)\n\n[Chorus - Full Band, Stacked Harmonies]\n"
+               "Stay a little longer\n\n[Guitar Solo - Electric Guitar, Punch Drums]\n\n[Final Chorus - Full Band]\n"
+               "Stay a little longer\n\n[Outro - Piano Fades Out]")
+        self.assertEqual(flash(cap, lyr, duration=180), [])
+        self.assertTrue({"tag-stack", "caption-meta", "stretched-vowel"} <= {c for c, _ in promptlint.lint(cap, lyr)})
+        # length: the service refuses past 4096; within 20 of it the model's prompt loses the end of the lyrics
+        pad = lambda n: "[Verse]\n" + "a" * (n - len(cap) - 8)
+        self.assertEqual(flash(cap, pad(4076)), [])
+        over = promptlint.lint(cap, pad(4084), model="flash")  # the size of upstream's own example 020
+        self.assertEqual([c for c, _ in over], ["flash-length"])
+        self.assertIn("last 8 characters", over[0][1])
+        refused = promptlint.lint(cap, pad(4100), model="flash")
+        self.assertEqual([c for c, _ in refused], ["flash-length"])
+        self.assertIn("cut 4", refused[0][1])
+        self.assertEqual(flash("", "[Verse]\nla la"), ["flash-caption"])
+        self.assertEqual(flash(cap, lyr, duration=601), ["flash-duration"])
+        self.assertEqual(flash(cap, lyr, duration=600), [])
+        # layout: a chorus written once, lines before any tag, numbering, a voice with no words
+        once = promptlint.lint(cap, "[Verse 1]\nwalking home\n[Chorus]\nstay with me\n[Verse 2]\nstill here\n[Chorus]\n[Outro]", model="flash")
+        self.assertEqual([c for c, _ in once], ["flash-chorus-once"])
+        self.assertIn("line 7", once[0][1])
+        self.assertEqual(flash(cap, "[Pre-Chorus]\n[Chorus]\nstay with me\n[Post-Chorus]"), [])  # only chorus tags count
+        self.assertEqual(flash("lo-fi hip hop beat, instrumental", "[Intro - Rhodes]\n\n[Hook]\n\n[Chorus]\n\n[Chorus]"), [])
+        self.assertEqual(flash(cap, "walking home\n[Chorus]\nstay with me"), ["flash-no-section"])
+        self.assertEqual(flash(cap, "[Verse]\n1. walking home\n2) still here\n\u2728 stay"), ["flash-not-sung"] * 3)
+        self.assertEqual(flash(cap, "[Verse]\n24 hours from home"), [])  # a number that is sung
+        self.assertEqual(flash(cap, "[Intro]\n[Guitar Solo]"), ["flash-no-words"])
+        self.assertEqual(flash(cap, ""), [])  # no lyrics at all: an instrumental by choice
+        # the default mode is unchanged, and the command line takes the switch
+        self.assertNotIn("flash-length", [c for c, _ in promptlint.lint(cap, pad(5000))])
+        lf = TMP / "flash_lyrics.txt"
+        lf.write_text("[Verse]\nwalking home\n[Chorus]\nstay with me\n[Chorus]\n", encoding="utf-8")
+        script = os.path.join(ROOT, "skills", "musicwright", "scripts", "promptlint.py")
+        p = subprocess.run([sys.executable, script, "--model", "flash", "--caption", cap, "--lyrics-file", str(lf), "--json"],
+                           capture_output=True, text=True)
+        self.assertEqual([w["code"] for w in json.loads(p.stdout)], ["flash-chorus-once"], p.stderr)
+
     def test_gen_dry_run_warns_lyric_rate(self):
         lyr = "\n".join(["walking home beneath the city light"] * 20)
         code, d = run("gen", "--recipe", "acestep-xl-sft", "--caption", "warm piano pop", "--lyrics", lyr,
