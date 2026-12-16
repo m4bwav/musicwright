@@ -7,6 +7,11 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · Three cheat-sheet rows to aceste
 - files: SKILL.md (Step 3 cheat-sheet: one pointer row), references/acestep.md (More fixes, rows moved whole)
 - No text lost. Evals not re-run (no trigger change).
 
+### C-20261216-1 · 2026-12-16 · Japanese lyric script, ScragVAE in ComfyUI, an SFT/turbo merge (0.1.59)
+- because: R-20261216-1
+- files: references/acestep.md (Lyrics field: lint line, Non-English vocals), references/models.md (Alternate VAE), ../musicwright/scripts/promptlint.py (per-line check), RESEARCH.md
+- The per-line syllable check leaves out lines with kana, Chinese characters or Hangul; one sentence on kana-only against kanji Japanese lyrics; the ComfyUI ScragVAE file with the `--set` that loads it; a community merge noted as unproven. SKILL.md untouched; evals not re-run (no trigger change).
+
 ### C-20261212-1 · 2026-12-12 · Game loops need a developing theme and a repetition check (0.1.54)
 - because: L-004 (a "battle loop" caption gave a 2 s figure on repeat; the listener rejected it, mixcheck passed it)
 - files: LEARNINGS.md (L-004), ../musicwright/references/listening.md (repetition line)

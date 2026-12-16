@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.59 (2026-12-16)
+
+- musicwright `promptlint.py` no longer applies the 6-10 syllables-a-line check to a lyric line that holds kana, Chinese characters or Hangul: a line with one English word in it used to be warned on that word alone (all 75 such lines in upstream's 200 examples). musicwright-generate: models.md names the ComfyUI file of the community ScragVAE and the `--set` that swaps it, and a community SFT/turbo merge; acestep.md notes that upstream's Japanese examples keep kanji. Research: musicwright-generate R-20261216-1.
+
 ## 0.1.58 (2026-12-15)
 
 - musicwright `mw.py groove`: drum microtiming per step of the bar (kick, snare and hat offsets in ms against a grid fitted to the kick, and swing per pair); musicwright-compose theory.md gains the measured range of a "drunk" snare. Research: musicwright-compose R-20261215-6.

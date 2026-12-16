@@ -8,6 +8,10 @@ harvestwright: rikunarita-acestep15-prompt-guide https://note.com/rikunarita/n/n
 The lyric-rate check (with --duration) was added after a community guide advised 2-3 words a second; upstream's
 200 examples/text2music prompts sing a median 0.9 syllables a second and 4 of them more than 3 (R-20261215-1 in
 musicwright-generate).
+harvestwright: rikunarita-acestep15-xl-post https://note.com/rikunarita/n/n4b380e7e501f tier - 2026-12-16
+The 6-10 check leaves out any line with kana, Chinese characters or Hangul, an English word in it or not: all 75
+such mixed lines in upstream's Japanese, Korean and Chinese examples were warned on their Latin words alone
+(R-20261216-1 in musicwright-generate).
 Usage: python promptlint.py --caption "..." [--lyrics-file F] [--duration 120] [--recipe acestep-rest] [--cfg 7] [--json]
 """
 import argparse
@@ -56,8 +60,8 @@ def lint(caption, lyrics="", recipe="", cfg=None, duration=None):
             continue
         if STRETCH.search(line):
             out.append(("stretched-vowel", f"line {n}: stretched vowels are often ignored or mispronounced"))
-        if not re.search(r"[a-zA-Z]", line):
-            continue  # syllable count is Latin-script only
+        if CJK.search(line) or not re.search(r"[a-zA-Z]", line):
+            continue  # 6-10 is advice for Latin-script lines; a line with kana, CJK or Hangul is left alone
         s = syllables(line)
         if s < 6 or s > 10:
             out.append(("syllables", f"line {n}: about {s} syllables (6-10 sings best)"))
