@@ -7,6 +7,11 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · Three cheat-sheet rows to aceste
 - files: SKILL.md (Step 3 cheat-sheet: one pointer row), references/acestep.md (More fixes, rows moved whole)
 - No text lost. Evals not re-run (no trigger change).
 
+### C-20261216-3 · 2026-12-16 · ScragVAE on the REST route, and looking at a decoder pair (0.1.61)
+- because: R-20261216-3
+- files: references/acestep-rest.md (Start and check), RESEARCH.md
+- One bullet: the decoder variable is read when the server loads its models; the card says only the decoder was trained; `sheet --max-hz 24000` and `measure --silence-db` show a decoder's floor and `compare` does not; the card's figures have no stated method; GGUF is for acestep.cpp; ComfyUI needs a converted file. SKILL.md untouched; evals not re-run (no trigger change).
+
 ### C-20261216-2 · 2026-12-16 · ACE Music v1 Flash: prompt format, limits and routes (0.1.60)
 - because: R-20261216-2
 - files: SKILL.md (Step 1, pointer after the licence line), references/acemusic.md (new), references/models.md (Full songs row; ComfyUI audio nodes), ../musicwright/scripts/promptlint.py (`--model flash`), RESEARCH.md
