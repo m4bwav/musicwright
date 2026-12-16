@@ -16,6 +16,18 @@ curl http://127.0.0.1:8001/health        # models_initialized false until the fi
 - Choose the model at start: `ACESTEP_CONFIG_PATH=acestep-v15-base ACESTEP_INIT_LLM=false acestep-api --host
   127.0.0.1 --port 8001` for lego, complete and extract (the planner is off for source tasks, so skip
   loading it); add `ACESTEP_OFFLOAD_TO_CPU=true` for `acestep-v15-xl-base` on 16 GB.
+- Another decoder at start: `ACESTEP_VAE_CHECKPOINT=scragvae` loads ScragVAE (675 MB, fetched when the models
+  first load, so the user's call) in place of the stock VAE. The server reads it when it loads the models and no
+  request field changes it, so an A/B is two server starts. Its card says only the decoder was trained and the
+  encoder is the stock one: latents, LoRAs and source audio read the same, and with the seed locked as below the
+  two takes are one set of latents decoded twice. To look at such a pair: `mw.py sheet A B --max-hz 24000` shows
+  a decoder's noise floor in a silent head or tail (the default sheet stops at 8 kHz), and
+  `mw.py measure --silence-db -60 A B`, then -70 and -80, brackets it: the take whose silence stops being
+  reported first has the higher floor. `mw.py compare` reads a floor as no change and ends at 16 kHz, so it
+  under-reads a lift above 12 kHz. The card's own figures (29 dB more dynamic range, 2.3 dB more at 12-24 kHz)
+  come with no clip count or method and no named training audio; unheard here. The repository's GGUF is for
+  acestep.cpp, not this server. ComfyUI needs a converted file: one user reports the published one fails there
+  with "VAE is invalid" (R-20261216-3).
 - Source tasks on base checkpoints need a server at or after commit ca1e85f (PRs #1273 and #1282):
   older servers force DCW on and base and sft models then return noise (issues #1259, #1288, #1299). mw.py sends
   `dcw_enabled: false` for these tasks; an older server ignores the field, so update the checkout.

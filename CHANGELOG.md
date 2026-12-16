@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.61 (2026-12-16)
+
+- musicwright-generate: acestep-rest.md says how to start the REST server with the community ScragVAE decoder, that the choice is fixed when the models load, and how to look at a same-seed pair of decoders (`sheet --max-hz 24000`, `measure --silence-db`; `compare` ends at 16 kHz). From the decoder's model card, whose figures come without a method and are unheard here (R-20261216-3). No recipe or default changed.
+
 ## 0.1.60 (2026-12-16)
 
 - `promptlint.py --model flash` lints a prompt for ACE Music v1 Flash, whose format differs from ACE-Step's: the 4,096-character limit and the 20 characters under it where the end of the lyrics is cut, a missing description, a duration past 600 s, lines before the first section tag, an empty chorus tag beside a written one, numbering or emoji in sung lines, a voice named over tag-only lyrics. The ACE-Step checks gave 4,186 warnings on Flash's own 200 examples; this mode gives 1. musicwright-generate: new references/acemusic.md; models.md says ComfyUI has native Flash nodes and a template. Research: musicwright-generate R-20261216-2.
