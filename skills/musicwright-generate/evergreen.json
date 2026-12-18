@@ -13,15 +13,15 @@
   "source": null,
   "topic": "AI music generation: models, licences, hosted APIs, ACE-Step and MiniMax prompting and parameters, re-roll strategy",
   "tier": "fast",
-  "interval_days": 17.5,
-  "last_checked": "2026-11-15",
-  "next_due": "2026-12-01",
+  "interval_days": 11.67,
+  "last_checked": "2026-12-18",
+  "next_due": "2026-12-28",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
   "events": [],
   "streak": {
-    "quiet": 1,
+    "quiet": 0,
     "pinned_min": 0,
     "pinned_max": 0,
     "vau_quiet": 0
@@ -44,12 +44,18 @@
       "m": 0.0,
       "interval_after": 17.5,
       "note": "quiet; cost: searches 1 · fetches 0 · tool calls 1"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.4,
+      "interval_after": 11.67,
+      "note": "Lyria 4 hosted pick, RealTime shut down; cost: searches 3 · fetches 2 · tool calls 9 (shared with musicwright)"
     }
   ],
   "counts": {
     "learnings": 0,
     "changes": 0,
-    "research": 2,
+    "research": 3,
     "tests": 2
   },
   "consolidate_every": 25,
