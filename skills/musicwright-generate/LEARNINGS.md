@@ -16,6 +16,14 @@ Write an entry the moment a real signal happens: a user correction, the same err
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-17
 -->
 
+### L-005 · 2026-12-17 · A real-time music model is a live-accompaniment tool, not a faster cue renderer
+- Trigger: Magenta RealTime 3 (Q8, audio.cpp) ran at RTF 0.58-0.69 with first audio in 0.6 s on the RTX 5060 Ti, yet on four game briefs its takes were 2-10 LU quieter, the house brief settled only after about 3 s, and the combat brief came out sparse; ACE-Step XL took 25.5 s per 30 s take offline.
+- Hypothesis: a streaming model is trained to follow live input frame by frame; text-only, it starts cold and has no plan for a whole cue.
+- Rule: for a rendered game cue keep ACE-Step; reach for Magenta RealTime 3 only when the music must answer live audio (a jam, a player's instrument, adaptive accompaniment), and drop its first 3-4 s before judging or looping a text-only take.
+- Evidence: R-20261217-1 (harvest item google-magenta-realtime-3, measurements 2026-12-17; proxies only, not heard)
+- Scope: skill
+- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-12-17
+
 ### L-004 · 2026-12-05 · A "battle loop" caption made a 2 s figure on repeat, not a combat track
 - Trigger: a README demo take captioned "battle loop, driving taiko drums, staccato strings, brass stabs, choir pads, intense" (seed 36380) was heard as one 2 s figure repeated; the listener said a battle loop means a full combat track that loops seamlessly, with melody and sections. mixcheck (loudness spread 0.8 LU) flagged nothing.
 - Hypothesis: the word "loop" plus a list of percussive textures asks for an ostinato; with no melody or sections in the caption the model repeats one bar.
