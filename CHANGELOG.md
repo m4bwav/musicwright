@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.62 (2026-12-17)
+
+- musicwright-generate: models.md gains a Magenta RealTime 3 row from a measured run on the RTX 5060 Ti through audio.cpp (real time at RTF 0.58-0.69, first audio 0.6 s, about 2.8 GB of VRAM); it is a live-accompaniment model, and for rendered game cues ACE-Step stays the default (R-20261217-1, L-005). No route changed.
+
 ## 0.1.61 (2026-12-16)
 
 - musicwright-generate: acestep-rest.md says how to start the REST server with the community ScragVAE decoder, that the choice is fixed when the models load, and how to look at a same-seed pair of decoders (`sheet --max-hz 24000`, `measure --silence-db`; `compare` ends at 16 kHz). From the decoder's model card, whose figures come without a method and are unheard here (R-20261216-3). No recipe or default changed.

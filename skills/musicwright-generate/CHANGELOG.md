@@ -7,6 +7,11 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · Three cheat-sheet rows to aceste
 - files: SKILL.md (Step 3 cheat-sheet: one pointer row), references/acestep.md (More fixes, rows moved whole)
 - No text lost. Evals not re-run (no trigger change).
 
+### C-20261217-1 · 2026-12-17 · Magenta RealTime 3 row in models.md (0.1.62)
+- because: R-20261217-1, L-005
+- files: references/models.md (one row), RESEARCH.md, LEARNINGS.md
+- No route or default changed. Evals not re-run (no trigger change).
+
 ### C-20261216-3 · 2026-12-16 · ScragVAE on the REST route, and looking at a decoder pair (0.1.61)
 - because: R-20261216-3
 - files: references/acestep-rest.md (Start and check), RESEARCH.md
