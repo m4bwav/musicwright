@@ -5,9 +5,10 @@ linked pages before relying on them.
 
 | Service | Route | Price | Terms that matter |
 |---|---|---|---|
-| Google Lyria 3.5 | Gemini API `lyria-3.5`; `response_format` for WAV | USD 0.08 a song | SynthID watermark on all output; artist voices and copyrighted lyrics blocked; no iterative editing |
+| Google Lyria 4 (Gemini API recommended model since 2026-12-15) | Gemini API `lyria-4`; about 45 s to 5 min, 48 kHz MP3 or WAV | USD 0.10 a request, each edit turn included | SynthID watermark plus C2PA provenance metadata; stem and section editing turns |
+| Google Lyria 3.5 | Gemini API `lyria-3.5` (still the model for image input); up to about 3 min; `response_format` for WAV | USD 0.08 a song | SynthID watermark on all output; artist voices and copyrighted lyrics blocked; no iterative editing |
 | Lyria 3 Clip | `lyria-3-clip-preview`, always 30 s | USD 0.04 a clip | as above |
-| Lyria RealTime | `lyria-realtime-exp` streaming session, 48 kHz PCM | not published | experimental, instrumental only; BPM 60-200, density, brightness, scale |
+| Lyria RealTime | `lyria-realtime-exp` (shut down 2026-12-15; Google's open-weights Magenta RealTime is the local follow-on) | gone | was experimental, instrumental only; BPM 60-200, density, brightness, scale |
 | ElevenLabs Music v2.5 | API `music_v2_5`, official skill and MCP | USD 0.15 a minute | commercial on paid plans, but film, TV and studio games need Enterprise; stems, inpainting |
 | MiniMax Music (hosted) | API, official MCP | about USD 0.15 a song (secondary source) | API terms |
 | Mureka | web, prepaid API | about USD 0.045-0.05 a song (secondary) | paid plans royalty-free |

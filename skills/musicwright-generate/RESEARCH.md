@@ -52,6 +52,13 @@ Best sources: model cards and repos, vendor pricing and terms pages, court and r
 
 ## Findings log
 
+### R-20261218-1 · 2026-12-18 · Subject: Lyria 4 is the Gemini API's recommended music model; Lyria RealTime shut down
+- Summary: The Gemini API music page (now at aistudio.google.com/docs/music-generation) lists `lyria-4` as recommended: about 45 s to 5 min, 48 kHz MP3 or WAV, USD 0.10 a request with each edit turn included, SynthID plus C2PA metadata, stem and section editing. `lyria-3.5` stays (and is the one for image input); `lyria-realtime-exp` was shut down on 2026-12-15. Trade press (lead): Google's open-weights Magenta RealTime 3 (2026-12-08) plays along with live audio. ACE Music v1 Flash already covered (R-20261215-3). ACE-Step 1.5 no release since v0.1.8; ComfyUI 0.46 to 0.49 shipped, no music-node change found. Legal: no new Suno/Udio settlement found after the 2025 label deals. Tooling: Lacuna Music ships an SDK, CLI, MCP server and Agent Skill (hosted API, note only). Practice: nothing new. Testing: nothing new.
+- Track: subject, tooling
+- Sources: https://aistudio.google.com/docs/music-generation, https://github.com/ace-step/ACE-Step-1.5/releases, https://github.com/comfyanonymous/ComfyUI/releases
+- Magnitude: 0.4
+- Applied: C-20261218-1
+
 ### R-20261115-1 · 2026-11-15 · Quiet check
 
 - Summary: no new ACE-Step 1.5 release or successor model found since 11-03; nothing new on MiniMax, Lyria or licensing in the searches run. Tooling: nothing new. Testing: nothing new.

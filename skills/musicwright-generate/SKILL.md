@@ -1,6 +1,6 @@
 ---
 name: musicwright-generate
-description: "Use when music should come from an AI model and the question is which model or how to prompt it: pick the model for the job and licence (ACE-Step 1.5 XL or MiniMax Music 3 locally through ComfyUI, the ACE-Step REST server for drafts, cover, repaint and stems, YuE2, Stable Audio 3, hosted Lyria 3.5 or ElevenLabs), write captions and section tags, fish with seeds, fix harsh or off-brief takes, build long pieces from movements. Use on 'which music model', 'ACE-Step settings', 'it sounds harsh', 'can I use Suno output commercially'. A whole track from a brief ('make me a song') starts at musicwright; theory is -compose; finishing is -produce. Also 'refresh musicwright-generate'."
+description: "Use when music should come from an AI model and the question is which model or how to prompt it: pick the model for the job and licence (ACE-Step 1.5 XL or MiniMax Music 3 locally through ComfyUI, the ACE-Step REST server for drafts, cover, repaint and stems, YuE2, Stable Audio 3, hosted Lyria 4 or ElevenLabs), write captions and section tags, fish with seeds, fix harsh or off-brief takes, build long pieces from movements. Use on 'which music model', 'ACE-Step settings', 'it sounds harsh', 'can I use Suno output commercially'. A whole track from a brief ('make me a song') starts at musicwright; theory is -compose; finishing is -produce. Also 'refresh musicwright-generate'."
 ---
 
 # musicwright-generate
@@ -26,7 +26,7 @@ Check what can run here first: `mw.py doctor` lists `recipes_runnable`. Then:
 | New style and lyrics over a recording's tune | `mw.py gen --recipe yue2-3b-int8 --task cover --src` | one listener: tune carried, sounded good, vocal faint; one source, 2026-11-06; companies need a licence |
 | Lyrics-led song with an editable score | `yue2-3b-int8` (ComfyUI native) | about 8.5 GB; saves the ABC score; companies need a licence |
 | Loops and SFX, licensed training data, very fast drafts | `stable-audio3-medium` (ComfyUI native) | 60 s in 9 s on 16 GB; free under USD 1M revenue; no vocals |
-| Hosted, paid | Lyria 3.5 (USD 0.08 a song, SynthID), ElevenLabs Music (USD 0.15 a minute) | check plan terms for film and games |
+| Hosted, paid | Lyria 4 (`lyria-4`, USD 0.10 a request incl. each edit turn, up to 5 min, 48 kHz, SynthID + C2PA; Lyria 3.5 still served), ElevenLabs Music (USD 0.15 a minute) | check plan terms for film and games |
 | Suno, Udio | manual only, never automated | no public API; Udio downloads are off |
 
 Model details, VRAM and licences: [references/models.md](references/models.md) and

@@ -46,6 +46,13 @@ Best sources: ai-docs research 00-02 (first pass), ComfyUI releases, the repos n
 
 ## Findings log
 
+### R-20261218-1 · 2026-12-18 · Quiet check: Lyria 4 (handled in -generate), Lacuna Music MCP plus skill
+- Summary: Engine picks unchanged; Google's hosted pick moved to Lyria 4 and Lyria RealTime closed 2026-12-15 (musicwright-generate R-20261218-1). ComfyUI v0.46 to v0.49 (2026-11-18 to 12-15), no audio-node change found; discussions quiet for audio. Tooling: Lacuna Music (hosted API) publishes an SDK, CLI, MCP server and an Agent Skill; live-coding-music-mcp (formerly strudel-mcp-server) updated November 2026; neither replaces the local route, note only. Practice: nothing new. Testing: nothing new.
+- Track: subject, tooling
+- Sources: https://github.com/comfyanonymous/ComfyUI/releases, https://mcpservers.org/servers/www-lacuna-fm-docs-mcp, https://aistudio.google.com/docs/music-generation
+- Magnitude: 0.2
+- Applied: none (note only)
+
 ### R-20261120-1 · 2026-11-20 · Refresh: two music MCP options, no engine change
 
 - Summary: tooling: Mubert ships a hosted MCP server (one HTTP endpoint, 21 tools, licensed tracks; OAuth fails in `claude -p` and Agent SDK runs), and DJ Claude is a Claude Code plugin with an MCP server that teaches agents Strudel for live code music. Both are options, not replacements: paid/hosted or live-coded, while the hub's local render-measure-ask loop stands. Subject: ACE-Step 1.5 XL now has official Comfy hub workflows; cover/repaint still not in core ComfyUI per the docs. Practice and testing: nothing new.

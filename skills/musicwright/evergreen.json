@@ -14,8 +14,8 @@
   "topic": "Routing music work for agents: brief, route, the take loop for an agent that cannot listen, mw.py, the project contract",
   "tier": "fast",
   "interval_days": 14.0,
-  "last_checked": "2026-11-20",
-  "next_due": "2026-12-03",
+  "last_checked": "2026-12-18",
+  "next_due": "2027-01-03",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -44,12 +44,18 @@
       "m": 0.2,
       "interval_after": 14.0,
       "note": "Mubert hosted MCP and DJ Claude Strudel plugin noted; ACE-Step 1.5 XL Comfy hub workflows; cost: searches 5 shared · fetches 0 · tool calls ~10"
+    },
+    {
+      "date": "2026-12-18",
+      "m": 0.2,
+      "interval_after": 14.0,
+      "note": "quiet; Lacuna MCP noted; cost: searches 0 · fetches 0 · tool calls 2 (shared research)"
     }
   ],
   "counts": {
     "learnings": 0,
     "changes": 0,
-    "research": 2,
+    "research": 3,
     "tests": 2
   },
   "consolidate_every": 25,

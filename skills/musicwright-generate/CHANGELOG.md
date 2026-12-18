@@ -7,6 +7,11 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · Three cheat-sheet rows to aceste
 - files: SKILL.md (Step 3 cheat-sheet: one pointer row), references/acestep.md (More fixes, rows moved whole)
 - No text lost. Evals not re-run (no trigger change).
 
+### C-20261218-1 · 2026-12-18 · Lyria 4 replaces Lyria 3.5 as the hosted Google pick; RealTime gone
+- because: R-20261218-1
+- files: SKILL.md (description; model table Hosted row), references/hosted.md (table), references/models.md (Lyria row), RESEARCH.md
+- Hosted row and references name `lyria-4` with its price, length and provenance; Lyria RealTime marked shut down.
+
 ### C-20261217-1 · 2026-12-17 · Magenta RealTime 3 row in models.md (0.1.62)
 - because: R-20261217-1, L-005
 - files: references/models.md (one row), RESEARCH.md, LEARNINGS.md
