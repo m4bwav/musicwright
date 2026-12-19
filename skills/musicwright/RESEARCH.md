@@ -101,3 +101,10 @@ Newest first. `Track` is subject, tooling, practice, or testing.
 - Sources: https://arxiv.org/abs/2611.29283
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+
+### R-20261219-1 · 2026-12-19 · Don't Judge a Song by Its Label: AI Disclosure and the Evaluation of Music
+- Summary: Three German survey experiments: the same music is rated lower when labelled AI-generated. For musicwright: expect a disclosure penalty when releasing AI music; judge takes blind.
+- Track: subject
+- Sources: https://doi.org/10.65864/d4gev0vh93
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
