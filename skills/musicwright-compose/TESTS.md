@@ -4,7 +4,12 @@ Test runs for [SKILL.md](SKILL.md). Cases live in `evals/evals.json`. A failure 
 
 A test passes on evidence (a tool call in the trace, a file, a marker, a log line), never on the transcript's claim that something was done.
 
-Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then one line per failing case (`id · kind · class · what the evidence showed`), then `led to:` (L-, C-, R- ids or none). Newest first. Budget 150 lines; archive older runs to `TESTS-ARCHIVE.md`.
+Entry shape: `### T-20261219-1 · 2026-12-19 · headless claude -p, 2 runs per arm, trigger-5 (procwright JSON to MIDI + highlighted video) · Windows 11 dev machine
+- with the 0.1.63 worktree as --plugin-dir: 1/2 named `mw.py render ... --mp4` on the procwright JSON (0.50); the other run answered without naming the command.
+- baseline (`--setting-sources project`, no musicwright): 0/2 (0.00). Delta +0.50.
+- led to: none yet; if later runs stay at half, name procwright in the Step 3 table's first column more plainly.
+
+### T-YYYYMMDD-n · date · harness · env · passed/total`, then one line per failing case (`id · kind · class · what the evidence showed`), then `led to:` (L-, C-, R- ids or none). Newest first. Budget 150 lines; archive older runs to `TESTS-ARCHIVE.md`.
 
 ## Runs
 
