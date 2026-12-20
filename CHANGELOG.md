@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.72 (2026-12-20)
+
+- Chip-era series, Sound Blaster (procwright 0.91.0 `sfx --chip SB`, sfxwright 0.28.0 synthesis detail). musicwright-game references/chiptune.md: OPL2 music with 8-bit PCM drums, arranging, sources.
+
 ## 0.1.71 (2026-12-20)
 
 - Chip-era series, AdLib OPL2 (procwright 0.90.0 `sfx --chip OPL2`, sfxwright 0.27.0 synthesis detail). musicwright-game references/chiptune.md: 9 two-operator FM channels, rhythm mode, arranging, sources.
