@@ -4,7 +4,7 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 ## 0.1.66 (2026-12-19)
 
-- Chip-era series, SNES (procwright 0.82.0 `sfx --chip SNES`, sfxwright 0.22.0 synthesis detail). musicwright-game references/chiptune.md: S-DSP voice roles over 8 sample voices, instrument budget in audio RAM, echo as part of the arrangement, sources.
+- Chip-era series, SNES (procwright 0.84.0 `sfx --chip SNES`, sfxwright 0.22.0 synthesis detail). musicwright-game references/chiptune.md: S-DSP voice roles over 8 sample voices, instrument budget in audio RAM, echo as part of the arrangement, sources.
 
 ## 0.1.65 (2026-12-19)
 
