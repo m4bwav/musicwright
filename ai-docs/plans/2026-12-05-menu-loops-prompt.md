@@ -36,3 +36,5 @@ Make 8 new versions of musicwright's "Calm menu" demo (README "Hear it" section)
 ## Resume (if this prompt runs again)
 
 Read `ai-docs/HANDOFF.md` first. If the eight loops already exist and the askwright set `menu-loops/ask` has answers, do not regenerate. Apply the answers instead: verdicts with `--by` the listener, a re-roll of the slots that were not kept (same chain, fresh seeds; see the 2026-12-05 menu-loops log), and a new page for the replacements only. If it has no answers yet, stop. At the end, update HANDOFF.md and print `Execute ai-docs/plans/2026-12-05-menu-loops-prompt.md`.
+
+Wiki gallery items follow the AGENTS.md rule: a description before each image or player, its command or prompt in a code block after it, wikiwright `check` at 0 errors before pushing the wiki.
