@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.71 (2026-12-20)
+
+- Chip-era series, AdLib OPL2 (procwright 0.90.0 `sfx --chip OPL2`, sfxwright 0.27.0 synthesis detail). musicwright-game references/chiptune.md: 9 two-operator FM channels, rhythm mode, arranging, sources.
+
 ## 0.1.70 (2026-12-20)
 
 - Chip-era series, PC speaker (procwright 0.89.0 `sfx --chip PCSPK`, sfxwright 0.26.0 synthesis detail). musicwright-game references/chiptune.md: one timer square, arpeggio harmony, PWM ticks, sources.
