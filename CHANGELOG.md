@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.65 (2026-12-19)
+
+- Chip-era series, Game Boy (procwright 0.81.0 `sfx --chip GB`, sfxwright 0.21.0 synthesis detail). musicwright-game references/chiptune.md: DMG channel roles, wave-RAM bass and lead tables, NR51 stereo habit, Pan Docs sources.
+
 ## 0.1.64 (2026-12-19)
 
 - Chip-era series, NES first (owner series; procwright 0.80.0 has the generator, sfxwright 0.20.0 the synthesis detail). musicwright-game: references/chiptune.md (NES channel roles, arpeggio chords, tempo in frames, period-table tuning, sources); SKILL.md routes chip-limited music there and to procwright `sfx --chip NES --preset jingle`.
