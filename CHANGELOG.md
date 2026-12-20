@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.69 (2026-12-20)
+
+- Chip-era series, Apple II speaker (procwright 0.88.0 `sfx --chip APPLE2`, sfxwright 0.25.0 synthesis detail). musicwright-game references/chiptune.md: 1-bit music, duet routines, arranging for one speaker, sources.
+
 ## 0.1.68 (2026-12-20)
 
 - Chip-era series, C64 SID (procwright 0.86.0 `sfx --chip SID`, sfxwright 0.24.0 synthesis detail). musicwright-game references/chiptune.md: SID voice roles, PWM lead, filtered bass, multiplexed drums, sources.

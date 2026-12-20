@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261220-2 · 2026-12-20 · Chiptune reference, Apple II speaker (0.1.69)
+- because: user request (chip-era series)
+- files: references/chiptune.md (Apple II section); SKILL.md routing.
+Adds 1-bit duet arranging and routes to procwright `sfx --chip APPLE2`.
+
 ### C-20261220-1 · 2026-12-20 · Chiptune reference, C64 SID (0.1.68)
 - because: user request (chip-era series)
 - files: references/chiptune.md (Commodore 64 section); SKILL.md routing.
