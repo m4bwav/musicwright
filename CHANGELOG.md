@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.68 (2026-12-20)
+
+- Chip-era series, C64 SID (procwright 0.86.0 `sfx --chip SID`, sfxwright 0.24.0 synthesis detail). musicwright-game references/chiptune.md: SID voice roles, PWM lead, filtered bass, multiplexed drums, sources.
+
 ## 0.1.67 (2026-12-19)
 
 - Chip-era series, Genesis (procwright 0.85.0 `sfx --chip GEN`, sfxwright 0.23.0 synthesis detail). musicwright-game references/chiptune.md: YM2612 FM and PSG voice roles, FM bass, DAC drums, faked echo, sources.

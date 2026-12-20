@@ -56,4 +56,17 @@ FM is bright and the Model 1 board's low-pass (near 3.4 kHz) rounds it off, so m
 
 Sources: Plutiedev, YM2612 registers and PSG (https://plutiedev.com/ym2612-registers , https://plutiedev.com/psg); SMS Power, SN76489 (https://www.smspower.org/Development/SN76489). Seeded Genesis jingle: procwright `sfx --chip GEN --preset jingle`.
 
-Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: C64 SID, PC/AdLib, Amiga.
+## Commodore 64 (SID): three voices and a filter
+
+| Voice | Usual role | Arranging notes |
+|---|---|---|
+| voice 1 | lead | pulse with a slow pulse-width sweep (PWM) for the shimmering C64 lead; vibrato and portamento by frame |
+| voice 2 | bass | sawtooth or pulse through the resonant low-pass; cutoff sweeps per note are the signature |
+| voice 3 | drums plus harmony or arpeggio | multiplex: a noise burst for a frame or two on the beat, then back to a triangle harmony or a fast arpeggio chord |
+| filter | shared by routed voices | one filter for all: route the bass, sweep the cutoff; the 6581 and 8580 sound different (6581 darker, uneven) |
+
+Three voices force fast arpeggios for chords and drums stolen from a melodic voice; ring mod and hard sync give bells and growls without extra channels. Generic tunes only.
+
+Sources: MOS 6581 SID datasheet; Commodore 64 Programmer's Reference Guide, chapter 4; reSID (https://github.com/libsidplayfp/resid). Seeded SID jingle: procwright `sfx --chip SID --preset jingle`.
+
+Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: Apple II, PC/AdLib, Amiga.
