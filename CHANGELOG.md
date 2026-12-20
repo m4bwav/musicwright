@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.73 (2026-12-20)
+
+- Chip-era series, Amiga Paula, the last chip (procwright 0.92.0 `sfx --chip PAULA`, sfxwright 0.29.0 synthesis detail). musicwright-game references/chiptune.md: four-channel tracker layout, hard stereo, sources.
+
 ## 0.1.72 (2026-12-20)
 
 - Chip-era series, Sound Blaster (procwright 0.91.0 `sfx --chip SB`, sfxwright 0.28.0 synthesis detail). musicwright-game references/chiptune.md: OPL2 music with 8-bit PCM drums, arranging, sources.

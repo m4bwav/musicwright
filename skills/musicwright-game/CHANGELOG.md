@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261220-6 · 2026-12-20 · Chiptune reference, Amiga Paula (0.1.73)
+- because: user request (chip-era series)
+- files: references/chiptune.md (Amiga Paula section); SKILL.md routing.
+Adds the four-channel tracker layout on Paula and routes to procwright `sfx --chip PAULA`.
+
 ### C-20261220-5 · 2026-12-20 · Chiptune reference, Sound Blaster (0.1.72)
 - because: user request (chip-era series)
 - files: references/chiptune.md (Sound Blaster section); SKILL.md routing.
