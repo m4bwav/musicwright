@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261219-1 · 2026-12-19 · Chiptune reference, NES first (0.1.64)
+- because: user request (chip-era series)
+- files: references/chiptune.md (new); SKILL.md loops section.
+Adds arranging rules for music a real NES can play and routes to procwright `sfx --chip NES`.
+
 ### C-20261202-1 · 2026-12-02 · Stinger playback fields in the implementation check (0.1.48)
 - because: technique harvest leftovers (RimWorld sound defs, local study, ideas only; deferred as not edited in the first run)
 - files: references/interactive.md (Implementation check)
