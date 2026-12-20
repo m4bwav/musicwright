@@ -116,4 +116,17 @@ Put the kick and snare on the DAC and keep the hat on FM or drop it: one PCM str
 
 Sources: Creative Labs, Sound Blaster Series Hardware Programming Guide; Developer Kit for Sound Blaster Series (1993). Seeded jingle: procwright `sfx --chip SB --preset jingle`.
 
+## Amiga Paula: four sample channels, the tracker layout
+
+| Voice | Usual role | Arranging notes |
+|---|---|---|
+| channel 0 (left) | lead | looped single-cycle or longer instrument samples; period >= 124 caps the top note, so shorten the loop for high leads |
+| channel 1 (right) | harmony, arpeggio chords | trackers fake chords with fast 3-note arpeggios (effect 0xy) on one channel |
+| channel 2 (right) | bass | long loops sound smoother; volume 0..64 per 50 Hz tick |
+| channel 3 (left) | drums | one-shot kick, snare and hat samples share the channel; effects steal a channel from the music |
+
+Hard stereo (0 and 3 left, 1 and 2 right) is part of the sound: lead and drums on opposite sides from harmony and bass. The LED filter (on or off) changes brightness. Use generated or your own samples only. Generic tunes only.
+
+Sources: Commodore-Amiga, Amiga Hardware Reference Manual, 3rd ed. (1991), chapter 5 "Audio Hardware". Seeded jingle: procwright `sfx --chip PAULA --preset jingle`.
+
 Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID|APPLE2|PCSPK|OPL2|SB --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: Sound Blaster, Amiga.
