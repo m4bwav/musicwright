@@ -4,7 +4,7 @@ Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG
 
 ## 0.1.63 (2026-12-19)
 
-- procwright cross-pollination. `mw.py render` reads procwright's seeded `chords`, `melody` and `rhythm` JSON (or a `{"chords", "melody", "rhythm"}` song file) as a score, so pcg.py output becomes MIDI, audio and a cover source. `render --mp4` writes an H.264+AAC MP4 whose piano-roll video lights each note, drum and chord as it sounds, through `avclip.py` vendored unchanged from procwright (any input, not only procwright's). `render --twice` is procwright's determinism check for the built-in synth (same score, same bytes). New `mw.py spread` gives the expressive range over several scores and flags samey output. musicwright-compose: SKILL.md and references/notation.md say how.
+- procwright cross-pollination. `mw.py render` reads procwright's seeded `chords`, `melody` and `rhythm` JSON (or a `{"chords", "melody", "rhythm"}` song file) as a score, so pcg.py output becomes MIDI, audio and a cover source. `render --mp4` writes an H.264+AAC MP4 whose piano-roll video lights each note, drum and chord as it sounds, through `avclip.py` vendored from procwright (0.1.1: skips the text labels, keeping the highlighting, when ffmpeg lacks drawtext, as Homebrew's does) (any input, not only procwright's). `render --twice` is procwright's determinism check for the built-in synth (same score, same bytes). New `mw.py spread` gives the expressive range over several scores and flags samey output. musicwright-compose: SKILL.md and references/notation.md say how.
 
 ## 0.1.62 (2026-12-17)
 
