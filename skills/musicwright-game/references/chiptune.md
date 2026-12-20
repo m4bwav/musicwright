@@ -81,4 +81,16 @@ No volume and no percussion channel: accent by note length and pulse width, fake
 
 Sources: Apple II Reference Manual (1979); Jim Sather, Understanding the Apple II (1983); Paul Lutus, Electric Duet (1981). Seeded Apple II jingle: procwright `sfx --chip APPLE2 --preset jingle`.
 
-Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID|APPLE2 --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: PC/AdLib, Amiga.
+## IBM PC speaker: one timer square
+
+| Voice | Usual role | Arranging notes |
+|---|---|---|
+| timer square (8253 channel 2) | melody | f = 1193182 / divisor, tuned within 2 cents; full volume, hard note ends, so leave a short gap between notes |
+| arpeggio | chords | cycle root, third and fifth every 1/60 s on held notes; the classic one-voice way to suggest harmony |
+| PWM samples | drum ticks, effects | a few frames of noise played as 6-bit PWM between notes; the CPU is busy meanwhile |
+
+No volume: accent by length, register and arpeggio density. Generic tunes only.
+
+Sources: Intel 8253/8254 datasheets; IBM PC Technical Reference (1981). Seeded PC speaker jingle: procwright `sfx --chip PCSPK --preset jingle`.
+
+Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID|APPLE2|PCSPK --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: AdLib OPL2, Sound Blaster, Amiga.

@@ -55,7 +55,7 @@ ending", never "epic finale"), WAV or FLAC only.
   `mw.py seam` on the mastered file.
 
 Full method, intro plus loop, and layers: [references/loops.md](references/loops.md).
-Chiptune that must play on a real chip (NES, Game Boy, SNES, Genesis, C64 SID, Apple II): channel roles, arpeggio chords, frame tempo and tuning in [references/chiptune.md](references/chiptune.md); seeded, limit-checked jingles from procwright `sfx --chip NES --preset jingle` (or `--chip GB`, `--chip SNES`, `--chip GEN`, `--chip SID`, `--chip APPLE2`).
+Chiptune that must play on a real chip (NES, Game Boy, SNES, Genesis, C64 SID, Apple II, PC speaker): channel roles, arpeggio chords, frame tempo and tuning in [references/chiptune.md](references/chiptune.md); seeded, limit-checked jingles from procwright `sfx --chip NES --preset jingle` (or `--chip GB`, `--chip SNES`, `--chip GEN`, `--chip SID`, `--chip APPLE2`, `--chip PCSPK`).
 
 ## Step 4: into the engine
 

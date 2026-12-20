@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.70 (2026-12-20)
+
+- Chip-era series, PC speaker (procwright 0.89.0 `sfx --chip PCSPK`, sfxwright 0.26.0 synthesis detail). musicwright-game references/chiptune.md: one timer square, arpeggio harmony, PWM ticks, sources.
+
 ## 0.1.69 (2026-12-20)
 
 - Chip-era series, Apple II speaker (procwright 0.88.0 `sfx --chip APPLE2`, sfxwright 0.25.0 synthesis detail). musicwright-game references/chiptune.md: 1-bit music, duet routines, arranging for one speaker, sources.
