@@ -69,4 +69,16 @@ Three voices force fast arpeggios for chords and drums stolen from a melodic voi
 
 Sources: MOS 6581 SID datasheet; Commodore 64 Programmer's Reference Guide, chapter 4; reSID (https://github.com/libsidplayfp/resid). Seeded SID jingle: procwright `sfx --chip SID --preset jingle`.
 
-Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: Apple II, PC/AdLib, Amiga.
+## Apple II: one bit, two voices at most
+
+| Voice | Usual role | Arranging notes |
+|---|---|---|
+| single tone | melody alone | the CPU makes every edge, so music stops the game; staccato phrases with short rests read best |
+| duet lead | melody | two 8-bit counters in one loop (XOR of two squares); keep the lead under about 750 Hz or it detunes by most of a quarter tone |
+| duet bass | root and fifth | an octave or more below; the XOR adds rough sum and difference tones, part of the sound |
+
+No volume and no percussion channel: accent by note length and pulse width, fake drums with a few frames of noise between notes. Generic tunes only.
+
+Sources: Apple II Reference Manual (1979); Jim Sather, Understanding the Apple II (1983); Paul Lutus, Electric Duet (1981). Seeded Apple II jingle: procwright `sfx --chip APPLE2 --preset jingle`.
+
+Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID|APPLE2 --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: PC/AdLib, Amiga.
