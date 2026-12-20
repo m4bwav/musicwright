@@ -48,8 +48,8 @@
   },
   "consolidate_every": 25,
   "tests": {
-    "last_run": "2026-10-23T11:35",
-    "harness": "headless claude -p (sonnet) with --plugin-dir on branch books-11, fixtures-only folders, three runs",
+    "last_run": "2026-12-20T00:00",
+    "harness": "headless claude -p with --plugin-dir worktree 0.1.73, stream-json traces, three runs per arm, trigger-5 with baseline",
     "env": "dev-machine",
     "cases": 1,
     "passed": 1,

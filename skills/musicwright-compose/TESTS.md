@@ -13,6 +13,11 @@ Entry shape: `### T-20261219-1 · 2026-12-19 · headless claude -p, 2 runs per a
 
 ## Runs
 
+### T-20261220-1 · 2026-12-20 · headless claude -p (stream-json traces), 3 runs per arm, trigger-5 re-run (evergreen-tune on the 0.50 of T-20261219-1) · Windows 11 dev machine · 3/3
+- with the 0.1.73 worktree as --plugin-dir: 3/3, every run invoked the Skill tool for musicwright-compose and named `mw.py render ... --mp4` on the procwright JSON (1.00).
+- baseline (`--setting-sources project`, no musicwright): 0/3 (0.00). Delta +1.00.
+- led to: none; the 0.50 did not reproduce on fresh runs (classified a sampling miss on 2 runs), so SKILL.md is unchanged.
+
 ### T-20261102-4 · 2026-11-02 · headless claude -p (vault eval-harness run_evals.py, EVAL_AUDIO stand-ins: reference.flac = spacey_album 01_orbital_dawn; EVAL_MODE=baseline and fixtures) · Windows 11 dev machine · action-4 3/3
 - With the plugin 3/3: each run loaded the skill and ran `mw.py analyze reference.flac --sections`. Baseline 0/3: musicwright absent from init, no plugin analyze call.
 - led to: none
