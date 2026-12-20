@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261219-4 · 2026-12-19 · Chiptune reference, Genesis (0.1.67)
+- because: user request (chip-era series)
+- files: references/chiptune.md (Genesis section); SKILL.md routing.
+Adds YM2612 + PSG voice roles and routes to procwright `sfx --chip GEN`.
+
 ### C-20261219-3 · 2026-12-19 · Chiptune reference, SNES (0.1.66)
 - because: user request (chip-era series)
 - files: references/chiptune.md (SNES section); SKILL.md routing.

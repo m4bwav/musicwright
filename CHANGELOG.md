@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.67 (2026-12-19)
+
+- Chip-era series, Genesis (procwright 0.85.0 `sfx --chip GEN`, sfxwright 0.23.0 synthesis detail). musicwright-game references/chiptune.md: YM2612 FM and PSG voice roles, FM bass, DAC drums, faked echo, sources.
+
 ## 0.1.66 (2026-12-19)
 
 - Chip-era series, SNES (procwright 0.84.0 `sfx --chip SNES`, sfxwright 0.22.0 synthesis detail). musicwright-game references/chiptune.md: S-DSP voice roles over 8 sample voices, instrument budget in audio RAM, echo as part of the arrangement, sources.

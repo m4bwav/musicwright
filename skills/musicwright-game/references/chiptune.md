@@ -41,4 +41,19 @@ Stereo: each channel can go left, right or both (NR51); a period habit is lead c
 
 Echo is part of the arrangement: a 48-128 ms delay with some feedback and a lowpass FIR on the lead and pads gives the console's hall; leave bass and kick dry. Everything (driver, sequence, every instrument sample and the echo buffer at 2 KB per 16 ms) shares 64 KB of audio RAM, so a long echo means fewer or shorter samples; period scores kept instruments as short loops. Output is 32 kHz through Gaussian interpolation, so mixes are soft at the top: brighten samples a little rather than adding hiss. Generic instruments only: make samples procedurally (additive cycles, synthesized noise) and never lift them from games.
 
-Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: Genesis, C64 SID, PC/AdLib, Amiga.
+## Genesis / Mega Drive (YM2612 FM + SN76489 PSG): six FM voices and three squares
+
+| Voice | Usual role | Arranging notes |
+|---|---|---|
+| FM 1-2 | lead and counter-melody | brass, e-piano, bell or synth-lead patches; the patch (algorithm, feedback, operator ratios) is the instrument, swap patches between sections for colour |
+| FM 3 | bass | the slap or picked FM bass is the era's signature: algorithm 0 or 1 chain, fast modulator decay; keep it busy, it drives the groove |
+| FM 4-5 | chords, pads, or doubling | two-voice harmony or a detuned doubled lead; FM chords eat channels fast, so arpeggiate on PSG instead |
+| FM 6 | drums (8-bit PCM DAC) or FM | most drivers play kick/snare samples here; use samples you made |
+| PSG 1-3 | arpeggios, echoes, harmony | plain squares, often a delayed quieter copy of the lead as a fake echo |
+| PSG noise | hats and cymbals | white or periodic; short bursts each eighth |
+
+FM is bright and the Model 1 board's low-pass (near 3.4 kHz) rounds it off, so mixes favour mids; the console has no echo hardware, so period scores faked echo with a delayed PSG copy. Generic patches only: build your own FM patches and drum samples.
+
+Sources: Plutiedev, YM2612 registers and PSG (https://plutiedev.com/ym2612-registers , https://plutiedev.com/psg); SMS Power, SN76489 (https://www.smspower.org/Development/SN76489). Seeded Genesis jingle: procwright `sfx --chip GEN --preset jingle`.
+
+Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: C64 SID, PC/AdLib, Amiga.
