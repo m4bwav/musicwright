@@ -19,4 +19,15 @@ Tuning: 11-bit periods detune the top octaves by 15-20 cents; keep leads under a
 
 Loops for games: same rules as references/loops.md; channels stop cleanly at the frame the loop point sits on, so no crossfade is needed.
 
-Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt. Next chips: Game Boy, SNES, Genesis, C64 SID, PC/AdLib, Amiga.
+## Game Boy (DMG APU): two pulses, a wave table, noise
+
+| Channel | Usual role | Arranging notes |
+|---|---|---|
+| pulse 1 | lead | 12.5/25/50 % duty; its hardware sweep gives free pitch bends and drum-like zaps; sound effects usually steal pulse 1 or 2 |
+| pulse 2 | harmony or counter-line | a third or sixth below, 25 % duty, about 6 volume steps quieter; or an echo of the lead |
+| wave | bass, or a second lead with its own timbre | pick one 32 x 4-bit table per song section (triangle or sine = round bass, 25 % square = punchy bass, saw = brass lead); only 4 output levels, so articulate with gaps, not fades; rewriting the table mid-note clicks |
+| noise | drums | high clock (small s) = hats, mid with fast decay = snare, 7-bit width for metallic or tonal hits; kick = a fast pitch drop on the wave or pulse channel |
+
+Stereo: each channel can go left, right or both (NR51); a period habit is lead centre, harmony one side, drums alternating, so headphones hear width the handheld's mono speaker never did. Tempo is in ~59.73 Hz frames, like the NES. Wave-RAM bass sits lower and fuller than the NES triangle; mix it down a level step against small speakers.
+
+Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB jingles: procwright `sfx --chip GB --preset jingle`. Next chips: SNES, Genesis, C64 SID, PC/AdLib, Amiga.
