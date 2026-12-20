@@ -108,3 +108,10 @@ Newest first. `Track` is subject, tooling, practice, or testing.
 - Sources: https://doi.org/10.65864/d4gev0vh93
 - Magnitude: minor
 - Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+
+### R-20261220-1 · 2026-12-20 · Genre Bias or Aesthetic Perception? Identifying and Mitigating Shortcut Learning in Music Evaluation
+- Summary: SongEval-trained aesthetic scorers learn genre as a shortcut for quality. For musicwright: compare automatic music scores only within a genre.
+- Track: subject
+- Sources: https://arxiv.org/abs/2607.13903
+- Magnitude: minor
+- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)
