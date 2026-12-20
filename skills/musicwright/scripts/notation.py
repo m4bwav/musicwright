@@ -1491,6 +1491,150 @@ def _vlq(v):
     return bytes(out)
 
 
+# ---------------------------------------------------------------- procwright JSON
+# procwright (pcg.py) prints seeded music as JSON: `chords` (SATB voicings with
+# roman numerals), `melody` (a lead over a progression, 16 steps a bar) and
+# `rhythm` (drum step patterns plus a melody). A file holding one of those, or
+# {"chords": <chords JSON>, "melody": <melody JSON>, "rhythm": <rhythm JSON>},
+# reads as a Score; the roman numerals become labels for the clip's chord strip.
+PCG_DRUMS = {"kick": 36, "snare": 38, "hat": 42, "clap": 39, "rim": 37, "tom": 45}
+
+
+def is_procwright(doc):
+    if not isinstance(doc, dict):
+        return False
+    if "patterns" in doc and "steps" in doc:
+        return True
+    if isinstance(doc.get("chords"), list) and doc["chords"] and isinstance(doc["chords"][0], dict) and "satb" in doc["chords"][0]:
+        return True
+    if "notes" in doc and "steps_per_bar" in doc:
+        return True
+    return any(isinstance(doc.get(k), dict) and is_procwright(doc[k]) for k in ("chords", "melody", "rhythm"))
+
+
+def parse_procwright(doc, chord_beats=None):
+    """procwright chords / melody / rhythm JSON (or a dict of them) -> Score.
+    Chords alone hold `chord_beats` beats each (default 2, the last twice as long,
+    as pcg.py renders them); beside a melody each chord lasts one bar."""
+    if not is_procwright(doc):
+        raise NotationError("not procwright JSON: expected chords (satb), melody (steps_per_bar) or rhythm (patterns)")
+    score = Score()
+    score.title = "procwright"
+    score._labels = []
+    parts = {}
+    if isinstance(doc.get("chords"), list):
+        parts["chords"] = doc
+    elif "patterns" in doc:
+        parts["rhythm"] = doc
+    elif "steps_per_bar" in doc:
+        parts["melody"] = doc
+    else:
+        parts = {k: doc[k] for k in ("chords", "melody", "rhythm") if isinstance(doc.get(k), dict)}
+    mel = parts.get("melody")
+    prog = parts.get("chords")
+    if mel:
+        spb = float(mel.get("steps_per_bar", 16))
+        step = 4.0 / spb
+        tr = Track("melody", 80)
+        for n in mel["notes"]:
+            tr.notes.append(Note(n["step"] * step, n["dur"] * step, n["midi"], 100 if n.get("strong") else 88))
+        score.tracks.append(tr)
+        if not prog:
+            for b, rn in enumerate(mel.get("roman", [])):
+                score._labels.append((b * 4.0, 4.0, rn))
+        key = mel.get("key", "")
+    if prog:
+        n_ch = len(prog["chords"])
+        if mel:
+            durs = [4.0] * n_ch
+        else:
+            beats = float(chord_beats or 2)
+            durs = [beats] * n_ch
+            durs[-1] *= 2
+        pad, bass = Track("chords", 48), Track("bass", 32)
+        t = 0.0
+        for c, d in zip(prog["chords"], durs):
+            satb = c["satb"]
+            for m in satb[:3]:
+                pad.notes.append(Note(t, d * 0.97, m, 70))
+            bass.notes.append(Note(t, d * 0.9, satb[3] - (12 if mel else 0), 85))
+            score._labels.append((t, d, c.get("roman", "")))
+            t += d
+        score.tracks += [pad, bass]
+        key = prog.get("key", "")
+    rh = parts.get("rhythm")
+    if rh:
+        steps = float(rh["steps"])
+        step = 4.0 / steps
+        drums = Track("drums", 0, drums=True)
+        for name, pat in sorted(rh["patterns"].items()):
+            if name == "melody":
+                continue
+            pitch = PCG_DRUMS.get(name, 45)
+            for i, ch in enumerate(pat):
+                if ch == "x":
+                    drums.notes.append(Note(i * step, step, pitch, 95 if name != "hat" else 70))
+        lead = Track("lead", 80)
+        for n in rh.get("notes", []):
+            lead.notes.append(Note(n["step"] * step, n["dur"] * step, n["midi"], 90))
+        score.tracks += [t for t in (drums, lead) if t.notes]
+        if not (mel or prog):
+            key = "%s %s" % (midi_name(rh.get("root_midi", 57))[:-1], rh.get("scale", "minor"))
+    m = re.match(r"([A-G][#b]?)\s+(major|minor)", key or "")
+    if m and m.group(1) in MAJOR_FIFTHS:
+        f = MAJOR_FIFTHS[m.group(1)] + (-3 if m.group(2) == "minor" else 0)
+        if -7 <= f <= 7:
+            score.key = (f, m.group(2))
+    return score
+
+
+DRUM_ROW = {35: "kick", 36: "kick", 37: "rim", 38: "snare", 39: "clap", 40: "snare", 42: "hat", 44: "hat", 46: "openhat",
+            49: "crash", 51: "ride"}
+
+
+def clip_events(score):
+    """Score -> avclip.py event list (seconds): pitched notes by name, drums by
+    part, bass apart, and chord labels (procwright roman numerals) on the strip."""
+    ev = []
+    for tr in score.tracks:
+        grp = "drum" if tr.drums else ("bass" if tr.name == "bass" else "note")
+        for n in tr.notes:
+            t0, t1 = score.seconds(n.start), score.seconds(n.end())
+            if tr.drums:
+                row = DRUM_ROW.get(n.pitch, "tom" if 41 <= n.pitch <= 50 else "perc")
+                ev.append({"t": round(t0, 6), "d": round(t1 - t0, 6), "row": row, "label": row, "group": "drum", "midi": None})
+            else:
+                nm = midi_name(n.pitch)
+                ev.append({"t": round(t0, 6), "d": round(t1 - t0, 6), "row": nm, "label": nm, "group": grp, "midi": n.pitch})
+    for b0, bd, lab in getattr(score, "_labels", None) or []:
+        t0, t1 = score.seconds(b0), score.seconds(b0 + bd)
+        ev.append({"t": round(t0, 6), "d": round(t1 - t0, 6), "row": "chord", "label": lab, "group": "chord", "midi": None})
+    ev.sort(key=lambda e: (e["t"], e["row"]))
+    return ev
+
+
+def spread(scores):
+    """Expressive range over several scores (procwright's --range idea): per score
+    the note count, notes per beat, pitch span and pitch classes; across them
+    min/max and a flag when every score has the same note fingerprint."""
+    rows, prints = [], set()
+    for name, sc in scores:
+        ns = [n for t in sc.tracks if not t.drums for n in t.notes]
+        beats = max(sc.length_beats(), 1e-9)
+        ps = [n.pitch for n in ns]
+        rows.append({"score": name, "notes": len(sc.notes()), "density": round(len(sc.notes()) / beats, 3),
+                     "span": (max(ps) - min(ps)) if ps else 0, "pitch_classes": len({p % 12 for p in ps}),
+                     "low": midi_name(min(ps)) if ps else None, "high": midi_name(max(ps)) if ps else None})
+        prints.add(tuple(sorted((round(n.start, 3), n.pitch) for n in sc.notes())))
+    out = {"scores": rows}
+    for k in ("notes", "density", "span", "pitch_classes"):
+        vals = [r[k] for r in rows]
+        out[k] = {"min": min(vals), "max": max(vals)} if vals else None
+    out["distinct"] = len(prints)
+    out["samey"] = len(rows) > 1 and len(prints) == 1
+    return out
+
+
 def write_midi(score, path, tpq=480):
     tracks = []
     meta = bytearray()
@@ -1740,6 +1884,16 @@ def load(path, tuning=None, tab_step=None, bpm=None, program=None, chords=False,
     elif ext in (".xml", ".musicxml", ".mxl"):
         score = parse_musicxml(read_musicxml_bytes(p))
         kind = "musicxml"
+    elif ext == ".json":
+        import json as _json
+        try:
+            doc = _json.loads(p.read_text(encoding="utf-8-sig"))
+        except ValueError as e:
+            raise NotationError(f"{p.name}: not valid JSON ({e})")
+        score = parse_procwright(doc)
+        kind = "procwright"
+        if not bpm:
+            bpm = 110 if "patterns" in doc else 80 if isinstance(doc.get("chords"), list) else 100
     else:
         text = p.read_text(encoding="utf-8", errors="replace")
         if ext == ".mws" or (MWS_SNIFF.search(text) and not re.search(r"(?m)^X:", text)):
@@ -1753,7 +1907,7 @@ def load(path, tuning=None, tab_step=None, bpm=None, program=None, chords=False,
             score = parse_tab(text, tuning, tab_step, bpm, program)
             kind = "tab"
         else:
-            raise NotationError(f"cannot tell what {p.name} holds: use .abc, .mws, .mid, .musicxml/.mxl, or a text file of ASCII tab")
+            raise NotationError(f"cannot tell what {p.name} holds: use .abc, .mws, .mid, .musicxml/.mxl, procwright .json, or a text file of ASCII tab")
     if bpm and kind == "midi":
         # MIDI is timed: keep every note where it sounds and count it in the new tempo (notation of a performance)
         if len(score.tempos) > 1:
