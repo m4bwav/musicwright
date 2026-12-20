@@ -86,12 +86,23 @@ python mw.py master music/menu/out/menu_loop.wav --preset game-music --out music
 python mw.py join m1.flac m2.flac m3.flac --lengths 24,10,12 --xfade 2 --out score.wav
 python mw.py duck score.wav --under cut.mp4 --out cut_scored.mp4
 python mw.py render riff.txt --bpm 100 --out riff.wav        # ASCII tab, ABC, MusicXML or MIDI to audio
+python mw.py render song.json --mp4 song.mp4 --twice       # procwright chords/melody JSON; MP4 lights each part
 python mw.py transcribe solo.flac --out solo.mid --to abc,musicxml --lowest C4 --highest A5
 python mw.py pulse solo.flac                                 # is there a beat to put percussion on?
 ```
 
 Full list: [skills/musicwright/references/cli.md](skills/musicwright/references/cli.md). The contract other
 plugins use (folder layout, `music.json`, ledger): [contract.md](skills/musicwright/references/contract.md).
+
+### Example: procwright's seeded music, rendered by musicwright
+
+`pcg.py chords --seed 7` and `pcg.py melody --seed 7` in one song file, then `mw.py render song.json --synth builtin --mp4 song.mp4`. The video lights each note, the bass and the current chord as they sound:
+
+https://github.com/user-attachments/assets/b9359ae6-268b-4b93-8607-ea52afb1ad7f
+
+`pcg.py rhythm --seed 7` (kick, snare, hat and a melody):
+
+https://github.com/user-attachments/assets/f8cb2238-e495-497e-962e-b58e3ea4b36c
 
 ## Install
 

@@ -63,7 +63,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.1.62"
+VERSION = "0.1.63"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -2013,11 +2013,54 @@ def cmd_render(a):
         ffmpeg(["-y", "-i", str(raw)] + chain + ["-ar", "48000", "-ac", "2"] + out_codec(dst) + [str(dst)])
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
+    if a.twice:
+        if synth != "builtin":
+            res["warnings"].append("--twice checks the built-in synth only; FluidSynth output is not promised byte-identical")
+        else:
+            import hashlib
+            tmp2 = Path(tempfile.mkdtemp(prefix="mw_twice_"))
+            try:
+                hs = []
+                for i in (1, 2):
+                    w = tmp2 / ("r%d.wav" % i)
+                    notation.synth_wav(score, w)
+                    hs.append(hashlib.sha256(w.read_bytes()).hexdigest())
+            finally:
+                shutil.rmtree(tmp2, ignore_errors=True)
+            res["determinism"] = {"same_bytes": hs[0] == hs[1], "sha256": hs[0]}
+            if hs[0] != hs[1]:
+                res["warnings"].append("two renders of the same score differ: the synth is not deterministic")
+    if a.mp4:
+        import avclip
+        mp4 = out_file(a.mp4)
+        tmp3 = Path(tempfile.mkdtemp(prefix="mw_clip_"))
+        try:
+            w16 = tmp3 / "clip.wav"
+            ffmpeg(["-y", "-i", str(dst), "-ac", "1", "-ar", "44100", "-c:a", "pcm_s16le", str(w16)])
+            ev = notation.clip_events(score)
+            res["video"] = avclip.render(str(w16), str(mp4.resolve()), events=ev, view="roll",
+                                         title=a.title or score.title or Path(a.score).stem)
+            res["video"]["events"] = len(ev)
+        finally:
+            shutil.rmtree(tmp3, ignore_errors=True)
     m = measure_file(dst)
     res.update({"out": str(dst.resolve()), "midi": str(mid.resolve()), "synth": synth,
                 "measure": {k: m[k] for k in ("duration_s", "lufs_i", "true_peak_dbtp")},
                 "next": "listen, or make it sound performed with an AI cover of this render: mw.py gen --recipe acestep-rest "
                         "--task cover --src OUT --strength 0.6 --caption \"<instruments, style>\" --seeds 1,2,3 (try 0.5-0.9)"})
+    return res
+
+
+def cmd_spread(a):
+    if len(a.scores) < 2:
+        raise MwError("give two or more scores (for example procwright JSON from several seeds)")
+    got = []
+    for p in a.scores:
+        sc, _ = load_score(a, p)
+        got.append((Path(p).name, sc))
+    res = {"ok": True, **notation.spread(got)}
+    res["next"] = ("samey: every score has the same notes; vary the seed or the generator's knobs" if res["samey"]
+                   else "compare the min/max: a narrow span or density across many seeds means a samey generator")
     return res
 
 
@@ -3681,8 +3724,16 @@ def build_parser():
                         "string = a plucked-string model that glides (always used by the built-in synth)")
     s.add_argument("--check", action="store_true", help="only read the score and report bars, notes and problems")
     s.add_argument("--roll", help="with --check: also write a piano-roll PNG here for a vision check")
+    s.add_argument("--mp4", help="also write an H.264+AAC MP4 whose piano-roll video lights each note, drum and chord as it sounds (avclip.py)")
+    s.add_argument("--title", help="title drawn on the --mp4 video")
+    s.add_argument("--twice", action="store_true", help="determinism check: render the built-in synth twice and compare sha256")
     score_opts(s)
     s.set_defaults(fn=cmd_render)
+
+    s = sub.add_parser("spread", help="expressive range over several scores (e.g. procwright seeds): notes, density, span, pitch classes, samey flag")
+    s.add_argument("scores", nargs="+")
+    score_opts(s)
+    s.set_defaults(fn=cmd_spread)
 
     s = sub.add_parser("arrange", help="short part list + chords -> a .mws score with preset parts (kick, shaker, pad, lead...)")
     s.add_argument("--parts", required=True, help="comma list of presets: drums kick snare brush rim clap hat openhat shaker ride tom; "

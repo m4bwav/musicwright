@@ -1,6 +1,6 @@
 ---
 name: musicwright-compose
-description: "Use for the notes and the musical thinking behind a piece: keys, modes and scales by mood, chord progressions, tempo by genre, song form, motifs, instrument ranges, the vocabulary music models respond to, describing a reference without naming the artist; and notation: write MIDI, ABC, MusicXML or tabs, play notation or a guitar tab as audio (mw.py render), convert between them (notate), transcribe a recording into notes, sheet music or tab (transcribe). Use on 'what key sounds heroic', 'chords for a sad cue', 'play this tab', 'turn this ABC into audio', 'write down the melody in this recording'. Captions to audio are musicwright-generate. Also 'refresh musicwright-compose'."
+description: "Use for the notes and the musical thinking behind a piece: keys, modes and scales by mood, chord progressions, tempo by genre, song form, motifs, instrument ranges, the vocabulary music models respond to, describing a reference without naming the artist; and notation: write MIDI, ABC, MusicXML or tabs, play notation, a tab or procwright JSON as audio or MP4 (mw.py render), convert between them (notate), transcribe a recording to notes or tab (transcribe). Use on 'what key sounds heroic', 'chords for a sad cue', 'play this tab', 'turn this ABC into audio', 'write down the melody in this recording'. Captions to audio are musicwright-generate. Also 'refresh musicwright-compose'."
 ---
 
 # musicwright-compose
@@ -47,6 +47,7 @@ Choose the lightest format that does the job ([references/symbolic.md](reference
 | a melody to show or hum | ABC notation | `mw.py render tune.abc --check`, then `--out tune.wav` |
 | a MIDI file for a DAW or game | ABC rendered to MIDI by mw.py, or mido | `mw.py render` writes the .mid beside the audio |
 | a printable score | MusicXML (`mw.py notate tune.abc --out tune.musicxml`) or LilyPond | MuseScore or LilyPond to PDF/PNG, then look at the page |
+| seeded chords, melody or drums from procwright | its `pcg.py chords\|melody\|rhythm` JSON | `mw.py render song.json --mp4 song.mp4 --twice`; `mw.py spread` over several seeds |
 | a looping pattern | Strudel or Sonic Pi code | a strudel.cc share link; the user presses play |
 | the user's own DAW | a DAW MCP server (Ableton, REAPER, Logic) | read back the project after every write |
 
@@ -72,6 +73,9 @@ write each note's bar and slot, so each line checks on its own.
    bars that do not add up; fix those (usually a wrong note length), then
    `mw.py render <file> --out out/x.wav` (FluidSynth with a SoundFont when installed, otherwise a
    built-in sketch synth). Tabs carry no rhythm: say the tempo (`--bpm`) and check the step it chose.
+   procwright JSON (chords, melody, rhythm, or `{"chords":..,"melody":..}` for a song) reads the same way.
+   `--mp4 x.mp4` adds a piano-roll video that lights each note, drum and chord as it sounds (for a wiki
+   or README, where audio files do not play); `--twice` proves the built-in render is byte-identical.
 2. **Make it sound performed**: the render is a fine source for an ACE-Step cover (strength
    0.5-0.9, a caption naming the real instrument). That route is experimental, so the listener picks.
 3. **Write it down**: `mw.py transcribe take.flac --out notes/take.mid --to abc,musicxml,tab`

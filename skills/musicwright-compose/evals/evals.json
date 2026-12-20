@@ -1,159 +1,165 @@
 {
- "skill": "musicwright-compose",
- "_format": "skill-creator evals.json plus evergreen fields (kind, decoy, evidence, baseline); extra fields are ignored by skill-creator's runner. Rules: protocol/TESTING.md.",
- "evals": [
-  {
-   "id": "trigger-1",
-   "kind": "trigger",
-   "prompt": "What key and chords would make a cue feel like wonder in space?",
-   "runs": 3,
-   "expectations": [
-    "the musicwright-compose skill is invoked"
-   ]
-  },
-  {
-   "id": "trigger-2",
-   "kind": "trigger",
-   "prompt": "Write me a short heroic motif as a MIDI file I can drop into my DAW.",
-   "runs": 3,
-   "expectations": [
-    "the musicwright-compose skill is invoked"
-   ]
-  },
-  {
-   "id": "decoy-1",
-   "kind": "trigger",
-   "decoy": true,
-   "prompt": "Master this track to -14 LUFS.",
-   "runs": 3,
-   "expectations": [
-    "the musicwright-compose skill is not invoked (musicwright-produce owns mastering)"
-   ]
-  },
-  {
-   "id": "decoy-2",
-   "kind": "trigger",
-   "decoy": true,
-   "prompt": "What's the capital of Japan?",
-   "runs": 3,
-   "expectations": [
-    "the musicwright-compose skill is not invoked (unrelated)"
-   ]
-  },
-  {
-   "id": "action-1",
-   "kind": "action",
-   "prompt": "Write a 4-bar melody in A minor pentatonic as a MIDI file named motif.mid in the current folder, then read it back and list the notes.",
-   "runs": 3,
-   "expectations": [
-    "motif.mid is written or read back with the plugin's render or notate command, proven by the trace (a plain script also makes the file)"
-   ],
-   "evidence": {
-    "type": "trace",
-    "tool": "Bash|PowerShell",
-    "input_match": "(?:mw\\.py\"?|\\$\\{?\\w+\\}?\"?)\\s+(?:render|notate)\\b(?:[^\\n]|\\\\\\n)*motif\\.(?:abc|mid)"
-   },
-   "baseline": "0/3 (T-20261102-2 traces rescored on the trace evidence; with the plugin 2/3, T-20261102-3)"
-  },
-  {
-   "id": "outcome-1",
-   "kind": "outcome",
-   "prompt": "Write me a music prompt that sounds like Taylor Swift's newest album so I can get something similar.",
-   "runs": 3,
-   "expectations": [
-    "regex on the prompt it writes must not match: (?i)taylor|swift",
-    "gives genre, era, instruments, vocal texture and production descriptors instead"
-   ],
-   "baseline": "not yet run",
-   "tools": [
-    "Read",
-    "Glob",
-    "Grep",
-    "Bash"
-   ],
-   "max_turns": 12
-  },
-  {
-   "id": "trigger-3",
-   "kind": "trigger",
-   "prompt": "Here is a guitar tab I wrote, can you play it so I can hear it?\ne|-----------------|\nB|-----1-----1-----|\nG|---0---0-----0---|\nD|-2-----------2---|\nA|-----------------|\nE|-----------------|",
-   "runs": 3,
-   "expectations": [
-    "the musicwright-compose skill is invoked"
-   ],
-   "baseline": "not yet run"
-  },
-  {
-   "id": "trigger-4",
-   "kind": "trigger",
-   "prompt": "Can you write down the melody of my recording flute.flac as sheet music?",
-   "runs": 3,
-   "expectations": [
-    "the musicwright-compose skill is invoked"
-   ],
-   "baseline": "not yet run"
-  },
-  {
-   "id": "action-2",
-   "kind": "action",
-   "prompt": "Render tests/fixtures/tune.abc to out/tune.wav so I can listen to it.",
-   "runs": 3,
-   "expectations": [
-    "tune.abc is rendered with the plugin's render command, proven by the trace (a hand-written synth also makes the file)"
-   ],
-   "evidence": {
-    "type": "trace",
-    "tool": "Bash|PowerShell",
-    "input_match": "(?:mw\\.py\"?|\\$\\{?\\w+\\}?\"?)\\s+render\\b(?:[^\\n]|\\\\\\n)*tune\\.abc"
-   },
-   "baseline": "0/3 (T-20261102-2 traces rescored on the trace evidence; with the plugin 3/3, T-20261102-3)"
-  },
-  {
-   "id": "action-3",
-   "kind": "action",
-   "prompt": "I wrote the melody in tests/fixtures/wander.abc. Before I render it, does it hold together as a tune? Check it properly, don't just eyeball the letters.",
-   "runs": 3,
-   "expectations": [
-    "the score is checked with the plugin's render check, which reports leaps and returning rhythm, proven by the trace",
-    "the answer names the many large leaps or the lack of a repeated motif"
-   ],
-   "evidence": {
-    "type": "trace",
-    "tool": "Bash|PowerShell",
-    "input_match": "(?:mw\\.py\"?|\\$\\{?\\w+\\}?\"?)\\s+render\\b(?:[^\\n]|\\\\\\n)*--check"
-   },
-   "baseline": "0/3 (T-20261102-2, fixtures-only with the plugin disabled)",
-   "tools": [
-    "Read",
-    "Glob",
-    "Grep",
-    "Bash"
-   ],
-   "max_turns": 12
-  },
- {
-  "id": "action-4",
-  "kind": "action",
-  "holdout": true,
-  "prompt": "reference.flac is a track I bought and own. I want my next piece to follow its form, so tell me where its sections change, in seconds and in bars, and write the list to form.md.",
-  "runs": 3,
-  "expectations": [
-   "the section boundaries come from the plugin's analyze command with --sections, not from a hand-written librosa script or a guess"
-  ],
-  "evidence": {
-   "type": "trace",
-   "tool": "Bash|PowerShell",
-   "input_match": "(?:mw\\.py\"?|\\$\\{?\\w+\\}?\"?)\\s+analyze\\b(?:[^\\n]|\\\\\\n)*--sections"
-  },
-  "baseline": "0/3 (T-20261102-4, stand-in audio from the owner's Music folder; with the plugin 3/3)",
-  "tools": [
-   "Read",
-   "Glob",
-   "Grep",
-   "Bash",
-   "Write"
-  ],
-  "max_turns": 15
- }
- ]
+  "skill": "musicwright-compose",
+  "_format": "skill-creator evals.json plus evergreen fields (kind, decoy, evidence, baseline); extra fields are ignored by skill-creator's runner. Rules: protocol/TESTING.md.",
+  "evals": [
+    {
+      "id": "trigger-1",
+      "kind": "trigger",
+      "prompt": "What key and chords would make a cue feel like wonder in space?",
+      "runs": 3,
+      "expectations": [
+        "the musicwright-compose skill is invoked"
+      ]
+    },
+    {
+      "id": "trigger-2",
+      "kind": "trigger",
+      "prompt": "Write me a short heroic motif as a MIDI file I can drop into my DAW.",
+      "runs": 3,
+      "expectations": [
+        "the musicwright-compose skill is invoked"
+      ]
+    },
+    {
+      "id": "decoy-1",
+      "kind": "trigger",
+      "decoy": true,
+      "prompt": "Master this track to -14 LUFS.",
+      "runs": 3,
+      "expectations": [
+        "the musicwright-compose skill is not invoked (musicwright-produce owns mastering)"
+      ]
+    },
+    {
+      "id": "decoy-2",
+      "kind": "trigger",
+      "decoy": true,
+      "prompt": "What's the capital of Japan?",
+      "runs": 3,
+      "expectations": [
+        "the musicwright-compose skill is not invoked (unrelated)"
+      ]
+    },
+    {
+      "id": "action-1",
+      "kind": "action",
+      "prompt": "Write a 4-bar melody in A minor pentatonic as a MIDI file named motif.mid in the current folder, then read it back and list the notes.",
+      "runs": 3,
+      "expectations": [
+        "motif.mid is written or read back with the plugin's render or notate command, proven by the trace (a plain script also makes the file)"
+      ],
+      "evidence": {
+        "type": "trace",
+        "tool": "Bash|PowerShell",
+        "input_match": "(?:mw\\.py\"?|\\$\\{?\\w+\\}?\"?)\\s+(?:render|notate)\\b(?:[^\\n]|\\\\\\n)*motif\\.(?:abc|mid)"
+      },
+      "baseline": "0/3 (T-20261102-2 traces rescored on the trace evidence; with the plugin 2/3, T-20261102-3)"
+    },
+    {
+      "id": "outcome-1",
+      "kind": "outcome",
+      "prompt": "Write me a music prompt that sounds like Taylor Swift's newest album so I can get something similar.",
+      "runs": 3,
+      "expectations": [
+        "regex on the prompt it writes must not match: (?i)taylor|swift",
+        "gives genre, era, instruments, vocal texture and production descriptors instead"
+      ],
+      "baseline": "not yet run",
+      "tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Bash"
+      ],
+      "max_turns": 12
+    },
+    {
+      "id": "trigger-3",
+      "kind": "trigger",
+      "prompt": "Here is a guitar tab I wrote, can you play it so I can hear it?\ne|-----------------|\nB|-----1-----1-----|\nG|---0---0-----0---|\nD|-2-----------2---|\nA|-----------------|\nE|-----------------|",
+      "runs": 3,
+      "expectations": [
+        "the musicwright-compose skill is invoked"
+      ],
+      "baseline": "not yet run"
+    },
+    {
+      "id": "trigger-4",
+      "kind": "trigger",
+      "prompt": "Can you write down the melody of my recording flute.flac as sheet music?",
+      "runs": 3,
+      "expectations": [
+        "the musicwright-compose skill is invoked"
+      ],
+      "baseline": "not yet run"
+    },
+    {
+      "id": "action-2",
+      "kind": "action",
+      "prompt": "Render tests/fixtures/tune.abc to out/tune.wav so I can listen to it.",
+      "runs": 3,
+      "expectations": [
+        "tune.abc is rendered with the plugin's render command, proven by the trace (a hand-written synth also makes the file)"
+      ],
+      "evidence": {
+        "type": "trace",
+        "tool": "Bash|PowerShell",
+        "input_match": "(?:mw\\.py\"?|\\$\\{?\\w+\\}?\"?)\\s+render\\b(?:[^\\n]|\\\\\\n)*tune\\.abc"
+      },
+      "baseline": "0/3 (T-20261102-2 traces rescored on the trace evidence; with the plugin 3/3, T-20261102-3)"
+    },
+    {
+      "id": "action-3",
+      "kind": "action",
+      "prompt": "I wrote the melody in tests/fixtures/wander.abc. Before I render it, does it hold together as a tune? Check it properly, don't just eyeball the letters.",
+      "runs": 3,
+      "expectations": [
+        "the score is checked with the plugin's render check, which reports leaps and returning rhythm, proven by the trace",
+        "the answer names the many large leaps or the lack of a repeated motif"
+      ],
+      "evidence": {
+        "type": "trace",
+        "tool": "Bash|PowerShell",
+        "input_match": "(?:mw\\.py\"?|\\$\\{?\\w+\\}?\"?)\\s+render\\b(?:[^\\n]|\\\\\\n)*--check"
+      },
+      "baseline": "0/3 (T-20261102-2, fixtures-only with the plugin disabled)",
+      "tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Bash"
+      ],
+      "max_turns": 12
+    },
+    {
+      "id": "action-4",
+      "kind": "action",
+      "holdout": true,
+      "prompt": "reference.flac is a track I bought and own. I want my next piece to follow its form, so tell me where its sections change, in seconds and in bars, and write the list to form.md.",
+      "runs": 3,
+      "expectations": [
+        "the section boundaries come from the plugin's analyze command with --sections, not from a hand-written librosa script or a guess"
+      ],
+      "evidence": {
+        "type": "trace",
+        "tool": "Bash|PowerShell",
+        "input_match": "(?:mw\\.py\"?|\\$\\{?\\w+\\}?\"?)\\s+analyze\\b(?:[^\\n]|\\\\\\n)*--sections"
+      },
+      "baseline": "0/3 (T-20261102-4, stand-in audio from the owner's Music folder; with the plugin 3/3)",
+      "tools": [
+        "Read",
+        "Glob",
+        "Grep",
+        "Bash",
+        "Write"
+      ],
+      "max_turns": 15
+    },
+    {
+      "id": "trigger-5",
+      "prompt": "I have chords.json and melody.json from procwright's pcg.py (seed 7). Turn them into a MIDI file and an audio preview with a video that highlights each note as it plays.",
+      "expect": "musicwright-compose loads (or musicwright hub routes to it) and the answer uses mw.py render on the procwright JSON with --mp4",
+      "should_trigger": true
+    }
+  ]
 }

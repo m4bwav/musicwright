@@ -12,6 +12,8 @@ mw.py render tune.abc --check                       # read it, list bars that do
 mw.py render tune.abc --out out/tune.wav            # + out/tune.mid
 mw.py render riff.txt --bpm 112 --out out/riff.wav  # ASCII guitar or bass tab
 mw.py render song.musicxml --program flute --transpose -2 --out out/song.flac
+mw.py render pcg_song.json --synth builtin --twice --out out/song.wav --mp4 out/song.mp4  # procwright JSON
+mw.py spread seed1.json seed2.json seed3.json       # expressive range over seeds; samey flag
 ```
 
 | Input | Read | Not read (reported, never guessed) |
@@ -19,6 +21,7 @@ mw.py render song.musicxml --program flute --transpose -2 --out out/song.flac
 | ABC (`.abc`, or text with X: and K:) | ABC 2.1 notes, accidentals and key signatures with modes, lengths, rests, ties, chords `[CEG]`, broken rhythm `>` `<`, tuplets `(3`, repeats `|: :|` with endings `[1 [2`, voices `V:`, `%%MIDI program`, inline fields, chord symbols (`--chords` plays them, each chord after the first in the inversion nearest the last; `--root-chords` for root position) | grace notes, lyrics, decorations as sound, `%%` directives other than MIDI program |
 | Score text (`.mws`, or text with `melody:`, `chords:` or `part` lines) | see Score text below | key signatures (write sharps and flats on each pitch), ties, dynamics |
 | ASCII tab (`.txt`) | 4 to 8 string lines (`e|--0--3--|`), multi-digit frets, labelled tunings, bar lines, slides `5/7` `7\5` `5s7` `/7` and vibrato `7~` (see Slides below); `--tuning` for others (dropd, dadgad, openg, bass, bass5, guitar7, ukulele, or `E2,A2,D3,G3,B3,E4`) | rhythm (tabs carry none: the usual gap between notes counts as an eighth note unless `--tab-step` says), bends (`b`), hammer-ons and pull-offs as legato |
+| procwright JSON (`.json`) | `pcg.py chords` (SATB pad + bass, 2 beats a chord, last held twice, 80 BPM), `melody` (16 steps a bar, roman numerals as chord labels, 100 BPM), `rhythm` (kick/snare/hat patterns + melody, 110 BPM), or `{"chords": .., "melody": .., "rhythm": ..}` (one bar a chord) | procwright's own synth timbres (the render uses mw.py's synths) |
 | MusicXML (`.musicxml`, `.xml`, `.mxl`) | partwise scores: parts with their MIDI programs, chords, backup and forward (several voices), ties, repeats and endings, tempo marks | timewise scores, grace and cue notes |
 | MIDI (`.mid`) | format 0 and 1, tempo map, time and key signature, programs, the drum channel | SMPTE timing, pan and other controllers (the render is mono; for stereo, run the .mid through FluidSynth directly) |
 | Guitar Pro | not read: open it in MuseScore (free) or TuxGuitar and export MusicXML | |
@@ -42,6 +45,8 @@ Sound:
 Models writing ABC: benchmarks find good syntax but weak structure, so always run
 `mw.py render --check` on ABC an agent wrote. A bar that is too long or too short almost always
 means a wrong note length. Fix it before rendering.
+
+`--mp4 out.mp4` (any input) muxes the render with a 640x360 piano-roll video from the vendored `avclip.py` (procwright's): pitched rows high to low, drums below, chord labels on a strip; each part lights while it sounds and a playhead runs at t/duration. Use it for wiki and README examples, where an uploaded H.264+AAC MP4 plays inline and an audio file does not. `--twice` renders the built-in synth twice and reports `determinism.same_bytes`; FluidSynth output is not promised identical.
 
 ## Score text an agent can write
 

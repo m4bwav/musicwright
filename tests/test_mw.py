@@ -1812,8 +1812,64 @@ class ChordHints(unittest.TestCase):
         self.assertIsNone(mw.notation.cadence(self.abc("C D E F|]")))
 
 
+class ProcwrightInput(unittest.TestCase):
+    """procwright (pcg.py) chords / melody / rhythm JSON read as scores."""
+
+    def load(self, name):
+        return mw.notation.load(FIXTURES / name)
+
+    def test_chords_melody_rhythm_read(self):
+        sc, kind = self.load("pcg_chords.json")
+        self.assertEqual(kind, "procwright")
+        self.assertEqual([t.name for t in sc.tracks], ["chords", "bass"])
+        self.assertEqual(len(sc._labels), 8)
+        self.assertEqual(sc._labels[-1][1], 4.0)  # the last chord held twice as long, as pcg.py renders it
+        self.assertEqual(sc.tempos[0][1], 80.0)
+        sc, _ = self.load("pcg_melody.json")
+        self.assertEqual(sc.key, (0, "major"))
+        self.assertEqual(sc.notes()[0].start, 0.0)
+        self.assertEqual(sc.notes()[1].start, 0.5)  # step 2 of 16 = half a beat
+        sc, _ = self.load("pcg_rhythm.json")
+        self.assertTrue(any(t.drums for t in sc.tracks))
+        self.assertEqual(sc.tempos[0][1], 110.0)
+
+    def test_song_dict_and_clip_events(self):
+        doc = {"chords": json.loads((FIXTURES / "pcg_chords.json").read_text()),
+               "melody": json.loads((FIXTURES / "pcg_melody.json").read_text())}
+        sc = mw.notation.parse_procwright(doc)
+        sc.tempos = [(0.0, 120.0)]
+        self.assertEqual(sc.length_beats(), 32.0)  # one bar a chord beside a melody
+        ev = mw.notation.clip_events(sc)
+        groups = {e["group"] for e in ev}
+        self.assertEqual(groups, {"note", "bass", "chord"})
+        ch = [e for e in ev if e["group"] == "chord"]
+        self.assertEqual((ch[1]["t"], ch[1]["d"], ch[1]["label"]), (2.0, 2.0, "ii"))
+        with self.assertRaises(mw.notation.NotationError):
+            mw.notation.parse_procwright({"x": 1})
+
+    def test_spread_flags_samey(self):
+        a, _ = self.load("pcg_melody.json")
+        b, _ = self.load("pcg_chords.json")
+        self.assertTrue(mw.notation.spread([("a", a), ("a2", a)])["samey"])
+        d = mw.notation.spread([("a", a), ("b", b)])
+        self.assertFalse(d["samey"])
+        self.assertEqual(d["distinct"], 2)
+
+
 @NEEDS_FFMPEG
 class NotationCommands(unittest.TestCase):
+    def test_render_procwright_twice_and_mp4(self):
+        dst, mp4 = TMP / "pw" / "mel.wav", TMP / "pw" / "mel.mp4"
+        code, d = run("render", FIXTURES / "pcg_melody.json", "--synth", "builtin", "--twice", "--out", dst, "--mp4", mp4)
+        self.assertEqual(code, 0, d)
+        self.assertEqual(d["read_as"], "procwright")
+        self.assertTrue(d["determinism"]["same_bytes"])
+        self.assertTrue(mp4.exists() and mp4.stat().st_size > 10000)
+        self.assertEqual(d["video"]["events"], 61 + 8)  # notes + chord labels
+        code, d = run("spread", FIXTURES / "pcg_melody.json", FIXTURES / "pcg_melody.json")
+        self.assertEqual(code, 0, d)
+        self.assertTrue(d["samey"])
+
     def test_render_check_and_builtin_render(self):
         code, d = run("render", FIXTURES / "tune.abc", "--check")
         self.assertEqual(code, 0, d)
