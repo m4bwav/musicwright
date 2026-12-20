@@ -105,4 +105,15 @@ Thinner than 4-op Genesis FM: double a lead in octaves on two channels for weigh
 
 Sources: Yamaha YM3812 Application Manual; Ad Lib Programmer's Guide (1987). Seeded AdLib jingle: procwright `sfx --chip OPL2 --preset jingle`.
 
-Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID|APPLE2|PCSPK|OPL2 --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: Sound Blaster, Amiga.
+## Sound Blaster 1.x/2.0: OPL2 music plus one 8-bit PCM channel
+
+| Voice | Usual role | Arranging notes |
+|---|---|---|
+| OPL2 FM, all 9 channels | lead, harmony, bass, pads | as AdLib; rhythm mode is no longer needed, so all nine stay melodic |
+| DSP 8-bit PCM (one stream) | sampled drums, stingers, speech | one sample at a time (a new one cuts the old); rate by time constant, up to about 23 kHz on DSP 1.xx/2.00; plan drum hits so they do not overlap |
+
+Put the kick and snare on the DAC and keep the hat on FM or drop it: one PCM stream cannot play two drums at once. Generic tunes only.
+
+Sources: Creative Labs, Sound Blaster Series Hardware Programming Guide; Developer Kit for Sound Blaster Series (1993). Seeded jingle: procwright `sfx --chip SB --preset jingle`.
+
+Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID|APPLE2|PCSPK|OPL2|SB --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: Sound Blaster, Amiga.
