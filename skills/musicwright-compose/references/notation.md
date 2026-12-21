@@ -29,9 +29,10 @@ mw.py spread seed1.json seed2.json seed3.json       # expressive range over seed
 Sound:
 
 - **FluidSynth + a SoundFont** (General MIDI instruments): used when both are found. FluidSynth
-  2.6.1 is LGPL-2.1, a 2.7 MB zip on Windows (Scoop `extras/fluidsynth`; Chocolatey lags behind),
-  `brew install fluid-synth`, or the Linux package. GeneralUser GS (32 MB) allows use in your own
-  music, private or commercial; MuseScore_General is MIT. Point mw.py at them with
+  is LGPL-2.1: a small zip on Windows (Scoop `extras/fluidsynth`; Chocolatey lags behind),
+  `brew install fluid-synth`, or the Linux package. Use 2.6.4 or later for MIDI files and
+  SoundFonts from other people: 2.6.3 and 2.6.4 fix memory bugs that crafted files trigger.
+  GeneralUser GS (32 MB) allows use in your own music, private or commercial; MuseScore_General is MIT. Point mw.py at them with
   `MUSICWRIGHT_FLUIDSYNTH` or `"fluidsynth"`, and `--sf2`, `MUSICWRIGHT_SOUNDFONT` or `"soundfont"`, in the studio
   `config.json`. Renders come out quiet (about -20 to -26 LUFS); master them afterwards.
 - **Built-in synth** otherwise: plucked strings for guitars, basses and harps, a soft wind
@@ -117,6 +118,9 @@ mw.py transcribe band.wav --engine basic-pitch --out notes/band.mid --to musicxm
 - Measured on a 41 s breathy solo flute: where both engines heard a note, they agreed on the
   pitch 72% of the time and on the pitch class 81%. Treat a transcription as a draft to read and
   fix in MuseScore, then render it back and compare by ear. Polyphonic results are weaker: one evaluation scored 0.2-0.7 by dataset (Lerch 7.3.5.3), so several notes at once give a sketch to correct, not a score.
+- **MuScriptor** (2026-07, not tried here) reads a full mix into multi-instrument MIDI:
+  `uvx muscriptor transcribe band.wav`. Its code is MIT but its weights are CC BY-NC 4.0 behind a
+  Hugging Face licence click, so keep it away from anything that may be sold.
 - Not covered: drum transcription (the usual model, ADTOF, is non-commercial), guitar audio
   straight to tab (models exist in papers; no maintained code found), piano-specific models.
 

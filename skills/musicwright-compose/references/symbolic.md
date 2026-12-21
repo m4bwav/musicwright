@@ -11,6 +11,9 @@
 | Strudel | JavaScript patterns | a strudel.cc share link (the code fits in the URL) | loops, live coding |
 | Sonic Pi / SuperCollider | Ruby / sclang | Sonic Pi over OSC; SuperCollider non-real-time render to a file | generative and live code |
 
+Strudel's project declines contributions, issues and forum posts written by an LLM (its POLICY.md on
+Codeberg). Writing a pattern for the user is fine; do not post generated code or text there.
+
 Run Python music libraries without installing them: `uv run --no-project --python 3.12 --with
 music21 --with mido python script.py`.
 
@@ -65,14 +68,15 @@ Soundspotting cuts a source library into segments and, for each piece of a targe
 - Anticipatory Music Transformer (Apache 2.0): infilling and accompaniment over MIDI. MIDI-LLM:
   text to multitrack MIDI (Llama 3.2 licence). Text2midi (MIT) is the common baseline.
 - Transcription back to notes: `mw.py transcribe` (pyin or basic-pitch, Apache 2.0; see notation.md);
-  YourMT3+ (GPL-3.0) for multi-instrument; MuScriptor (2026-07, weights licence unstated).
+  YourMT3+ (GPL-3.0) for multi-instrument; MuScriptor (2026-07; code MIT, weights
+  CC BY-NC 4.0, so not for work that may be sold).
 - Often no model is needed: write the MIDI or ABC directly, then render and look.
 
 ## DAW and notation bridges (MCP servers)
 
 | Software | Server | Licence | Note |
 |---|---|---|---|
-| Ableton Live | adamjmurray/producer-pal (MCP + REST + skills) | GPL-3.0 | most complete; Max for Live |
+| Ableton Live | adamjmurray/producer-pal (MCP + REST + skills) | MIT (GPL-3.0 until 2026-10-05) | most complete; Max for Live |
 | Ableton Live | ahujasid/ableton-mcp | MIT | most starred; Remote Script setup is the usual trouble; has telemetry |
 | REAPER | TwelveTake-Studios/reaper-mcp | MIT | stock REAPER, file bridge, workflow tools (sidechain in one call) |
 | Logic Pro | MongLong0214/logic-pro-mcp | MIT | macOS, fail-closed |
