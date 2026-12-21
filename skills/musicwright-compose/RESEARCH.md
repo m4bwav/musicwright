@@ -2,7 +2,7 @@
 
 Findings that back [SKILL.md](SKILL.md). Changes they caused are logged in [CHANGELOG.md](CHANGELOG.md); procedural lessons live in [LEARNINGS.md](LEARNINGS.md); test runs and their evidence in [TESTS.md](TESTS.md); schedule and state in `evergreen.json`. Protocol: MAINTENANCE.md. The first research pass is in the repository's [ai-docs/research](../../ai-docs/research/index.md).
 
-Topic: Music theory for prompting and judging, caption vocabulary, notes-first routes (MIDI, ABC, MusicXML, code music, DAW MCP servers). Tier `moderate`. Last refresh 2026-10-17; next due per `evergreen.json`.
+Topic: Music theory for prompting and judging, caption vocabulary, notes-first routes (MIDI, ABC, MusicXML, code music, DAW MCP servers). Tier `moderate`. Last refresh 2026-12-21; next due per `evergreen.json`.
 
 ## Current understanding
 
@@ -15,7 +15,7 @@ Topic: Music theory for prompting and judging, caption vocabulary, notes-first r
 ## Open questions
 
 - Whether any model reliably follows a written melody (YuE2's ABC layer is the best candidate).
-- Strudel's stance on AI tooling and where its docs live after the Codeberg move.
+- How MuScriptor compares with `mw.py transcribe` on the same recording (its weights are non-commercial).
 
 ## Search plan
 
@@ -24,17 +24,18 @@ Four tracks; every refresh runs at least one query on each, scoped to the time s
 Subject:
 
 - ACE-Step Tutorial (caption dimensions, tags); Open Music Theory; Hooktheory TheoryTab
-- MuseScore, LilyPond, music21, mido release notes
+- FluidSynth (security fixes first), MuseScore, LilyPond, music21, librosa, basic-pitch, mido release notes
 
 Tooling:
 
-- `path:SKILL.md "music theory for AI music"` on GitHub code search, sorted by recently updated; `npx skills find "music theory for AI music"` and skills.sh weekly installs
-- `https://registry.modelcontextprotocol.io/v0/servers?search=music theory for AI music`; fallback `"music theory for AI music" mcp server site:glama.ai OR site:pulsemcp.com`
-- `"music theory for AI music" skill OR plugin OR "mcp server" 2026 site:github.com`; supersession sweep `"music theory for AI music" skill deprecated OR archived 2026`
+- `https://registry.modelcontextprotocol.io/v0/servers?search=` with one word at a time (midi, musicxml, abc, ableton, reaper, musescore, strudel): the registry matches names, so a phrase returns nothing
+- skills.sh search for midi, sheet music, music theory, ableton
+- `gh api repos/OWNER/REPO` for each server in symbolic.md: licence, last push, archived (licences change)
 
 Practice:
 
-- `"claude code" OR codex OR cursor "music theory for AI music" "my workflow" 2026`; hn.algolia.com `search_by_date?query=music theory for AI music`
+- hn.algolia.com `search_by_date?query=` for midi agent, sheet music llm, strudel
+- Forums: musescore.org/en/forum, github.com/FluidSynth/fluidsynth/discussions, github.com/CoderLine/alphaTab/discussions
 - Reddit r/aimusic, r/WeAreTheMusicMakers, r/gamedev RSS (reading through RSS only)
 
 Testing:
@@ -46,7 +47,35 @@ Best sources: theory texts and pedagogy sites, library docs, the MCP server repo
 
 ## Findings log
 
-### R-20261120-1 · 2026-11-20 · Refresh: Strudel as a notes-first route
+### R-20261221-1 · 2026-12-21 · FluidSynth 2.6.3 and 2.6.4 fix memory bugs in crafted MIDI and SoundFont files
+- Summary: 2.6.3 (2026-11-22) fixes CVE-2026-111123 and a heap overflow while rendering crafted MIDI files. 2.6.4 (2026-12-13) fixes over-reads in SF2, SF3 and DLS loading and a denial of service in the MIDI parser. notation.md named 2.6.1, so its sentence now gives 2.6.4 as the floor for files from elsewhere. Render flags unchanged in both release notes.
+- Track: subject
+- Sources: https://github.com/FluidSynth/fluidsynth/releases/tag/v2.6.3, https://github.com/FluidSynth/fluidsynth/releases/tag/v2.6.4
+- Magnitude: 0.35
+- Applied: C-20261221-1
+
+### R-20261221-2 · 2026-12-21 · Producer Pal is MIT now; MuScriptor's licence is stated and non-commercial
+- Summary: Producer Pal changed from GPL-3.0 to MIT on 2026-10-05 (commit 8c4fa810; the name stays a trademark); v2.6.1 is of 2026-12-05. MuScriptor (Kyutai and Mirelo, arXiv 2607.08168) turns a full mix into multi-instrument MIDI: code MIT, weights CC BY-NC 4.0 behind a Hugging Face licence click, `uvx muscriptor transcribe`. Its README calls it the most accurate open-source transcription model; not tried here. symbolic.md had its weights licence as unstated.
+- Track: tooling
+- Sources: https://github.com/adamjmurray/producer-pal/blob/main/LICENSE, https://github.com/muscriptor/muscriptor, https://huggingface.co/MuScriptor/muscriptor-large
+- Magnitude: 0.35
+- Applied: C-20261221-1
+
+### R-20261221-3 · 2026-12-21 · Strudel's stance on AI, read at the source
+- Summary: the Codeberg repository's POLICY.md declines contributions with LLM-generated content, deletes LLM-written issue and forum text, and treats personal use of an LLM as the user's own business if the output stays out of contributions. Answers the open question; generating a pattern for the user is unaffected.
+- Track: practice
+- Sources: https://codeberg.org/uzu/strudel/src/branch/main/POLICY.md
+- Magnitude: 0.2
+- Applied: C-20261221-1
+
+### R-20261221-4 · 2026-12-21 · Quiet: libraries, note-writing models, validation
+- Summary: librosa 1.1.0 (2026-12-14) needs Python 3.13; the documented `uv run --python 3.12 --with librosa` line can still resolve to 1.0.1 (Python 3.12), and `mw.py` does not pass the `win_length` argument that 1.0 removed from `pyin`. MuseScore 4.7.8, music21 10.5.2, miditok 3.1.1 and alphaTab 1.9.0 change nothing here; basic-pitch is still 0.4.0. No model that follows a written melody was found, no new paper on agents writing symbolic music, and Hacker News had no thread on it. New MIDI and Ableton servers in the MCP registry are unproven and not listed.
+- Track: testing
+- Sources: https://librosa.org/doc/latest/changelog.html, https://pypi.org/project/librosa/1.0.1/, https://github.com/musescore/MuseScore/releases/tag/v4.7.8, https://pypi.org/project/basic-pitch/, https://registry.modelcontextprotocol.io/v0/servers?search=midi
+- Magnitude: 0
+- Applied: none
+
+### R-20261120-2 · 2026-11-20 · Refresh: Strudel as a notes-first route
 
 - Summary: tooling: DJ Claude (Claude Code plugin + MCP server) exposes Strudel language resources so an agent composes as live code; another notes-first route beside MIDI/ABC, same read-back rule applies. MuseScore and Melrose MCP servers still listed on directories, unverified. Subject, practice, testing: nothing new.
 - Track: tooling

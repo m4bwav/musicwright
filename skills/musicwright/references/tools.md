@@ -8,7 +8,7 @@ re-check before recommending.
 
 | Need | Tool | Note |
 |---|---|---|
-| Control Ableton Live | Producer Pal (GPL-3.0, MCP + REST) or ahujasid/ableton-mcp (MIT) | Install friction is the top complaint; read back after every write |
+| Control Ableton Live | Producer Pal (MIT, MCP + REST) or ahujasid/ableton-mcp (MIT) | Install friction is the top complaint; read back after every write |
 | Control REAPER | TwelveTake-Studios/reaper-mcp (MIT) | Stock REAPER, file bridge, one-call workflow tools |
 | Notation, MuseScore | tskovlund/mcp-score (MIT) | MusicXML plus live MuseScore editing |
 | Sample search | Splice connector (official, beta) | Royalty-free samples |
