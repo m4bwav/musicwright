@@ -3317,7 +3317,7 @@ def lyric_score(lyrics, transcript, line_hit=0.5):
 # No vad_filter: it is trained on speech and drops singing over a band, so sung words count as missing.
 WHISPER_SNIPPET = ("import subprocess, sys\nimport numpy\nfrom faster_whisper import WhisperModel\n"
                    "p = subprocess.run([sys.argv[3], '-v', 'error', '-i', sys.argv[1], '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True)\n"
-                   "p.returncode and sys.exit(p.stderr.decode('utf-8', 'replace'))\n"
+                   "p.returncode and sys.exit('ffmpeg could not read the audio: ' + p.stderr.decode('utf-8', 'replace'))\n"
                    "x = numpy.frombuffer(p.stdout, numpy.float32)\n"
                    "def text(dev):\n"
                    " segs, _ = WhisperModel(sys.argv[2], device=dev, compute_type='auto').transcribe(x, condition_on_previous_text=False)\n"
@@ -3340,7 +3340,7 @@ def whisper_text(path, model):
         cmd = ["uv", "run", "--no-project", "--with", "faster-whisper", "python", "-c", WHISPER_SNIPPET, str(path), model, ffmpeg_bin()]
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode != 0:
-        raise MwError("faster-whisper failed: " + (p.stderr or "").strip()[-400:])
+        raise MwError("transcript failed: " + (p.stderr or "").strip()[-400:])
     return p.stdout
 
 
