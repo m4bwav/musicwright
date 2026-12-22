@@ -6,7 +6,7 @@ carry bleed and artefacts; fine for game layers at moderate levels, not for expo
 
 | Tool | Licence | Notes |
 |---|---|---|
-| Demucs v4 (`adefossez/demucs`, v4.1.0 on PyPI) | MIT | upstream archived; the fork is the home, little maintenance. 4.1.0 no longer imports torchaudio, so the torchaudio 2.9 TorchCodec change does not touch it; the `demucs-torchcodec` and `demucs-infer` forks are not needed. Models `htdemucs` (default), `htdemucs_ft` (about 4x slower, a bit better), `htdemucs_6s` (adds guitar and piano; piano weak), `mdx_extra` |
+| Demucs v4 (`adefossez/demucs`, v4.1.0 on PyPI) | MIT code, weights unclear (musicwright-generate references/licences.md) | upstream archived; the fork is the home, little maintenance. 4.1.0 no longer imports torchaudio, so the torchaudio 2.9 TorchCodec change does not touch it; the `demucs-torchcodec` and `demucs-infer` forks are not needed. Models `htdemucs` (default), `htdemucs_ft` (about 4x slower, a bit better), `htdemucs_6s` (adds guitar and piano; piano weak), `mdx_extra` |
 | BS-RoFormer / Mel-RoFormer | MIT code, weights vary | best vocal separation; through `python-audio-separator`, ZFTurbo Music-Source-Separation-Training, or the UVR GUI |
 | Meta SAM Audio | SAM Licence, gated | separate by a text prompt ("the flute"); read the licence first |
 | ACE-Step `extract` | MIT | from the generator itself (base model, REST server) |
