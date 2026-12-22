@@ -6,16 +6,6 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
-<!-- Example (delete once you have a real entry):
-### L-001 · 2026-10-17 · One-line lesson in plain words
-- Trigger: what happened, with dates or counts
-- Hypothesis: why
-- Rule: the shortest instruction that prevents the trigger
-- Evidence: C-20261017-1, T-20261017-1, confirmed 2026-10-17
-- Scope: skill | repo:<slug> | env:<name> | global
-- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-17
--->
-
 ### L-score-tail-pad · 2026-11-08 · `render-movements-12-15s-longer-than-slot`
 - Trigger: a game trailer cue; ACE-Step 1.5 XL movements rendered "a few seconds longer" than their slots (26 s for 22 s, 42 s for 38 s) ended with 7.5-9.8 s of quiet (`mw.py measure` tail_silence_s), so `join` crossfaded into silence and left a hole at the hit point; two re-rolls.
 - Hypothesis: the model writes its own outro whatever the duration.

@@ -6,16 +6,6 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
-<!-- Example (delete once you have a real entry):
-### L-001 · 2026-10-17 · One-line lesson in plain words
-- Trigger: what happened, with dates or counts
-- Hypothesis: why
-- Rule: the shortest instruction that prevents the trigger
-- Evidence: C-20261017-1, T-20261017-1, confirmed 2026-10-17
-- Scope: skill | repo:<slug> | env:<name> | global
-- Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-17
--->
-
 ### L-006 · 2026-12-22 · Read a job's status and its place in the queue, not only its outputs
 - Trigger: `mw.py gen` had learned to survive a missed poll, but a POST, an upload or a download that a loading server left unanswered still ended it. One limit covered all takes together with the time behind other jobs, one failed seed threw the finished takes away, and `--collect` listed a job as pending for ever after a server restart. Sibling plugins had the same loop with other gaps.
 - Hypothesis: such a loop looks finished after the first good run, and every copy learns the busy cases separately

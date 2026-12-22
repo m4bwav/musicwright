@@ -13,4 +13,3 @@ Write an entry the moment a real signal happens: a user correction, the same err
 - Evidence: T-20261023-1, confirmed 2026-10-23
 - Scope: skill
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-23
-
