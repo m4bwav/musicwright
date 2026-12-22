@@ -3147,7 +3147,7 @@ TRACKS = ("woodwinds", "brass", "fx", "synth", "strings", "percussion",
 def check_task(a, r):
     """Validate --task and its options before anything is created or sent."""
     task = a.task or "text2music"
-    if a.cover_noise is not None or a.no_fsq:
+    if getattr(a, "cover_noise", None) is not None or getattr(a, "no_fsq", False):
         if task != "cover" or r["route"] != "rest":
             raise MwError("--cover-noise and --no-fsq are for --task cover on the REST route (--recipe acestep-rest); "
                           "in ComfyUI --strength sets how far the take starts from the source")
