@@ -60,10 +60,11 @@ from array import array
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import comfy_queue as cq  # noqa: E402  (same folder; stdlib only)
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.1.75"
+VERSION = "0.1.76"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -2565,8 +2566,7 @@ def source_graph(g, task, audio, a):
 
 def upload_source(host, src):
     """Put the source in ComfyUI's input/musicwright folder; returns the LoadAudio name."""
-    r = http_multipart(host + "/upload/image", {"subfolder": "musicwright", "type": "input", "overwrite": "true"}, {"image": src})
-    return f"{r['subfolder']}/{r['name']}" if r.get("subfolder") else r["name"]
+    return cq.upload(host, Path(src).name, Path(src).read_bytes(), folder="musicwright")
 
 
 def need_repaint_node(host, node="AudioLatentRepaintMask"):
@@ -2600,38 +2600,6 @@ def pick_comfy(hosts, needed_model):
             return h, {"running": len(q.get("queue_running", [])), "pending": len(q.get("queue_pending", []))}
         tried.append(f"{h}: no {needed_model}")
     raise MwError("no ComfyUI host can run this recipe: " + "; ".join(tried))
-
-
-def wait_comfy(host, ids, timeout, poll=5.0):
-    done, t0 = {}, time.time()
-    while len(done) < len(ids):
-        if time.time() - t0 > timeout:
-            raise MwError(f"timed out after {timeout} s; still waiting on {[i for i in ids if i not in done]}; check {host}/queue")
-        for pid in ids:
-            if pid in done:
-                continue
-            try:
-                h = http(f"{host}/history/{pid}", timeout=15)
-            except (urllib.error.URLError, OSError, ValueError):
-                continue
-            if pid in h:
-                st = h[pid].get("status", {})
-                if st.get("status_str") == "error":
-                    msgs = [m for m in st.get("messages", []) if m and m[0] == "execution_error"]
-                    raise MwError(f"ComfyUI job {pid} failed: {json.dumps(msgs)[:600]}")
-                if st.get("completed"):
-                    done[pid] = h[pid]
-        if len(done) < len(ids):
-            time.sleep(poll)
-    return done
-
-
-def comfy_outputs(entry):
-    files = []
-    for node in (entry.get("outputs") or {}).values():
-        for f in node.get("audio", []) or []:
-            files.append(f)
-    return files
 
 
 def parse_loras(specs):
@@ -2775,10 +2743,7 @@ def gen_comfy(a, r, seeds, caption, lyrics, outdir):
         if a.dry_run:
             jobs.append({"seed": s, "graph": g})
             continue
-        resp = http(host + "/prompt", {"prompt": g, "client_id": "musicwright-" + uuid.uuid4().hex[:8]}, timeout=30)
-        if resp.get("node_errors"):
-            raise MwError(f"ComfyUI rejected the graph: {json.dumps(resp['node_errors'])[:600]}")
-        jobs.append({"seed": s, "prompt_id": resp["prompt_id"]})
+        jobs.append({"seed": s, "prompt_id": cq.post(host, g, "musicwright")})
     notes = {}
     if r["graph"] in ACE_GRAPHS:
         filled = [f"{k} {v}" for k, given, v in (("bpm", a.bpm, recipe_used.get("bpm", 90)),
@@ -2798,19 +2763,24 @@ def gen_comfy(a, r, seeds, caption, lyrics, outdir):
         return {"ok": True, "queued": True, **base,
                 "next": f"mw.py gen --collect {outdir.resolve()} downloads, measures and logs the takes that have finished; run it again for the rest"}
     t0 = time.time()
-    done = wait_comfy(host, [j["prompt_id"] for j in jobs], a.timeout)
-    takes = []
-    for j in jobs:
-        takes += fetch_comfy_takes(host, done[j["prompt_id"]], outdir, a.name, j["seed"], j["prompt_id"])
-    return {"ok": True, **base, "elapsed_s": round(time.time() - t0), "takes": takes}
+    takes, failed = [], []
+    for j, (entry, error) in zip(jobs, cq.wait_each(host, [j["prompt_id"] for j in jobs], a.timeout)):
+        try:
+            if error:
+                raise error
+            takes += fetch_comfy_takes(host, entry, outdir, a.name, j["seed"], j["prompt_id"])
+        except cq.QueueError as e:  # the other seeds may be fine
+            failed.append({**j, "error": str(e)})
+    if not takes:
+        raise MwError("; ".join(f"seed {f['seed']}: {f['error']}" for f in failed))
+    return {"ok": True, **base, "elapsed_s": round(time.time() - t0), "takes": takes, **({"failed": failed} if failed else {})}
 
 
 def fetch_comfy_takes(host, entry, outdir, name, seed, prompt_id):
     """Download a finished job's audio as <name>_s<seed>.ext, never overwriting a take."""
     takes = []
-    for f in comfy_outputs(entry):
-        qs = urllib.parse.urlencode({"filename": f["filename"], "subfolder": f.get("subfolder", ""), "type": f.get("type", "output")})
-        data = http_get_bytes(f"{host}/view?{qs}")
+    for f in cq.files(entry):
+        data = cq.fetch(host, f, timeout=300)
         dst = outdir / f"{slug(name)}_s{seed}{Path(f['filename']).suffix}"
         n = 2
         while dst.exists():
@@ -3101,23 +3071,28 @@ def collect_queued(a):
     for q in queued:
         host, pid = q["host"], q["prompt_id"]
         try:
-            h = http(f"{host}/history/{pid}", timeout=15)
-        except (urllib.error.URLError, OSError, ValueError) as e:
+            where = cq.place(host, pid)
+            entry = cq.call(host, "/history/" + pid, timeout=15).get(pid) if where == "done" else None
+        except cq.NO_ANSWER as e:
             pending.append({"prompt_id": pid, "seed": q["seed"], "why": f"{host} unreachable ({type(e).__name__})"})
             continue
-        st = (h.get(pid) or {}).get("status", {})
-        if st.get("status_str") == "error":
-            msgs = [m for m in st.get("messages", []) if m and m[0] == "execution_error"]
-            append_jsonl(led, {"type": "queue_error", "date": now(), "prompt_id": pid, "seed": q["seed"], "error": json.dumps(msgs)[:600]})
-            failed.append({"prompt_id": pid, "seed": q["seed"], "error": json.dumps(msgs)[:300]})
+        error = cq.failure(entry) if entry else None if where else "ComfyUI no longer has this job: it was restarted, or its history was cleared"
+        if error:
+            append_jsonl(led, {"type": "queue_error", "date": now(), "prompt_id": pid, "seed": q["seed"], "error": error})
+            failed.append({"prompt_id": pid, "seed": q["seed"], "error": error})
             continue
-        if not st.get("completed"):
+        if not entry:
             pending.append({"prompt_id": pid, "seed": q["seed"]})
             continue
         outdir = Path(q["out"])
         outdir.mkdir(parents=True, exist_ok=True)
         meta = {k: q.get(k) for k in ("route", "recipe", "model", "caption", "lyrics", "duration_s", "bpm", "key", "params", "host")}
-        for t in fetch_comfy_takes(host, h[pid], outdir, q["name"], q["seed"], pid):
+        try:
+            got = fetch_comfy_takes(host, entry, outdir, q["name"], q["seed"], pid)
+        except cq.QueueError as e:
+            pending.append({"prompt_id": pid, "seed": q["seed"], "why": str(e)})
+            continue
+        for t in got:
             append_jsonl(led, take_row(Path(t["file"]), t, meta))
             takes.append(t)
     res = {"ok": True, "ledger": str(led.resolve()), "takes": takes, "pending": pending, "failed": failed}
@@ -3490,7 +3465,7 @@ def build_parser():
     s.add_argument("--hints", action="store_true", help="cover in ComfyUI, the default unless --strength is given: follow the source's semantic hints (its audio codes) through MWAceStep15CoverGuider instead of a partial denoise")
     s.add_argument("--strength", type=float, help="cover: how closely to follow the source, 0-1 (ComfyUI: denoise = 1 - strength, in place of semantic hints)")
     s.add_argument("--model", help="REST route: DiT the server should use, e.g. acestep-v15-base")
-    s.add_argument("--timeout", type=int, default=3600)
+    s.add_argument("--timeout", type=int, default=3600, help="ComfyUI: seconds for one take, from the start of its render; time behind other jobs is not counted")
     s.add_argument("--no-wait", action="store_true", help="ComfyUI: queue the jobs, log them as queued and return")
     s.add_argument("--collect", metavar="DIR", help="fetch, measure and log the finished --no-wait jobs in DIR's ledger")
     s.add_argument("--lora", action="append", metavar="NAME[:STRENGTH]", help="ComfyUI: LoRA/LoKr file in models/loras, strength default 1.0; repeat to stack")
@@ -3816,8 +3791,8 @@ def main(argv=None):
         res = a.fn(a)
         out(res)
         return 0 if res.get("ok", True) else 1
-    except (MwError, notation.NotationError, OSError, ValueError, KeyError, urllib.error.URLError) as e:
-        out({"ok": False, "command": a.cmd, "error": f"{type(e).__name__}: {e}" if not isinstance(e, (MwError, notation.NotationError)) else str(e)})
+    except (MwError, cq.QueueError, notation.NotationError, OSError, ValueError, KeyError, urllib.error.URLError) as e:
+        out({"ok": False, "command": a.cmd, "error": f"{type(e).__name__}: {e}" if not isinstance(e, (MwError, cq.QueueError, notation.NotationError)) else str(e)})
         return 1
 
 

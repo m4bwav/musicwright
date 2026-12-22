@@ -50,6 +50,8 @@ jobs:
         run: ffmpeg -hide_banner -version
       - name: skills, companions, manifests, links and text guards
         run: python tests/check_skills.py
+      - name: ComfyUI round trip
+        run: python tests/test_comfy_queue.py
       - name: mw.py tests
         env:
           MUSICWRIGHT_REQUIRE_FFMPEG: "1"
