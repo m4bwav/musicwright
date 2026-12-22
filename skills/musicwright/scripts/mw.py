@@ -63,7 +63,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.1.74"
+VERSION = "0.1.75"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -3312,24 +3312,35 @@ def lyric_score(lyrics, transcript, line_hit=0.5):
             "lines": len(lines), "missed_lines": missed}
 
 
-WHISPER_SNIPPET = ("import sys\nfrom faster_whisper import WhisperModel\n"
-                   "m = WhisperModel(sys.argv[2], compute_type='auto')\n"
-                   "segs, _ = m.transcribe(sys.argv[1], vad_filter=True)\n"
-                   "sys.stdout.write(' '.join(s.text.strip() for s in segs))\n")
+# ffmpeg decodes, not faster-whisper: its own reader calls av.open(metadata_errors=...), which PyAV 19 no longer accepts.
+# A GPU without the CUDA 12 libraries fails only at the first encode, so that error falls back to the CPU.
+# No vad_filter: it is trained on speech and drops singing over a band, so sung words count as missing.
+WHISPER_SNIPPET = ("import subprocess, sys\nimport numpy\nfrom faster_whisper import WhisperModel\n"
+                   "p = subprocess.run([sys.argv[3], '-v', 'error', '-i', sys.argv[1], '-f', 'f32le', '-ac', '1', '-ar', '16000', '-'], capture_output=True)\n"
+                   "p.returncode and sys.exit('ffmpeg could not read the audio: ' + p.stderr.decode('utf-8', 'replace'))\n"
+                   "x = numpy.frombuffer(p.stdout, numpy.float32)\n"
+                   "def text(dev):\n"
+                   " segs, _ = WhisperModel(sys.argv[2], device=dev, compute_type='auto').transcribe(x, condition_on_previous_text=False)\n"
+                   " return ' '.join(s.text.strip() for s in segs)\n"
+                   "try: t = text('auto')\n"
+                   "except RuntimeError as e:\n"
+                   " if 'cannot be loaded' not in str(e): raise\n"
+                   " t = text('cpu')\n"
+                   "sys.stdout.write(t)\n")
 
 
 def whisper_text(path, model):
     try:
         import faster_whisper  # noqa: F401
-        cmd = [sys.executable, "-c", WHISPER_SNIPPET, str(path), model]
+        cmd = [sys.executable, "-c", WHISPER_SNIPPET, str(path), model, ffmpeg_bin()]
     except ImportError:
         if not shutil.which("uv"):
             raise MwError("faster-whisper is not installed: pip install faster-whisper, or install uv, "
                           "or pass --transcript with text from another recogniser")
-        cmd = ["uv", "run", "--no-project", "--with", "faster-whisper", "python", "-c", WHISPER_SNIPPET, str(path), model]
+        cmd = ["uv", "run", "--no-project", "--with", "faster-whisper", "python", "-c", WHISPER_SNIPPET, str(path), model, ffmpeg_bin()]
     p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode != 0:
-        raise MwError("faster-whisper failed: " + (p.stderr or "").strip()[-400:])
+        raise MwError("transcript failed: " + (p.stderr or "").strip()[-400:])
     return p.stdout
 
 
