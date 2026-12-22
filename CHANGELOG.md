@@ -2,6 +2,11 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.74 (2026-12-21)
+
+- musicwright-compose: FluidSynth 2.6.4 is the floor for other people's MIDI and SoundFont files; two licences corrected; Strudel's AI policy.
+- `adaptive.md`: drop a sequenced layer by its notes, not its gain.
+
 ## 0.1.73 (2026-12-20)
 
 - Chip-era series, Amiga Paula, the last chip (procwright 0.92.0 `sfx --chip PAULA`, sfxwright 0.29.0 synthesis detail). musicwright-game references/chiptune.md: four-channel tracker layout, hard stereo, sources.
