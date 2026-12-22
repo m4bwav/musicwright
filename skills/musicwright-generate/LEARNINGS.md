@@ -16,6 +16,14 @@ Write an entry the moment a real signal happens: a user correction, the same err
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-17
 -->
 
+### L-006 · 2026-12-22 · Read a job's status and its place in the queue, not only its outputs
+- Trigger: `mw.py gen` had learned to survive a missed poll, but a POST, an upload or a download that a loading server left unanswered still ended it. One limit covered all takes together with the time behind other jobs, one failed seed threw the finished takes away, and `--collect` listed a job as pending for ever after a server restart. Sibling plugins had the same loop with other gaps.
+- Hypothesis: such a loop looks finished after the first good run, and every copy learns the busy cases separately
+- Rule: queue, wait, upload and download only through `../musicwright/scripts/comfy_queue.py`. Its copies in the sibling plugins are kept equal, and so is its test file
+- Evidence: tests/test_comfy_queue.py; tried on a real server behind another render: 97 seconds in the queue with a 60 second limit, and the file came back
+- Scope: skill
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-12-22
+
 ### L-005 · 2026-12-17 · A real-time music model is a live-accompaniment tool, not a faster cue renderer
 - Trigger: Magenta RealTime 3 (Q8, audio.cpp) ran at RTF 0.58-0.69 with first audio in 0.6 s on the RTX 5060 Ti, yet on four game briefs its takes were 2-10 LU quieter, the house brief settled only after about 3 s, and the combat brief came out sparse; ACE-Step XL took 25.5 s per 30 s take offline.
 - Hypothesis: a streaming model is trained to follow live input frame by frame; text-only, it starts cold and has no plan for a whole cue.

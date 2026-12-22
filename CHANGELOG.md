@@ -2,6 +2,13 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.76 (2026-12-22)
+
+- `mw.py gen` copes with a busy ComfyUI. An unanswered request is asked again (upload, queue, poll and download, not only the poll), and no graph is queued twice. `--timeout` counts for one take, from the start of its render; it used to cover all takes and the time behind other jobs.
+- When one seed fails, the takes of the others are kept and logged, and `failed` lists the seed with ComfyUI's reason. It used to end the command with nothing downloaded.
+- `mw.py gen --collect` says that a job is lost when the server was restarted. It used to list it as pending for ever.
+- The round trip is in the new `scripts/comfy_queue.py`, with its own tests.
+
 ## 0.1.75 (2026-12-21)
 
 - `mw.py lyriccheck` failed on every file with faster-whisper 1.2.1 and PyAV 19 ("unexpected keyword argument 'metadata_errors'"). ffmpeg now decodes the take, and a GPU without the CUDA 12 libraries falls back to the CPU instead of failing.

@@ -22,17 +22,13 @@ Documentation only: the jitter it removes is under half a frame, so no mw.py che
 
 Measured result for the timed-lyrics note: faster-whisper on the full mix for words, Demucs vocal stem to snap starts (~0.9 s early). Documentation only; evals not re-run.
 
-Entry shape: `### C-20261109-1 · 2026-11-09 · From Hill, Scoring the Screen
+Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
+
+### C-20261109-1 · 2026-11-09 · From Hill, Scoring the Screen
 - because: R-20261109-1
 - files: SKILL.md (Step 1, Step 2), references/spotting.md (Spotting notes, Tempo and hits, Temp tracks)
 
 Spotting gets `says:`, `knows:`, a throughline sketched before rendering, one film palette from the cut's sound world, integrated or stinger hits, the knock-off trap and Bordwell's cutting-rhythm note. Documentation only: no mw.py check, since the source's thresholds are untested. Evals not re-run.
-
-### C-20261105-9 · 2026-11-05 · Tempo search for several hits
-- because: R-20261105-4
-- files: references/spotting.md (Tempo and hits)
-
-Tempo search for several hits, from round-two reading; see the RESEARCH entry for how strong each source is.
 
 ### C-20261107-1 · 2026-11-07 · Under-speech caption advice replaced
 - because: R-20261107-1
@@ -40,12 +36,16 @@ Tempo search for several hits, from round-two reading; see the RESEARCH entry fo
 
 Blind test failed, so the advice to caption cues with texture words is replaced by the result. Evals do not cover this sentence and were not re-run.
 
-### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
-
 ### C-20261106-3 · 2026-11-06 · Karlin and Wright: hit tolerance, entries and exits, treatment, gaps
 - because: R-20261106-4
 - files: SKILL.md (Steps 1, 2, 4), references/spotting.md (Spotting notes, Tempo and hits, Ducking, Temp tracks), RESEARCH.md (Current understanding)
 - Replaces one frame with two on sharp events, the sound-or-cut entry rule with a shift of emphasis, and "under the whole cut" with a sequence plus chosen gaps. Evals owed.
+
+### C-20261105-9 · 2026-11-05 · Tempo search for several hits
+- because: R-20261105-4
+- files: references/spotting.md (Tempo and hits)
+
+Tempo search for several hits, from round-two reading; see the RESEARCH entry for how strong each source is.
 
 ### C-20261103-9 · 2026-11-03 · Sound tests point at the askwright page
 - because: user request; T-20261103-1 (0/3: the hub-only rule was missed when this skill handled the request)
