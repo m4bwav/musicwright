@@ -88,7 +88,7 @@ Newest first. `Track` is subject, tooling, practice, or testing.
 - Magnitude: n/a (initial)
 - Applied: C-20261017-1
 
-### R-20261218-1 · 2026-12-18 · Don't CLAP: Are Music-Text Models Bag-of-Words?
+### R-20261218-3 · 2026-12-18 · Don't CLAP: Are Music-Text Models Bag-of-Words?
 - Summary: Swapping one property between two instruments in a caption (timbre, lead vs accompaniment, order of entry) is not detected reliably by any of four contrastive music-text models, and an audio-language model's edge rests mostly on text priors. CLAP scores do not capture attribute binding. For musicwright: do not rank takes for prompt faithfulness by CLAP score when the prompt binds attributes to instruments; check those bindings by listening or stem separation.
 - Track: subject
 - Sources: https://arxiv.org/abs/2609.30540
