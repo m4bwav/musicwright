@@ -3099,6 +3099,7 @@ def check_task(a, r):
     if task == "text2music":
         if a.src or a.track:
             raise MwError("--src and --track need --task (cover, repaint, lego, complete or extract)")
+        a.task = None  # text2music is the default: the graph builders and the ledger read any set task as one with a source
         return
     if r.get("graph") == "yue2" and task == "cover":
         if a.strength is not None or getattr(a, "hints", False):
