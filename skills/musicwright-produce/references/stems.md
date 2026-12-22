@@ -10,6 +10,7 @@ carry bleed and artefacts; fine for game layers at moderate levels, not for expo
 | BS-RoFormer / Mel-RoFormer | MIT code, weights vary | best vocal separation; through `python-audio-separator`, ZFTurbo Music-Source-Separation-Training, or the UVR GUI |
 | Meta SAM Audio | SAM Licence, gated | separate by a text prompt ("the flute"); read the licence first |
 | ACE-Step `extract` | MIT | from the generator itself (base model, REST server) |
+| UVR 6 `UVR_CLI` | MIT code, weights vary (list below) | Windows command line of Ultimate Vocal Remover 6 (2026-12-11): RoFormer, SCNet, MDX, VR and Demucs models, and ensembles of them; the section below |
 | ElevenLabs, Suno, Mureka | plan terms | stems from the hosted service when the track came from there |
 
 Commands (run 2026-11-02 on Windows: demucs 4.1.0, torch 2.15 CPU, Python 3.14; a 10 s clip in 3 s on CPU). The package does not declare numpy, so a bare `uvx demucs` fails with `No module named numpy`:
@@ -28,6 +29,45 @@ Turn the separator's output normalisation off first (python-audio-separator: nor
 threshold 1.0), since a rescaled stem cannot be subtracted, and give all tracks one shared gain.
 They sum to the mix by construction, so stemcheck's residual says nothing here: the separators'
 misses land in the derived tracks, so listen to those. Not yet run here (RESEARCH R-20261215-7).
+
+## UVR 6 from a script (Windows; read at 6.0.3, not run here)
+
+UVR 6 is a rewrite of the UVR GUI, and its installer also brings `UVR_CLI.exe`, so RoFormer separation no longer needs
+a Python environment. The user installs it (https://github.com/Anjok07/ultimatevocalremovergui) and downloads each
+model in its window: the command line cannot download one. From a checkout, `python -m uvr6.cli` takes the same commands.
+
+```bat
+UVR_CLI list-models
+UVR_CLI separate --defaults --method mdx --model "<name as list-models prints it>" --format WAV --set wav_type_set="32-bit Float" --output stems\job1 song.wav
+```
+
+- `--defaults` every time; without it the run takes whatever was last saved in the window.
+- `--method mdx` is also the method for RoFormer, MDX23C and SCNet models. Several songs in one call load the model once.
+- Files are 16-bit unless `wav_type_set` says otherwise. Ask for float when a stem will be subtracted from the mix;
+  normalising is off by default.
+- One output folder per job, and read the stems from it: `1_song_(Vocals).wav`. A name already there is not replaced,
+  the new file ends in `_2`. An ensemble also keeps every model's stems unless `--set is_save_all_outputs_ensemble=false`.
+- Exit code 0: every file saved. 1: the run failed or some files are missing. 2: nothing ran (wrong option, unknown
+  setting, model not installed).
+
+## Which separator weights may go into work that is sold
+
+"MIT code" says nothing about the weights. UVR 6 records what each publisher declared for the 51 community models it
+added (`uvr6/data/download_checks_uvr6.json`, 2026-12-18): 23 declare no licence, 5 are non-commercial, 2 GPL-3.0,
+21 permissive. No licence means no permission.
+
+| Weights | Declared licence |
+|---|---|
+| XLANCE MSR: vocals, bass, drums, percussion, guitar, keys, synthesizer, orchestra (`chenxie95/xlance-msr-ckpt`) | MIT |
+| BS-Polarformer Vocals pre-train (ZFTurbo, release v1.0.20) | MIT |
+| BS-RoFormer Karaoke and Room Dereverb (anvuew) | GPL-3.0 |
+| BS-RoFormer Karaoke 3 Stem (GiantAILab) | CC BY-NC 4.0 |
+| BS-RoFormer Bowed Strings and Drums-Other (gilliaan) | CC BY-NC-SA 4.0 |
+| BS-RoFormer HyperACE, Inst FNO, Large Inst, Resurrection (unwa); Mel-Band Flowers, Vocals FV7, Small Karaoke (Gabox); SCNet Huge (aname) | none |
+
+For any other model read the licence on its own page before the stems go into something sold, and ask the publisher when
+there is none. A declared licence does not say what the model was trained on. How these models compare by ear or by
+score is not tested here.
 
 After separating, run `mw.py stemcheck song.wav separated/htdemucs/song/*.wav`: do the stems sum back to the mix (residual, per band), each stem's share, and bleed between pairs; generative separators (SAM Audio, FLOMSS-style flow models) need it most.
 
