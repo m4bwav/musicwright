@@ -5,6 +5,14 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261222-3 · 2026-12-22 · chord names in `render --mp4` no longer overlap (0.1.77)
+- because: scripts/avclip.py was one version behind its home in procwright; a 32-chord progression rendered with both shows it
+- files: scripts/avclip.py (0.1.2, now byte for byte the file in procwright and sfxwright)
+
+### C-20261222-2 · 2026-12-22 · lora-check sizes split factors and reads PEFT and ai-toolkit files (0.1.77)
+- because: R-20261222-1 in [musicwright-generate](../musicwright-generate/RESEARCH.md); it called a LoKr trained on the 2B model a fit for XL
+- files: scripts/mw.py (`lora-check`), references/cli.md, ../../tests/test_mw.py (#215)
+
 ### C-20261222-1 · 2026-12-22 · gen waits for a busy ComfyUI, keeps the good seeds and reports lost jobs (0.1.76)
 - because: L-006 in [musicwright-generate](../musicwright-generate/LEARNINGS.md)
 - files: scripts/mw.py (`gen_comfy`, `fetch_comfy_takes`, `collect_queued`, `upload_source`; `wait_comfy` and `comfy_outputs` are gone), scripts/comfy_queue.py (new), references/cli.md (`gen` row), ../../tests/test_mw.py, ../../tests/test_comfy_queue.py (new)

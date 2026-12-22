@@ -2,6 +2,12 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.77 (2026-12-22)
+
+- `mw.py lora-check` checks the size of split LoKr and LoHa factors, so a 2B adapter no longer passes on XL. It reads PEFT and ai-toolkit files, refuses incomplete adapters and damaged files, and reports `active_layers`, `zero_count` and `broken` (#215).
+- musicwright-generate: training XL on a small card, two trainer traps, and Windows memory growth with offload (#215).
+- `mw.py render --mp4`: in a long chord progression the small chord names no longer run into each other; each is drawn only where it fits its box.
+
 ## 0.1.76 (2026-12-22)
 
 - `mw.py gen` copes with a busy ComfyUI. An unanswered request is asked again (upload, queue, poll and download, not only the poll), and no graph is queued twice. `--timeout` counts for one take, from the start of its render; it used to cover all takes and the time behind other jobs.
