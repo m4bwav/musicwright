@@ -2731,6 +2731,21 @@ class LyricChecks(unittest.TestCase):
         self.assertEqual(code, 0, d)
         self.assertAlmostEqual(d["takes"][0]["wer"], 0.333, places=3)
 
+    def test_the_recogniser_gets_samples_not_a_path(self):
+        """PyAV 19 broke faster-whisper's own file reader, so the snippet decodes with ffmpeg."""
+        fake = TMP / "fakefw"
+        fake.mkdir(exist_ok=True)
+        (fake / "numpy.py").write_text("float32 = 'f4'\ndef frombuffer(b, t): return b\n", encoding="utf-8")
+        (fake / "faster_whisper.py").write_text(
+            "class S: text = 'ok'\nclass WhisperModel:\n def __init__(self, *a, device=None, **k): self.d = device\n"
+            " def transcribe(self, x, **k):\n  assert not k.get('vad_filter')\n  assert isinstance(x, bytes) and len(x) == 4 * 8000, len(x)\n"
+            "  if self.d != 'cpu': raise RuntimeError('Library cublas64_12.dll is not found or cannot be loaded')\n  return [S()], None\n", encoding="utf-8")
+        wav = TMP / "half.wav"
+        subprocess.run([mw.ffmpeg_bin(), "-v", "error", "-y", "-f", "lavfi", "-i", "sine=440:d=0.5:r=16000", str(wav)], check=True)
+        p = subprocess.run([sys.executable, "-c", mw.WHISPER_SNIPPET, str(wav), "base", mw.ffmpeg_bin()], capture_output=True,
+                           text=True, env=dict(os.environ, PYTHONPATH=str(fake)))
+        self.assertEqual((p.returncode, p.stdout), (0, "ok"), p.stderr)
+
     def test_lyriccheck_missing_take_fails_soft(self):
         lf = TMP / "lyr2.txt"
         lf.write_text("one two", encoding="utf-8")

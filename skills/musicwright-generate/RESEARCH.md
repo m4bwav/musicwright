@@ -376,3 +376,10 @@ Read through a fetch tool's extraction, not raw text, except the SKILL.md: stabi
 - Changed: acestep-rest.md gains one bullet under "Start and check" (the decoder is chosen at server start, what the card says was trained, how to look at a pair and bracket its floor, what `compare` misses, GGUF and ComfyUI file). models.md's "Alternate VAE" line is not touched here: R-20261216-1 rewrites it. Its "no GGUF" means the Python route does not load the GGUF, not that none exists.
 - Open, for the owner: the download and a same-seed pair by ear (ComfyUI keeps the seed; on REST the planner must write nothing). Whether a floor figure belongs in `measure` and a 16-24 kHz band in `compare` waits for a real pair that shows there is a difference to measure.
 - Magnitude: minor (one bullet; no recipe, default or command changed).
+
+### R-20261221-1 · 2026-12-21 · ACE Music v1 Flash: running without the score, GGUF files, a first LoRA
+- Summary: ComfyUI: to generate without an ABC score, do not bypass the ABC node. Disconnect its `abc` and `plan` links and set `plan_mode` to `generate`; `generate missing ABC` off is the fastest. GGUF: acemusic.cpp runs text-to-music and covers without ComfyUI; its author offers no Q4 ("a music code LM drifts below Q5"), loads Q8 by default and never quantizes the decoder. The optional transcriber files for covers (SheetSage2, MERT-v2) are CC BY-NC 4.0: no covers made with them in anything sold. LoRA: HoppouAI trained a rank-64 adapter for the language model only, on 497 songs with no artist above 6 (trigger `hoppouai, `), after two earlier versions its author calls much worse; the balance and tokenizing the songs with the Flash language model are what changed. Its licence is the same community licence, which bars training other models on the output. Text only; nothing generated or heard.
+- Track: subject
+- Sources: https://docs.comfy.org/tutorials/audio/ace-music/ace-music-v1-flash.md, https://huggingface.co/Serveurperso/ACE-Music-V1-Flash-GGUF, https://huggingface.co/HoppouAI/ACE-Music-v1-Flash-LM-HoppouAI-LoRA
+- Magnitude: minor
+- Applied: none (kept as a note)

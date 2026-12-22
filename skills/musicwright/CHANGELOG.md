@@ -10,6 +10,10 @@ Entry shape: `### C-20261118-1 · 2026-11-18 · mw.py arrange and reverb; .mws p
 ### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261221-1 · 2026-12-21 · lyriccheck hears singing again (0.1.75)
+- because: whisper's voice filter cut sung passages, and faster-whisper's own reader fails with PyAV 19. On 14 JamendoLyrics excerpts large-v3 fell from 74.3% to 21.7% pooled word errors once the filter was off (seven held-out songs: 60.4% to 23.9%). Carrying earlier text into the next window did not help (22.5%), so it is off too.
+- files: scripts/mw.py (WHISPER_SNIPPET), references/cli.md, tests/test_mw.py (one test)
+
 ### C-20261213-1 · 2026-12-13 · references/cli.md: VCSL pointer on the render row (0.1.56)
 - because: R-20261213-1 (harvest note earshot-note-banks)
 - files: references/cli.md (render row), RESEARCH.md

@@ -2,6 +2,12 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.75 (2026-12-21)
+
+- `mw.py lyriccheck` failed on every file with faster-whisper 1.2.1 and PyAV 19 ("unexpected keyword argument 'metadata_errors'"). ffmpeg now decodes the take, and a GPU without the CUDA 12 libraries falls back to the CPU instead of failing.
+- `mw.py lyriccheck` no longer runs the recogniser's voice filter. That filter is made for speech and dropped the singing: on 14 sung excerpts with a band (1,250 words) whisper large-v3 scored 74% word errors with it and 22% without. Takes scored by earlier versions look worse than they are; score them again before comparing.
+- musicwright-generate: research note on running ACE Music v1 Flash without a score, its GGUF files and a first LoRA.
+
 ## 0.1.74 (2026-12-21)
 
 - musicwright-compose: FluidSynth 2.6.4 is the floor for other people's MIDI and SoundFont files; two licences corrected; Strudel's AI policy.
