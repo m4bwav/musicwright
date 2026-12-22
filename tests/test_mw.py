@@ -672,7 +672,7 @@ class GenDryRun(unittest.TestCase):
             self.assertFalse(warned(d, "re-render"), d)  # source tasks run with the planner off
 
     def test_rest_says_what_a_turbo_dit_does_with_steps_shift_and_cfg(self):
-        """Turbo forces guidance to 1.0, clamps steps to 20 and was given schedules for shift 1, 2 and 3 at 8 steps
+        """Turbo forces guidance to 1.0, is cut to 8 steps by the server and was given schedules for shift 1, 2 and 3 at 8 steps
         (harvest item acestep15-model-cards, https://huggingface.co/ACE-Music, upstream code at 2e59c9d)."""
         def turbo(*args):
             code, d = self.gen("acestep-rest", "--set", '{"thinking": false, "use_cot_caption": false}', *args)
@@ -681,25 +681,75 @@ class GenDryRun(unittest.TestCase):
         self.assertEqual(turbo(), [])
         self.assertEqual(turbo("--steps", "8", "--shift", "2"), [])
         w = turbo("--steps", "50")
-        self.assertEqual(len(w), 2, w)
-        self.assertIn("clamps inference_steps 50 to 20", w[0])
-        self.assertIn("gets 20 steps at shift 3", w[1])
+        self.assertEqual(len(w), 1, w)  # what runs is the plain 8-step schedule
+        self.assertIn("clamps inference_steps 50 to 8", w[0])
         w = turbo("--cfg", "5")
         self.assertEqual(len(w), 1, w)
         self.assertIn("cfg 5 does nothing", w[0])
         self.assertEqual(len(turbo("--shift", "4")), 1)
         self.assertEqual(turbo("--model", "acestep-v15-xl-sft", "--steps", "50", "--cfg", "7"), [])
         self.assertEqual(turbo("--model", "acestep-v15-turbo-continuous", "--shift", "4.5"), [])
-        self.assertIn("acestep-v15-xl-turbo gets 12 steps at shift 2.5",
-                      turbo("--model", "acestep-v15-xl-turbo", "--steps", "12", "--shift", "2.5")[0])
+        self.assertIn("acestep-v15-xl-turbo gets 6 steps at shift 2.5",
+                      turbo("--model", "acestep-v15-xl-turbo", "--steps", "6", "--shift", "2.5")[0])
+        self.assertIn("gets 8 steps at shift 2.5", turbo("--steps", "12", "--shift", "2.5")[1])
         self.assertEqual(mw.turbo_warnings({"inference_steps": 50}, "lego"), [])  # base-only tasks run a base DiT
         # --set may carry numbers as strings, as main accepted before these warnings
-        self.assertIn("gets 12 steps at shift 3", turbo("--set", '{"inference_steps": "12"}')[0])
+        self.assertIn("inference_steps 12 to 8", turbo("--set", '{"inference_steps": "12"}')[0])
         self.assertIn("cfg 4 does nothing", mw.turbo_warnings({"guidance_scale": "4"}, "text2music")[0])
         self.assertEqual(mw.turbo_warnings({"inference_steps": "many"}, "text2music"), [])
         self.assertIn("gets 1 step at shift", mw.turbo_warnings({"inference_steps": 1}, "text2music")[0])
-        self.assertEqual(mw.turbo_warnings({"model": "acestep-v15-turbo-continuous", "inference_steps": 40,
-                                            "guidance_scale": 6, "shift": "5"}, "text2music"), [])
+        # turbo-continuous sets is_turbo as well, so the server caps its steps and cfg too; any shift from 1 to 5 is its own
+        w = mw.turbo_warnings({"model": "acestep-v15-turbo-continuous", "inference_steps": 40,
+                               "guidance_scale": 6, "shift": "5"}, "text2music")
+        self.assertEqual(["cfg 6 does nothing" in w[0], "40 to 8" in w[1], len(w)], [True, True, 2], w)
+
+    def test_rest_cover_plan_says_what_the_two_strengths_do(self):
+        """Schedule arithmetic of ACE-Step 1.5 at 2e59c9d (harvest item gary4juce,
+        https://github.com/betweentwomidnights/gary4juce)."""
+        def plan(**kw):
+            p, w = mw.cover_plan({"task_type": "cover", **kw})
+            return (p["steps_run"], p["start_noise"], p["source_steps"]), w
+        self.assertEqual(plan(), ((8, 1.0, 8), []))
+        self.assertEqual(plan(cover_noise_strength=0.2, audio_cover_strength=0.3), ((5, 0.833, 1), []))
+        self.assertEqual(plan(cover_noise_strength=0.2, audio_cover_strength=0.7), ((5, 0.833, 3), []))
+        self.assertEqual(plan(cover_noise_strength=1), ((1, 0.3, 1), []))  # the closest start still holds 30 % noise
+        got, w = plan(audio_cover_strength=0.1)
+        self.assertEqual(got, (8, 1.0, 0))
+        self.assertIn("the take ignores it; 0.13 gives one step", w[0])
+        self.assertEqual(plan(audio_cover_strength=0.13), ((8, 1.0, 1), []))
+        got, w = plan(cover_noise_strength=0.02)
+        self.assertEqual(got, (8, 1.0, 8))
+        self.assertIn("the lowest value that does here is 0.03", w[0])
+        self.assertEqual(plan(cover_noise_strength=0.03), ((7, 0.955, 7), []))
+        got, w = plan(cover_noise_strength=0.9, audio_cover_strength=0.5)
+        self.assertEqual((got, len(w)), ((1, 0.3, 0), 1))
+        self.assertNotIn("ignores it", w[0])  # it still starts from the source
+        self.assertEqual(plan(inference_steps=20)[0][0], 8)
+        self.assertEqual(plan(inference_steps=50, model="acestep-v15-xl-sft", audio_cover_strength=0.5)[0], (50, 1.0, 25))
+        self.assertIn("no later start", plan(inference_steps=1, cover_noise_strength=0.4)[1][0])
+        for bad in ({"inference_steps": "many"}, {"inference_steps": 0}, {"inference_steps": -3}, {"shift": 0}, {"shift": None},
+                    {"audio_cover_strength": float("nan")}, {"cover_noise_strength": float("inf")}, {"task_type": "repaint"}):
+            self.assertEqual(mw.cover_plan({"task_type": "cover", **bad}), (None, []), bad)
+
+    @NEEDS_FFMPEG
+    def test_rest_cover_noise_and_no_fsq(self):
+        def cover(*args, recipe="acestep-rest", task=("--task", "cover", "--src", FX["tone"])):
+            return run("gen", "--recipe", recipe, *task, "--caption", "x", "--seeds", "1", "--out", TMP / "gen_out", "--dry-run", *args)
+        code, d = cover("--cover-noise", "0.2", "--strength", "0.5", "--no-fsq")
+        self.assertEqual(code, 0, d)
+        p = d["jobs"][0]["payload"]
+        self.assertEqual((p["task_type"], p["cover_noise_strength"], p["audio_cover_strength"]), ("cover-nofsq", 0.2, 0.5))
+        self.assertEqual((d["cover_plan"]["steps_run"], d["cover_plan"]["source_steps"]), (5, 2))
+        self.assertNotIn("warnings", d)
+        code, d = cover()
+        self.assertNotIn("cover_noise_strength", d["jobs"][0]["payload"])
+        self.assertEqual(d["jobs"][0]["payload"]["task_type"], "cover")
+        self.assertIn("does nothing", cover("--cover-noise", "0.01")[1]["warnings"][0])
+        for bad in ("nan", "-0.1", "1.5"):
+            self.assertIn("takes 0 to 1", cover("--cover-noise=" + bad)[1]["error"])
+        for kw in ({"recipe": "acestep-xl-sft"}, {"task": ()}, {"task": ("--task", "repaint", "--src", FX["tone"])}):
+            for opt in (("--cover-noise", "0.2"), ("--no-fsq",)):
+                self.assertIn("REST route", cover(*opt, **kw)[1]["error"])
 
     def test_rest_sends_cfg_steps_and_set_and_names_ignored_options(self):
         code, d = self.gen("acestep-rest", "--cfg", "5", "--steps", "32", "--shift", "2", "--set", '{"use_adg": true}', "--sampler", "euler")
