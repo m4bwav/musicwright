@@ -30,6 +30,11 @@ curl http://127.0.0.1:8001/health        # models_initialized false until the fi
   come with no clip count or method and no named training audio; unheard here. The repository's GGUF is for
   acestep.cpp, not this server. ComfyUI needs a converted file: one user reports the published one fails there
   with "VAE is invalid" (R-20261216-3).
+- Restart the server to get the base model back after a PEFT LoRA. `POST /v1/lora/unload` answers "unloaded,
+  using base model", but at 2e59c9d the adapter's layers stay in the model and keep acting. Loading a second LoRA
+  under another name turns the first one off. Under the same name, the first keeps acting in every layer the second
+  does not cover; the name defaults to the folder's, so two folders called `final` clash: send `adapter_name` (read in
+  the code, not run; R-20261222-4). LoKr files take another path that does restore the model.
 - Source tasks on base checkpoints need a server at or after commit ca1e85f (PRs #1273 and #1282):
   older servers force DCW on and base and sft models then return noise (issues #1259, #1288, #1299). mw.py sends
   `dcw_enabled: false` for these tasks; an older server ignores the field, so update the checkout.
@@ -127,6 +132,12 @@ ComfyUI is now the first choice for cover, repaint and extract: in a blind pair 
   tuning gap from the source (`cents_from_first`; TUNING-GAP over 30 cents). Lego plays
   along (about the same level in the rests as under the lead) and carries on into the lead's
   silent tail; `mw.py duck PART --under SRC --stem` shapes it into an answer (R-20261017-6).
+- Expect most lego takes to fail, and fish with many seeds: one user counted about 1 usable take in 10 over a dense mix
+  and 1 in 4 over a sparse one, on 24-32 s sources, with 2B base, XL base and acestep.cpp alike (issue #1375). A DAW
+  plugin's maintainer gets good ones for vocals, backing vocals and brass, from a couple of minutes of source. For a
+  short source, repeat it in whole bars to about 2 min, run lego on that and trim the part back. Without a LoRA the
+  maintainer uses the 2B base, since plain XL base garbles now and then; with a LoRA trained on XL base, XL
+  (both by ear, unheard here; R-20261222-4).
 - Percussion lego over a free-time source invents its own tempo. Run `mw.py pulse SRC` first; with no
   steady pulse, re-render the source at a fixed bpm or place accents on its phrases.
 
