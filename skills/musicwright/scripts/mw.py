@@ -45,7 +45,6 @@ import math
 import os
 import re
 import shutil
-import struct
 import subprocess
 import sys
 import tempfile
@@ -2670,18 +2669,45 @@ def add_loras(g, loras):
     return g
 
 
+ST_BYTES = {"BOOL": 1, "U8": 1, "I8": 1, "F8_E4M3": 1, "F8_E5M2": 1, "I16": 2, "U16": 2, "F16": 2, "BF16": 2,
+            "I32": 4, "U32": 4, "F32": 4, "I64": 8, "U64": 8, "F64": 8}
+
+
 def st_header(path):
-    """Read a .safetensors header (standard library only)."""
+    """Read a .safetensors header (standard library only): (tensors, metadata, offset where the data starts)."""
+    size = os.path.getsize(path)
     with open(path, "rb") as f:
-        n = struct.unpack("<Q", f.read(8))[0]
+        n = int.from_bytes(f.read(8), "little")
+        if size < 10 or n > min(size - 8, 100_000_000):
+            raise MwError(f"{path} is not a .safetensors file, or it is cut short")
         h = json.loads(f.read(n))
-    meta = h.pop("__metadata__", {}) or {}
-    return h, meta
+    meta = h.pop("__metadata__", None) if isinstance(h, dict) else None
+    if not isinstance(h, dict) or not all(isinstance(v, dict) and isinstance(v.get("shape"), list) for v in h.values()):
+        raise MwError(f"{path}: the header is not a .safetensors tensor list")
+    return h, meta if isinstance(meta, dict) else {}, 8 + n
 
 
-# Adapter key endings ComfyUI's loader reads, longest first (harvestwright: sion971-ace-step-studio
+def st_check_data(path, tensors, start):
+    """Refuse a file that does not hold the bytes its header lists (a broken download, a header without data)."""
+    end = 0
+    for k, v in tensors.items():
+        try:
+            a, b = v["data_offsets"]
+            fits = 0 <= a <= b and b - a == math.prod(v["shape"]) * ST_BYTES[v["dtype"]]
+        except (KeyError, TypeError, ValueError):
+            fits = False
+        if not fits:
+            raise MwError(f"{path}: the header entry for {k} is not valid, or its size does not match its shape")
+        end = max(end, b)
+    if os.path.getsize(path) != start + end:
+        raise MwError(f"{path} holds {os.path.getsize(path) - start} bytes of weights, its header lists {end}: copy or download it again")
+
+
+# The up and down matrix names ComfyUI's LoRA loader reads (harvestwright: sion971-ace-step-studio
 # https://github.com/ACE-Music/ACE-Step-1.5/discussions/1371 tier - 2026-12-22)
-LORA_ENDINGS = (".lora_A.weight", ".lora_B.weight", ".lora_down.weight", ".lora_up.weight", ".lora_mid.weight", ".lora_A", ".lora_B")
+LORA_PAIRS = (("lora_up.weight", "lora_down.weight"), ("lora_B.weight", "lora_A.weight"), ("lora_B.default.weight", "lora_A.default.weight"),
+              ("lora.up.weight", "lora.down.weight"), ("lora_linear_layer.up.weight", "lora_linear_layer.down.weight"), ("lora_B", "lora_A"))
+LORA_PARTS = [n for pair in LORA_PAIRS for n in pair] + ["lora_mid.weight"]
 PEFT_PREFIX = "base_model.model."
 
 
@@ -2693,53 +2719,60 @@ def bare_module(stem):
 
 
 def split_adapter_key(key):
-    """layers.0.q_proj.lora_A.weight -> (layers.0.q_proj, lora_A); lycoris_x.lokr_w2_a -> (lycoris_x, lokr_w2_a)."""
-    for end in LORA_ENDINGS:
-        if key.endswith(end):
-            return key[:-len(end)], end[1:].replace(".weight", "").replace("lora_down", "lora_A").replace("lora_up", "lora_B")
-    stem, _, part = key.rpartition(".")
-    return stem, part
+    """layers.0.q_proj.lora_A.weight -> (layers.0.q_proj, lora_A.weight); lycoris_x.lokr_w2_a -> (lycoris_x, lokr_w2_a)."""
+    part = next((n for n in LORA_PARTS if key.endswith("." + n)), key.rpartition(".")[2])
+    return key[:-len(part) - 1], part
 
 
-def adapter_factors(parts):
-    """The matrices an adapter multiplies into its weight change, as [(names, [rows, cols]), ...] plus the change's own
-    [rows, cols]; (None, None) for a kind or shape this check does not know. If any one factor is all zeros, so is the change."""
-    def factor(whole, left, right):
-        if whole in parts:
-            shp = parts[whole]["shape"]
-            return ((whole,), [shp[0], math.prod(shp[1:])]) if len(shp) >= 2 else None
-        if left in parts and right in parts:
-            lt, rt = parts[left]["shape"], parts[right]["shape"]
-            return ((left, right), [lt[0], math.prod(rt[1:])]) if len(lt) >= 2 and len(rt) >= 2 else None
-        return None
-    if "lokr_t2" in parts or "hada_t1" in parts or "lora_mid" in parts:
-        return None, None
-    if any(p.startswith("lokr_") for p in parts):
-        f = [factor("lokr_w1", "lokr_w1_a", "lokr_w1_b"), factor("lokr_w2", "lokr_w2_a", "lokr_w2_b")]
-        shape = [f[0][1][0] * f[1][1][0], f[0][1][1] * f[1][1][1]] if all(f) else None
-    elif any(p.startswith("hada_") for p in parts):
-        f = [factor("", "hada_w1_a", "hada_w1_b"), factor("", "hada_w2_a", "hada_w2_b")]
-        shape = f[0][1] if all(f) else None
-    else:
-        f = [factor("", "lora_B", "lora_A")]
-        shape = f[0][1] if f[0] else None
-    return (f, shape) if shape else (None, None)
+def adapter_delta(parts):
+    """The weight change one layer's tensors describe: (its shape, the factors multiplied into it, what is broken).
+    The shape is None for a kind this check cannot size. A factor is a tuple of tensor names; all zeros in one means no change."""
+    def product(left, right):
+        if left not in parts or right not in parts:
+            raise MwError(f"{left if right in parts else right} is missing")
+        lt, rt = parts[left]["shape"], parts[right]["shape"]
+        if len(lt) < 2 or len(rt) < 2 or math.prod(lt[1:]) != rt[0] or not math.prod(lt + rt):
+            raise MwError(f"{left} {lt} and {right} {rt} do not multiply")
+        return (left, right), [lt[0], math.prod(rt[1:])]
+
+    def factor(whole):
+        if whole not in parts:
+            return product(whole + "_a", whole + "_b")
+        shp = parts[whole]["shape"]
+        if len(shp) < 2 or not math.prod(shp):
+            raise MwError(f"{whole} {shp} is not a matrix")
+        return (whole,), [shp[0], math.prod(shp[1:])]
+
+    kinds = [pair for pair in LORA_PAIRS if pair[0] in parts or pair[1] in parts]
+    kinds += [k for k in ("lokr_", "hada_", "oft_blocks") if any(n.startswith(k) for n in parts)]
+    kinds += [k for k in ("diff", "set_weight", "w_norm") if k in parts]
+    if len(kinds) != 1:
+        return None, [], "holds no weights ComfyUI reads" if not kinds else "has two kinds of adapter, and ComfyUI applies only one"
+    kind = kinds[0]
+    try:
+        if kind == "oft_blocks" or {"lora_mid.weight", "reshape_weight", "lokr_t2", "hada_t1", "hada_t2"} & set(parts):
+            return None, [], None
+        if kind == "lokr_":
+            (n1, a), (n2, b) = factor("lokr_w1"), factor("lokr_w2")
+            return [a[0] * b[0], a[1] * b[1]], [n1, n2], None
+        if kind == "hada_":
+            (n1, a), (n2, b) = product("hada_w1_a", "hada_w1_b"), product("hada_w2_a", "hada_w2_b")
+            return (a, [n1, n2], None) if a == b else (None, [], f"halves of different size, {a} and {b}")
+        if isinstance(kind, tuple):
+            names, shape = product(*kind)
+            return shape, [names], None
+        return parts[kind]["shape"], [] if kind == "set_weight" else [(kind,)], None
+    except MwError as e:
+        return None, [], str(e)
 
 
 def st_all_zero(f, start, entry):
-    """True when a tensor's bytes are all zero, False when not, None when the file does not hold them."""
     a, b = entry["data_offsets"]
-    if b <= a:
-        return None
     f.seek(start + a)
-    left = b - a
-    while left:
+    for left in range(b - a, 0, -(1 << 20)):
         chunk = f.read(min(left, 1 << 20))
-        if not chunk:
-            return None
         if chunk.count(0) != len(chunk):
             return False
-        left -= len(chunk)
     return True
 
 
@@ -2748,8 +2781,9 @@ def cmd_lora_check(a):
     optionally copy it to loras/."""
     need_file(a.adapter)
     need_file(a.unet)
-    ad, meta = st_header(a.adapter)
-    base, _ = st_header(a.unet)
+    ad, meta, start = st_header(a.adapter)
+    st_check_data(a.adapter, ad, start)
+    base = st_header(a.unet)[0]
     if not any(k.startswith("decoder.") for k in base):
         raise MwError("--unet does not look like an ACE-Step 1.5 diffusion model (no decoder.* keys)")
     mods = {}
@@ -2764,36 +2798,41 @@ def cmd_lora_check(a):
             lookup[PEFT_PREFIX + mod] = k
             lookup["diffusion_model.decoder." + mod] = k  # ai-toolkit
             lookup["lora_unet_decoder_" + mod.replace(".", "_")] = k
-    matched, missing, bad, zeros, unread, layers = 0, [], [], [], 0, {}
+    matched, missing, bad, broken, zeros, unread, layers = 0, [], [], [], [], 0, {}
     with open(a.adapter, "rb") as f:
-        start = 8 + struct.unpack("<Q", f.read(8))[0]
         for stem, parts in mods.items():
             target = lookup.get(stem)
             if target is None:
                 missing.append(stem)
                 continue
             want = base[target]["shape"]
-            factors, got = adapter_factors(parts)
+            got, factors, problem = adapter_delta(parts)
+            if problem:
+                broken.append({"module": stem, "problem": problem})
+                continue
             if got is None:
                 unread += 1
-            elif got != [want[0], math.prod(want[1:])]:
+            elif got not in (want, [want[0], math.prod(want[1:])]):
                 bad.append({"module": stem, "adapter": got, "model": want})
                 continue
             matched += 1
-            if factors and any(st_all_zero(f, start, parts[n]) for names, _ in factors for n in names):
+            if any(st_all_zero(f, start, parts[n]) for names in factors for n in names):
                 zeros.append(stem)
             else:
                 kind = re.sub(r"^layers\.\d+\.", "", target[len("decoder."):-len(".weight")])
                 layers[kind] = layers.get(kind, 0) + 1
-    rep = {"ok": bool(matched) and not missing and not bad, "adapter": str(Path(a.adapter).resolve()), "unet": str(Path(a.unet).resolve()),
+    rep = {"ok": bool(matched) and not missing and not bad and not broken, "adapter": str(Path(a.adapter).resolve()), "unet": str(Path(a.unet).resolve()),
            "format": meta.get("format"), "algo": meta.get("algo"), "modules": len(mods), "matched": matched,
            "missing": missing[:10], "missing_count": len(missing), "shape_mismatch": bad[:5], "shape_mismatch_count": len(bad),
+           "broken": broken[:5], "broken_count": len(broken),
            "shape_unchecked_count": unread, "zero_count": len(zeros), "zero": zeros[:5], "active_layers": layers}
-    if zeros and not layers and not bad:
+    if zeros and not layers and not bad and not broken:
         rep["ok"] = False
         rep["hint"] = "every matched adapter holds only zeros, so it changes nothing: the training did not reach these layers"
     elif bad:
         rep["hint"] = "shapes differ: the adapter was trained on another ACE-Step 1.5 size (turbo/base 2B vs XL); load it on the DiT it was trained on"
+    elif broken:
+        rep["hint"] = "ComfyUI cannot apply these layers as they are (see broken): get the file again or export it again"
     elif any(PEFT_PREFIX + bare_module(m) in lookup for m in missing):
         rep["hint"] = (f"these layers exist, but ComfyUI does not know the key prefix and skips them: rename each key to "
                        f"{PEFT_PREFIX}<layer>, for example {PEFT_PREFIX}layers.0.self_attn.q_proj.lora_A.weight")
