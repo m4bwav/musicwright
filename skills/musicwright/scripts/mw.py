@@ -3095,7 +3095,7 @@ def cover_plan(payload):
     if payload.get("task_type") not in ("cover", "cover-nofsq"):
         return None, []
     try:
-        steps, shift, strength, noise = (float(payload.get(k, d)) for k, d in (
+        steps, shift, strength, noise = (float(d if payload.get(k) in (None, "") else payload[k]) for k, d in (
             ("inference_steps", 8), ("shift", 3.0), ("audio_cover_strength", 1.0), ("cover_noise_strength", 0.0)))
     except (TypeError, ValueError):
         return None, []
@@ -3112,7 +3112,7 @@ def cover_plan(payload):
     warn = []
     if noise > 0 and first == 0:
         need = f"the lowest value that does here is {math.floor((1 - levels[1]) / 2 * 100 + 1) / 100:g}" if n > 1 else "one step has no later start"
-        warn.append(f"cover_noise_strength {noise:g} does nothing: the nearest of the {n} steps is still pure noise; {need}")
+        warn.append(f"cover_noise_strength {noise:g} does nothing: the nearest of the {n} step{'' if n == 1 else 's'} is still pure noise; {need}")
     if source == 0:
         low = next(i / 100 for i in range(1, 101) if int(run * i / 100) >= 1)
         warn.append(f"audio_cover_strength {strength:g} of the {run} step{'' if run == 1 else 's'} that run rounds down to 0, so no step is steered by the source"
@@ -3172,6 +3172,8 @@ def check_task(a, r):
         raise MwError("--task extract in ComfyUI needs the base checkpoint: use --recipe acestep-xl-base (or acestep-rest)")
     if getattr(a, "hints", False) and (task != "cover" or r["route"] == "rest"):
         raise MwError("--hints is for --task cover on an ACE-Step ComfyUI recipe (REST cover already uses the source's audio codes)")
+    if task == "cover" and a.strength is not None and not math.isfinite(a.strength):
+        raise MwError(f"--strength takes 0 to 1, got {a.strength}")
     if getattr(a, "hints", False) and a.strength is not None:
         raise MwError("--hints runs at denoise 1, so --strength does not apply")
     if task == "cover" and r["route"] != "rest" and a.strength is None:

@@ -727,9 +727,11 @@ class GenDryRun(unittest.TestCase):
         self.assertEqual(plan(inference_steps=20)[0][0], 8)
         self.assertEqual(plan(inference_steps=50, model="acestep-v15-xl-sft", audio_cover_strength=0.5)[0], (50, 1.0, 25))
         self.assertIn("no later start", plan(inference_steps=1, cover_noise_strength=0.4)[1][0])
-        for bad in ({"inference_steps": "many"}, {"inference_steps": 0}, {"inference_steps": -3}, {"shift": 0}, {"shift": None},
+        for bad in ({"inference_steps": "many"}, {"inference_steps": 0}, {"inference_steps": -3}, {"shift": 0}, {"shift": -2},
                     {"audio_cover_strength": float("nan")}, {"cover_noise_strength": float("inf")}, {"task_type": "repaint"}):
             self.assertEqual(mw.cover_plan({"task_type": "cover", **bad}), (None, []), bad)
+        # the server reads null and "" as its own default
+        self.assertEqual(plan(shift=None, inference_steps="", cover_noise_strength=None, audio_cover_strength="0.5"), ((8, 1.0, 4), []))
 
     @NEEDS_FFMPEG
     def test_rest_cover_noise_and_no_fsq(self):
@@ -745,6 +747,7 @@ class GenDryRun(unittest.TestCase):
         self.assertNotIn("cover_noise_strength", d["jobs"][0]["payload"])
         self.assertEqual(d["jobs"][0]["payload"]["task_type"], "cover")
         self.assertIn("does nothing", cover("--cover-noise", "0.01")[1]["warnings"][0])
+        self.assertIn("--strength takes 0 to 1", cover("--strength", "nan")[1]["error"])
         for bad in ("nan", "-0.1", "1.5"):
             self.assertIn("takes 0 to 1", cover("--cover-noise=" + bad)[1]["error"])
         for kw in ({"recipe": "acestep-xl-sft"}, {"task": ()}, {"task": ("--task", "repaint", "--src", FX["tone"])}):
