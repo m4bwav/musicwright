@@ -346,6 +346,72 @@ class GenDryRun(unittest.TestCase):
         self.assertEqual(d["shape_mismatch_count"], 1)
         self.assertEqual(d["missing_count"], 1)
 
+    def adapter(self, name, tensors, zero=()):
+        """A small .safetensors file with real bytes: 0x01 everywhere, zeros for the tensors named in zero."""
+        import math
+        import struct
+        h, data = {}, b""
+        for k, shp in tensors.items():
+            n = 2 * math.prod(shp)
+            h[k] = {"dtype": "BF16", "shape": shp, "data_offsets": [len(data), len(data) + n]}
+            data += (b"\0" if k in zero else b"\1") * n
+        b = json.dumps(h).encode()
+        p = TMP / name
+        p.write_bytes(struct.pack("<Q", len(b)) + b + data)
+        return p
+
+    def test_lora_check_reads_split_lokr_loha_and_peft_shapes(self):
+        """Public adapters keep a factor as two matrices and PEFT keys end in lora_A.weight; before 2026-12-22 the first
+        kind passed on any model size and the second was never matched (harvest item sion971-ace-step-studio)."""
+        small = self.adapter("lc2_2b.safetensors", {"decoder.layers.0.self_attn.q_proj.weight": [32, 32],
+                                                    "decoder.proj_in.1.weight": [32, 6, 2]})
+        xl = self.adapter("lc2_xl.safetensors", {"decoder.layers.0.self_attn.q_proj.weight": [40, 40],
+                                                 "decoder.proj_in.1.weight": [40, 6, 2]})
+        q, conv, peft = "lycoris_layers_0_self_attn_q_proj", "lycoris_proj_in_1", "base_model.model.layers.0.self_attn.q_proj"
+        kinds = {
+            "lokr": {q + ".alpha": [], q + ".lokr_w1": [4, 4], q + ".lokr_w2_a": [8, 2], q + ".lokr_w2_b": [2, 8],
+                     conv + ".lokr_w1": [4, 4], conv + ".lokr_w2_a": [8, 2], conv + ".lokr_w2_b": [2, 3]},
+            "loha": {q + ".hada_w1_a": [32, 2], q + ".hada_w1_b": [2, 32], q + ".hada_w2_a": [32, 2], q + ".hada_w2_b": [2, 32]},
+            "peft": {peft + ".lora_A.weight": [2, 32], peft + ".lora_B.weight": [32, 2]},
+            "ai-toolkit": {k.replace("base_model.model.", "diffusion_model.decoder."): v for k, v in
+                           ((peft + ".lora_A.weight", [2, 32]), (peft + ".lora_B.weight", [32, 2]))},
+            "kohya": {peft + ".alpha": [], peft + ".lora_down.weight": [2, 32], peft + ".lora_up.weight": [32, 2]},
+        }
+        for kind, tensors in kinds.items():
+            with self.subTest(kind=kind):
+                f = self.adapter(f"lc2_{kind}.safetensors", tensors)
+                code, d = run("lora-check", f, "--unet", small)
+                self.assertEqual(code, 0, d)
+                self.assertEqual((d["ok"], d["matched"], d["modules"]), (True, 2 if kind == "lokr" else 1, d["matched"]), d)
+                self.assertEqual((d["shape_unchecked_count"], d["zero_count"]), (0, 0), d)
+                code, d = run("lora-check", f, "--unet", xl, "--install", TMP / "lc2_loras")
+                self.assertFalse(d["ok"])
+                self.assertEqual(d["shape_mismatch_count"], 2 if kind == "lokr" else 1, d)
+                self.assertIsNone(d["installed"])
+        for prefix in ("base_model.model.base_model.model.", "base_model.model.decoder."):
+            odd = self.adapter("lc2_odd.safetensors", {k.replace("base_model.model.", prefix): v for k, v in kinds["peft"].items()})
+            code, d = run("lora-check", odd, "--unet", small)
+            self.assertFalse(d["ok"])
+            self.assertIn("rename each key", d["hint"])
+
+    def test_lora_check_counts_adapters_that_hold_only_zeros(self):
+        base = self.adapter("lc3_unet.safetensors", {"decoder.layers.0.self_attn.q_proj.weight": [32, 32],
+                                                     "decoder.layers.0.mlp.up_proj.weight": [32, 32]})
+        t = {f"lycoris_layers_0_{m}.{p}": s for m in ("self_attn_q_proj", "mlp_up_proj")
+             for p, s in (("lokr_w1", [4, 4]), ("lokr_w2_a", [8, 2]), ("lokr_w2_b", [2, 8]))}
+        part = self.adapter("lc3_part.safetensors", t, zero=("lycoris_layers_0_mlp_up_proj.lokr_w2_b",))
+        code, d = run("lora-check", part, "--unet", base)
+        self.assertTrue(d["ok"], d)
+        self.assertEqual((d["matched"], d["zero_count"], d["zero"]), (2, 1, ["lycoris_layers_0_mlp_up_proj"]))
+        self.assertEqual(d["active_layers"], {"self_attn.q_proj": 1})
+        dead = self.adapter("lc3_dead.safetensors", t, zero=[k for k in t if k.endswith("w2_b")])
+        code, d = run("lora-check", dead, "--unet", base, "--install", TMP / "lc3_loras")
+        self.assertFalse(d["ok"])
+        self.assertIsNone(d["installed"])
+        self.assertIn("only zeros", d["hint"])
+        code, d = run("lora-check", self.adapter("lc3_empty.safetensors", {}), "--unet", base)
+        self.assertFalse(d["ok"], d)
+
     def test_every_recipe_dry_runs(self):
         for name, r in mw.recipes().items():
             with self.subTest(recipe=name):

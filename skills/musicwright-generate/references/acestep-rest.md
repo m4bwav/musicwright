@@ -16,6 +16,8 @@ curl http://127.0.0.1:8001/health        # models_initialized false until the fi
 - Choose the model at start: `ACESTEP_CONFIG_PATH=acestep-v15-base ACESTEP_INIT_LLM=false acestep-api --host
   127.0.0.1 --port 8001` for lego, complete and extract (the planner is off for source tasks, so skip
   loading it); add `ACESTEP_OFFLOAD_TO_CPU=true` for `acestep-v15-xl-base` on 16 GB.
+- On Windows with the DiT offloaded to the CPU, the server's memory is reported to grow by 4 to 12 GB per
+  generation (upstream PR #1368, open 2026-12-22): on long batches watch RAM and restart the server between jobs.
 - Another decoder at start: `ACESTEP_VAE_CHECKPOINT=scragvae` loads ScragVAE (675 MB, fetched when the models
   first load, so the user's call) in place of the stock VAE. The server reads it when it loads the models and no
   request field changes it, so an A/B is two server starts. Its card says only the decoder was trained and the

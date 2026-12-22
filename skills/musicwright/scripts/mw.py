@@ -2679,52 +2679,128 @@ def st_header(path):
     return h, meta
 
 
+# Adapter key endings ComfyUI's loader reads, longest first (harvestwright: sion971-ace-step-studio
+# https://github.com/ACE-Music/ACE-Step-1.5/discussions/1371 tier - 2026-12-22)
+LORA_ENDINGS = (".lora_A.weight", ".lora_B.weight", ".lora_down.weight", ".lora_up.weight", ".lora_mid.weight", ".lora_A", ".lora_B")
+PEFT_PREFIX = "base_model.model."
+
+
+def bare_module(stem):
+    """The decoder layer a dotted adapter key names, whatever wrappers it was saved through."""
+    while stem.startswith((PEFT_PREFIX, "diffusion_model.", "decoder.")):
+        stem = stem[len(PEFT_PREFIX):] if stem.startswith(PEFT_PREFIX) else stem.partition(".")[2]
+    return stem
+
+
+def split_adapter_key(key):
+    """layers.0.q_proj.lora_A.weight -> (layers.0.q_proj, lora_A); lycoris_x.lokr_w2_a -> (lycoris_x, lokr_w2_a)."""
+    for end in LORA_ENDINGS:
+        if key.endswith(end):
+            return key[:-len(end)], end[1:].replace(".weight", "").replace("lora_down", "lora_A").replace("lora_up", "lora_B")
+    stem, _, part = key.rpartition(".")
+    return stem, part
+
+
+def adapter_factors(parts):
+    """The matrices an adapter multiplies into its weight change, as [(names, [rows, cols]), ...] plus the change's own
+    [rows, cols]; (None, None) for a kind or shape this check does not know. If any one factor is all zeros, so is the change."""
+    def factor(whole, left, right):
+        if whole in parts:
+            shp = parts[whole]["shape"]
+            return ((whole,), [shp[0], math.prod(shp[1:])]) if len(shp) >= 2 else None
+        if left in parts and right in parts:
+            lt, rt = parts[left]["shape"], parts[right]["shape"]
+            return ((left, right), [lt[0], math.prod(rt[1:])]) if len(lt) >= 2 and len(rt) >= 2 else None
+        return None
+    if "lokr_t2" in parts or "hada_t1" in parts or "lora_mid" in parts:
+        return None, None
+    if any(p.startswith("lokr_") for p in parts):
+        f = [factor("lokr_w1", "lokr_w1_a", "lokr_w1_b"), factor("lokr_w2", "lokr_w2_a", "lokr_w2_b")]
+        shape = [f[0][1][0] * f[1][1][0], f[0][1][1] * f[1][1][1]] if all(f) else None
+    elif any(p.startswith("hada_") for p in parts):
+        f = [factor("", "hada_w1_a", "hada_w1_b"), factor("", "hada_w2_a", "hada_w2_b")]
+        shape = f[0][1] if all(f) else None
+    else:
+        f = [factor("", "lora_B", "lora_A")]
+        shape = f[0][1] if f[0] else None
+    return (f, shape) if shape else (None, None)
+
+
+def st_all_zero(f, start, entry):
+    """True when a tensor's bytes are all zero, False when not, None when the file does not hold them."""
+    a, b = entry["data_offsets"]
+    if b <= a:
+        return None
+    f.seek(start + a)
+    left = b - a
+    while left:
+        chunk = f.read(min(left, 1 << 20))
+        if not chunk:
+            return None
+        if chunk.count(0) != len(chunk):
+            return False
+        left -= len(chunk)
+    return True
+
+
 def cmd_lora_check(a):
-    """Check that a LoRA/LoKr adapter's keys and shapes fit a ComfyUI diffusion model, optionally copy it to loras/."""
+    """Check that a LoRA/LoKr/LoHa adapter's keys and shapes fit a ComfyUI diffusion model and that it holds weights,
+    optionally copy it to loras/."""
     need_file(a.adapter)
     need_file(a.unet)
     ad, meta = st_header(a.adapter)
     base, _ = st_header(a.unet)
-    prefix = "diffusion_model."
     if not any(k.startswith("decoder.") for k in base):
         raise MwError("--unet does not look like an ACE-Step 1.5 diffusion model (no decoder.* keys)")
     mods = {}
     for k, v in ad.items():
-        stem, _, part = k.rpartition(".")
-        mods.setdefault(stem, {})[part] = v["shape"]
+        stem, part = split_adapter_key(k)
+        mods.setdefault(stem, {})[part] = v
     lookup = {}
     for k in base:
         if k.startswith("decoder.") and k.endswith(".weight"):
             mod = k[len("decoder."):-len(".weight")]
             lookup["lycoris_" + mod.replace(".", "_")] = k
-            lookup["base_model.model." + mod] = k
-    matched, missing, bad = 0, [], []
-    for stem, parts in mods.items():
-        target = lookup.get(stem)
-        if target is None:
-            missing.append(stem)
-            continue
-        want = base[target]["shape"]
-        if "lokr_w1" in parts and "lokr_w2" in parts:
-            w1, w2 = parts["lokr_w1"], parts["lokr_w2"]
-            got = [w1[0] * w2[0], w1[1] * w2[1]]
-        elif "lora_A.weight" in parts or "lora_down" in parts:
-            dn = parts.get("lora_A.weight") or parts.get("lora_down")
-            up = parts.get("lora_B.weight") or parts.get("lora_up")
-            got = [up[0], dn[1]] if up else None
-        else:
-            got = None
-        if got is not None and got != want[:2]:
-            bad.append({"module": stem, "adapter": got, "model": want})
-        else:
+            lookup[PEFT_PREFIX + mod] = k
+            lookup["diffusion_model.decoder." + mod] = k  # ai-toolkit
+            lookup["lora_unet_decoder_" + mod.replace(".", "_")] = k
+    matched, missing, bad, zeros, unread, layers = 0, [], [], [], 0, {}
+    with open(a.adapter, "rb") as f:
+        start = 8 + struct.unpack("<Q", f.read(8))[0]
+        for stem, parts in mods.items():
+            target = lookup.get(stem)
+            if target is None:
+                missing.append(stem)
+                continue
+            want = base[target]["shape"]
+            factors, got = adapter_factors(parts)
+            if got is None:
+                unread += 1
+            elif got != [want[0], math.prod(want[1:])]:
+                bad.append({"module": stem, "adapter": got, "model": want})
+                continue
             matched += 1
-    rep = {"ok": not missing and not bad, "adapter": str(Path(a.adapter).resolve()), "unet": str(Path(a.unet).resolve()),
+            if factors and any(st_all_zero(f, start, parts[n]) for names, _ in factors for n in names):
+                zeros.append(stem)
+            else:
+                kind = re.sub(r"^layers\.\d+\.", "", target[len("decoder."):-len(".weight")])
+                layers[kind] = layers.get(kind, 0) + 1
+    rep = {"ok": bool(matched) and not missing and not bad, "adapter": str(Path(a.adapter).resolve()), "unet": str(Path(a.unet).resolve()),
            "format": meta.get("format"), "algo": meta.get("algo"), "modules": len(mods), "matched": matched,
-           "missing": missing[:10], "missing_count": len(missing), "shape_mismatch": bad[:5], "shape_mismatch_count": len(bad)}
-    if bad:
+           "missing": missing[:10], "missing_count": len(missing), "shape_mismatch": bad[:5], "shape_mismatch_count": len(bad),
+           "shape_unchecked_count": unread, "zero_count": len(zeros), "zero": zeros[:5], "active_layers": layers}
+    if zeros and not layers and not bad:
+        rep["ok"] = False
+        rep["hint"] = "every matched adapter holds only zeros, so it changes nothing: the training did not reach these layers"
+    elif bad:
         rep["hint"] = "shapes differ: the adapter was trained on another ACE-Step 1.5 size (turbo/base 2B vs XL); load it on the DiT it was trained on"
+    elif any(PEFT_PREFIX + bare_module(m) in lookup for m in missing):
+        rep["hint"] = (f"these layers exist, but ComfyUI does not know the key prefix and skips them: rename each key to "
+                       f"{PEFT_PREFIX}<layer>, for example {PEFT_PREFIX}layers.0.self_attn.q_proj.lora_A.weight")
     elif missing:
         rep["hint"] = "keys ComfyUI will not map; it loads the rest and logs 'lora key not loaded' for these"
+    elif not mods:
+        rep["hint"] = "the file holds no tensors"
     if a.install and rep["ok"]:
         dst = Path(a.install) / (slug(a.name) + ".safetensors" if a.name else Path(a.adapter).name)
         dst.parent.mkdir(parents=True, exist_ok=True)
@@ -3497,7 +3573,7 @@ def build_parser():
     s.add_argument("--dry-run", action="store_true", help="print the graph or payload, submit nothing")
     s.set_defaults(fn=cmd_gen)
 
-    s = sub.add_parser("lora-check", help="check a LoRA/LoKr adapter's keys and shapes against an ACE-Step 1.5 ComfyUI model; --install copies it to loras/")
+    s = sub.add_parser("lora-check", help="check a LoRA/LoKr/LoHa adapter's keys, shapes and zero weights against an ACE-Step 1.5 ComfyUI model; --install copies it to loras/")
     s.add_argument("adapter", help=".safetensors adapter, e.g. Side-Step's lokr_weights.safetensors")
     s.add_argument("--unet", required=True, help="the ComfyUI diffusion model file it should load on")
     s.add_argument("--install", metavar="DIR", help="copy it here when it fits (ComfyUI models/loras)")

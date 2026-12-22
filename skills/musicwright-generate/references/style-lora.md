@@ -24,7 +24,15 @@ python train.py --plain --yes fixed --checkpoint-dir ./checkpoints --model-varia
 - Measured on a 16 GB RTX 5060 Ti: about 8.9 GB VRAM in use during training, about 2 min per epoch over about 100 clips (so 100 epochs is about 3.3 h). The docs call 16 GB the minimum: long clips can run out of memory, so free VRAM between auto-labelling, preprocessing and training. Progress goes to TensorBoard (`lora_output/<name>/runs`), not the console.
 - Official defaults (ACE-Step 1.5 LoRA tutorial, checked 2026-12-05; vendor advice, not measured here): LoKr dim 64, alpha 128, DoRA on, lr 0.03, gradient accumulation 4, training shift 3.0; about **500 epochs for about 100 songs, 800 for 10-20**. Our first run (100 epochs) was far below that, which may explain L-003. If VRAM runs out, turn on gradient checkpointing or cap clips at 125 s. Plain LoRA on a small set: rank 8-32, alpha twice the rank, dropout 0.1, lr 1e-4, warmup 50-100 steps. `python scripts/lora_plan.py --clips N` prints the epoch count, wall time and checkpoints to audition.
 - Evaluate: audition three checkpoints (about 40%, 70% and 100% of the epochs) on fixed seeds against the base model, blind; the TensorBoard loss should fall steadily without spikes. The REST server also trains (`POST /v1/training/start_lokr` on :8001). Full SFT needs 8 GPUs of 40 GB or more, so it is out of reach here.
+- Two traps in this trainer, read in its code at 2e59c9d (R-20261222-1). With LoKr, leave `--attention-type` at `both`: with `self` or `cross` the target names match nothing and every linear layer is trained instead, the MLP included. And preprocess again when you change model size: 2B and XL tensors have the same shape, so training XL on tensors made with a 2B model raises no error.
 - Checkpoints: `lora_output/<name>/checkpoints/epoch_N_loss_X/lokr_weights.safetensors` (LyCORIS LoKr, keys `lycoris_<decoder module>`; metadata names the algo and targets, by default q/k/v/o projections).
+
+## Train on a small card (reported, not run here)
+
+XL does not fit an 8 GB card whole. Both routes below keep the frozen weights in RAM and move them through the card (R-20261222-1).
+
+- ai-toolkit (MIT) trains both sizes: `arch: ace_step_15` or `ace_step_15_xl`, with `layer_offloading: true` and `layer_offloading_transformer_percent`. Its files load in ComfyUI as they are.
+- The fork Sion971/ace-step-studio (MIT) adds `--stream-blocks --stream-prefetch` to Side-Step's `fixed`. Its author reports, for 16 songs at rank 16 on an 8 GB card, 2.07 GiB peak and about 60 s an epoch for XL, and 1.25 GiB and 24 s for 2B turbo, where the normal mode takes 5.4 GiB and 22 s. XL needs about 10 GB of free RAM. The official trainer has no such mode.
 
 ## Use it in ComfyUI (native nodes, no custom pack)
 
@@ -33,7 +41,7 @@ ComfyUI's LoRA loader already maps `lycoris_*` and `base_model.model.*` keys ont
 1. Put the DiT it was trained on into `models/diffusion_models`. For turbo that is `acestep_v1.5_turbo.safetensors` (4.79 GB): download it from Comfy-Org/ACE-Step-1.5 (`split_files/diffusion_models`) or copy the checkout's `checkpoints/acestep-v15-turbo/model.safetensors` under that name. They are one file (same size and SHA-256 on Hugging Face, 2026-12-07), and ComfyUI's turbo templates load it by that name; `acestep_v1.5_base.safetensors` is the 2B base checkpoint in the same way.
 2. Check and install the adapter:
    `mw.py lora-check <lokr_weights.safetensors> --unet <models/diffusion_models/that file> --install <ComfyUI>/models/loras --name <trigger>_turbo_lokr_eN`
-   It reports matched modules, keys ComfyUI will not map and shape mismatches (the wrong model size), and copies only when everything fits.
+   It reports matched modules, keys ComfyUI will not map and shape mismatches (the wrong model size), and copies only when everything fits. It reads LoKr, LoHa, PEFT, kohya and ai-toolkit files. `active_layers` counts the layers the adapter changes: compare it with the targets you asked for. `zero_count` counts adapters that do nothing.
 3. Generate with the LoRA chained after the UNETLoader (`LoraLoaderModelOnly`, repeat `--lora` to stack):
    `mw.py gen --recipe acestep-xl-sft --set "{\"unet\":\"acestep_v1.5_turbo.safetensors\"}" --steps 8 --cfg 1.0 --sampler euler --scheduler simple --lora <file>:1.0 --caption "<trigger>, <style words>" ...`
    Turbo is distilled: the ACE-Step docs recommend 8 steps, and each of ComfyUI's turbo templates (2B, 2B with the 4B planner, the all-in-one checkpoint, XL turbo) runs 8 steps, cfg 1, euler, simple, shift 3. No listener has judged these settings here. Sweep strength (0.6, 0.8, 1.0) on fixed seeds and let the listener pick.
