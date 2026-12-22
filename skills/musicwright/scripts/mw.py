@@ -3050,25 +3050,40 @@ TURBO_SHIFTS = (1.0, 2.0, 3.0)
 TURBO_STEPS = 8
 
 
+# harvestwright: gary4juce https://github.com/betweentwomidnights/gary4juce tier - 2026-12-22
+# How ACE-Step 1.5's server (2e59c9d, MIT) reads a request field: its other names, its default, its number type.
+REST_FIELDS = {
+    "model": (("model", "model_name", "modelName", "dit_model", "ditModel"), "", str),
+    "task_type": (("task_type", "taskType"), "text2music", str),
+    "inference_steps": (("inference_steps", "inferenceSteps"), 8, int),
+    "shift": (("shift",), 3.0, float),
+    "guidance_scale": (("guidance_scale", "guidanceScale"), 1.0, float),  # the server's 7.0 is no choice of the user's
+    "audio_cover_strength": (("audio_cover_strength", "audioCoverStrength", "cover_strength", "coverStrength"), 1.0, float),
+    "cover_noise_strength": (("cover_noise_strength", "coverNoiseStrength"), 0.0, float),
+}
+
+
+def server_reads(payload, field):
+    """The value the server ends up with. A number it cannot parse becomes its default: 20.5, "20.5" and 50.0 steps are 8."""
+    names, default, kind = REST_FIELDS[field]
+    v = next((payload[n] for n in names if payload.get(n) is not None), default)
+    try:
+        return int(v) if kind is int and isinstance(v, int) else kind(str(v).strip())
+    except ValueError:
+        return default
+
+
 def turbo_warnings(payload, task):
     """What a turbo DiT does with the steps, shift and cfg it is sent. Applies when the request names a turbo model,
     or names none for a text2music, cover or repaint task (the server's default DiT is turbo). Upstream's turbo code
     at 2e59c9d: guidance forced to 1.0, at most TURBO_STEPS steps, and custom timesteps snapped to the 8-step
     schedules of shift 1, 2 and 3; the REST defaults are 8 steps and shift 3. Both caps follow the checkpoint's
     `is_turbo` flag, which turbo-continuous sets too."""
-    model = str(payload.get("model") or "")
+    model = server_reads(payload, "model")
     if task in BASE_TASKS or (model and "turbo" not in model):
         return []
     warn = []
-    def num(key, default):
-        try:
-            return float(payload.get(key, default))
-        except (TypeError, ValueError):  # a value the server will reject or read its own way: say nothing about it
-            return None
-    steps, shift, cfg = num("inference_steps", 8), num("shift", 3.0), num("guidance_scale", 1.0)
-    if steps is None or shift is None or cfg is None:
-        return []
-    steps = int(steps) if steps == int(steps) else steps
+    steps, shift, cfg = (server_reads(payload, k) for k in ("inference_steps", "shift", "guidance_scale"))
     continuous = "continuous" in model
     who = model or "the server's default DiT, if it is turbo,"
     if cfg != 1.0:
@@ -3084,41 +3099,48 @@ def turbo_warnings(payload, task):
     return warn
 
 
-# harvestwright: gary4juce https://github.com/betweentwomidnights/gary4juce tier - 2026-12-22
-# Written fresh from the harvest notes; the arithmetic is that of ACE-Step 1.5 at 2e59c9d (MIT). R-20261222-3.
+# Written fresh from the harvest notes (gary4juce, above); the arithmetic is upstream's at 2e59c9d. R-20261222-3.
+COVER_DITS = tuple("acestep-v15-" + m for m in ("turbo", "turbo-shift1", "turbo-shift3", "turbo-continuous", "sft", "base",
+                                                "xl-turbo", "xl-sft", "xl-base"))
+
+
 def cover_plan(payload):
     """What a REST cover does with its two strengths: ({"dit", "steps_run", "start_noise", "source_steps"}, [warnings]).
 
     `cover_noise_strength` starts the take from the source mixed with noise, at the schedule step nearest 1 - value, and
     skips the steps before it. `audio_cover_strength` is the share of the steps left that see the source at all, rounded
-    down. Both are coarse on turbo's 8 steps. (None, []) for other tasks and for values the server reads its own way."""
-    if payload.get("task_type") not in ("cover", "cover-nofsq"):
+    down. Both are coarse on turbo's 8 steps. (None, []) for other tasks, for numbers no schedule can use and for a model
+    that is not one of upstream's: the server swaps an unknown name for the model it has loaded."""
+    model = server_reads(payload, "model")
+    if server_reads(payload, "task_type") not in ("cover", "cover-nofsq") or (model and model not in COVER_DITS):
         return None, []
-    try:
-        steps, shift, strength, noise = (float(d if payload.get(k) in (None, "") else payload[k]) for k, d in (
-            ("inference_steps", 8), ("shift", 3.0), ("audio_cover_strength", 1.0), ("cover_noise_strength", 0.0)))
-    except (TypeError, ValueError):
+    n, shift, strength, noise = (server_reads(payload, k) for k in (
+        "inference_steps", "shift", "audio_cover_strength", "cover_noise_strength"))
+    if not all(map(math.isfinite, (shift, strength, noise))) or not 1 <= n <= 1000 or shift <= 0:
         return None, []
-    if not all(map(math.isfinite, (steps, shift, strength, noise))) or not 1 <= steps <= 1000 or shift <= 0:
-        return None, []
-    model, n = str(payload.get("model") or ""), int(steps)
-    turbo = not model or "turbo" in model
-    if turbo:
+    if not model or "turbo" in model:
         n = min(n, TURBO_STEPS)
     levels = [shift * t / (1 + (shift - 1) * t) for t in (1 - i / n for i in range(n))]
-    first = min(range(n), key=lambda i: abs(levels[i] - (1 - noise))) if noise > 0 else 0
+
+    def start(x):
+        return min(range(n), key=lambda i: abs(levels[i] - (1 - x))) if x > 0 else 0
+    first = start(noise)
     run = n - first
     source = max(0, min(run, int(run * strength)))
     warn = []
     if noise > 0 and first == 0:
-        need = f"the lowest value that does here is {math.floor((1 - levels[1]) / 2 * 100 + 1) / 100:g}" if n > 1 else "one step has no later start"
-        warn.append(f"cover_noise_strength {noise:g} does nothing: the nearest of the {n} step{'' if n == 1 else 's'} is still pure noise; {need}")
+        low = next((i / 100 for i in range(1, 101) if start(i / 100)), None)
+        warn.append(f"cover_noise_strength {noise:g} does nothing: the nearest of the {n} step{'' if n == 1 else 's'} is still pure noise; "
+                    + (f"{low:g} is the lowest that does" if low else "one step has no later start"))
     if source == 0:
-        low = next(i / 100 for i in range(1, 101) if int(run * i / 100) >= 1)
+        low = next(i / 100 for i in range(1, 101) if int(run * (i / 100)))
         warn.append(f"audio_cover_strength {strength:g} of the {run} step{'' if run == 1 else 's'} that run rounds down to 0, so no step is steered by the source"
                     + ("" if first else " and the take ignores it") + f"; {low:g} gives one step")
-    return {"dit": model or "turbo (assumed: no --model)", "steps_run": run, "start_noise": round(levels[first], 3),
-            "source_steps": source}, warn
+    plan = {"dit": model or "turbo (assumed: no --model)", "steps_run": run, "start_noise": round(levels[first], 3), "source_steps": source}
+    if first:
+        plan["note"] = ("not on a Mac: the server's MLX backend, its default there, drops cover_noise_strength, so all "
+                        f"{n} steps run from pure noise and {max(0, min(n, int(n * strength)))} see the source")
+    return plan, warn
 
 
 def outside_gain_db(src, take, start, end, rate=16000, margin=1.0):
@@ -3638,7 +3660,7 @@ def build_parser():
     s.add_argument("--end", type=float, help="repaint/lego window end, seconds (-1 = end)")
     s.add_argument("--hints", action="store_true", help="cover in ComfyUI, the default unless --strength is given: follow the source's semantic hints (its audio codes) through MWAceStep15CoverGuider instead of a partial denoise")
     s.add_argument("--strength", type=float, help="cover: how closely to follow the source, 0-1 (REST: the share of steps steered by the source; ComfyUI: denoise = 1 - strength, in place of semantic hints)")
-    s.add_argument("--cover-noise", type=float, metavar="0-1", help="REST cover: start from the source mixed with noise instead of pure noise; higher stays closer (cover_noise_strength)")
+    s.add_argument("--cover-noise", type=float, metavar="0-1", help="REST cover: start from the source mixed with noise instead of pure noise; higher stays closer (cover_noise_strength); a server on a Mac ignores it")
     s.add_argument("--no-fsq", action="store_true", help="REST cover: steer by the source's full latents instead of its 5 Hz codes (task cover-nofsq)")
     s.add_argument("--model", help="REST route: DiT the server should use, e.g. acestep-v15-base")
     s.add_argument("--timeout", type=int, default=3600, help="ComfyUI: seconds for one take, from the start of its render; time behind other jobs is not counted")

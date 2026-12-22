@@ -98,9 +98,10 @@ Cover has two strengths here and they do different things; `mw.py gen` prints bo
 
 - `--strength` (`audio_cover_strength`, default 1) is the share of the steps that see the source, rounded down. On turbo's 8 steps anything under 0.13 rounds to none, and the take then ignores the source.
 - `--cover-noise` (`cover_noise_strength`, default 0) starts the take from the source mixed with noise instead of from pure noise, and skips the steps before that point. This is what `--strength` does in ComfyUI. On turbo at shift 3 it has 8 positions: under 0.03 does nothing, 0.2 leaves 5 steps, and above 0.6 one step is left. `--strength` then counts only the steps left: 0.3 of 5 is one step.
+- On a Mac the server ignores `--cover-noise`: its MLX backend, the default there, is never given the value and runs every step from pure noise. Use ComfyUI's `--strength` there, or a server on another machine.
 - `--no-fsq` sends task `cover-nofsq`: the steps that see the source get its full latents instead of its 5 Hz codes. One DAW plugin's maintainer reports covers that follow the source better.
 - That maintainer's starting point, by ear: `--cover-noise 0.2`, with `--strength 0.3` for instrumentals and 0.5-0.7 with vocals. Going lower on the noise start changes the chords.
-- On sft and base the plan can be a step off, because the model rounds its schedule to bf16. Give `--steps 50` there: the server's default is 8 for every model.
+- On sft and base the plan can be a step off, because the model rounds its schedule to bf16. Give `--steps 50` there: the server's default is 8 for every model, and also what it uses for a step count that is not a whole number (`20.5`, `50.0`).
 
 Smoothing a join between two takes (upstream suggestion, untested here): `mw.py join a.wav b.wav` with a short crossfade, repaint a 4-8 s window centred on the seam, then `mw.py seam` on the result and listen.
 

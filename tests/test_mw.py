@@ -719,7 +719,7 @@ class GenDryRun(unittest.TestCase):
         self.assertEqual(plan(audio_cover_strength=0.13), ((8, 1.0, 1), []))
         got, w = plan(cover_noise_strength=0.02)
         self.assertEqual(got, (8, 1.0, 8))
-        self.assertIn("the lowest value that does here is 0.03", w[0])
+        self.assertIn("0.03 is the lowest that does", w[0])
         self.assertEqual(plan(cover_noise_strength=0.03), ((7, 0.955, 7), []))
         got, w = plan(cover_noise_strength=0.9, audio_cover_strength=0.5)
         self.assertEqual((got, len(w)), ((1, 0.3, 0), 1))
@@ -727,11 +727,41 @@ class GenDryRun(unittest.TestCase):
         self.assertEqual(plan(inference_steps=20)[0][0], 8)
         self.assertEqual(plan(inference_steps=50, model="acestep-v15-xl-sft", audio_cover_strength=0.5)[0], (50, 1.0, 25))
         self.assertIn("no later start", plan(inference_steps=1, cover_noise_strength=0.4)[1][0])
-        for bad in ({"inference_steps": "many"}, {"inference_steps": 0}, {"inference_steps": -3}, {"shift": 0}, {"shift": -2},
-                    {"audio_cover_strength": float("nan")}, {"cover_noise_strength": float("inf")}, {"task_type": "repaint"}):
+        for bad in ({"inference_steps": 0}, {"inference_steps": -3}, {"shift": 0}, {"shift": -2}, {"task_type": "repaint"},
+                    {"audio_cover_strength": float("nan")}, {"cover_noise_strength": float("inf")},
+                    {"model": "no-such-model"}, {"model": "ACESTEP-V15-TURBO"}, {"model": 7}):
             self.assertEqual(mw.cover_plan({"task_type": "cover", **bad}), (None, []), bad)
-        # the server reads null and "" as its own default
-        self.assertEqual(plan(shift=None, inference_steps="", cover_noise_strength=None, audio_cover_strength="0.5"), ((8, 1.0, 4), []))
+        # what the server cannot parse, null and "" become its own defaults; it reads camelCase names too
+        for steps in (20.5, "20.5", 50.0, 4.5, "many", "", None):
+            self.assertEqual(plan(inference_steps=steps, model="acestep-v15-sft")[0], (8, 1.0, 8), steps)
+        self.assertEqual(plan(inference_steps="50", model="acestep-v15-sft")[0], (50, 1.0, 50))
+        self.assertEqual(plan(shift=None, cover_noise_strength=None, audio_cover_strength="0.5"), ((8, 1.0, 4), []))
+        self.assertEqual(plan(audio_cover_strength=False), ((8, 1.0, 8), []))
+        self.assertEqual(plan(coverNoiseStrength=0.2, cover_strength=0.5, inferenceSteps=6), plan(
+            cover_noise_strength=0.2, audio_cover_strength=0.5, inference_steps=6))
+
+    def test_rest_cover_hints_work_when_followed(self):
+        """Each value a warning names must do what it says, ties included (steps 5 at shift 1 has one at 0.1)."""
+        seen = 0
+        for n in range(1, 9):
+            for shift in (0.8, 1, 2, 3, 4, 5.5):
+                base = {"task_type": "cover", "inference_steps": n, "shift": shift}
+                for field in ("cover_noise_strength", "audio_cover_strength"):
+                    for v in (0.001, 0.05, 0.1, 0.12):
+                        for w in mw.cover_plan({**base, field: v})[1]:
+                            m = re.search(r"; ([\d.]+) (is the lowest|gives one)", w)
+                            if m:
+                                seen += 1
+                                self.assertEqual(mw.cover_plan({**base, field: float(m[1])})[1], [], (base, w))
+        self.assertGreater(seen, 100)
+        w = mw.cover_plan({"task_type": "cover", "inference_steps": 5, "shift": 1, "cover_noise_strength": 0.1})[1]
+        self.assertIn("0.11 is the lowest", w[0])
+
+    def test_rest_cover_plan_says_a_mac_ignores_the_noise_start(self):
+        """Upstream's MLX path (service_generate_execute.py at 2e59c9d) is never given cover_noise_strength."""
+        base = {"task_type": "cover", "audio_cover_strength": 0.5}
+        self.assertIn("all 8 steps run from pure noise and 4 see", mw.cover_plan({**base, "cover_noise_strength": 0.2})[0]["note"])
+        self.assertNotIn("note", mw.cover_plan(base)[0])
 
     @NEEDS_FFMPEG
     def test_rest_cover_noise_and_no_fsq(self):
