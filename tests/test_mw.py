@@ -564,7 +564,7 @@ class GenDryRun(unittest.TestCase):
         out = TMP / "yue_score"
         out.mkdir(exist_ok=True)
         entry = {"outputs": {"8": {"audio": [{"filename": "a.flac"}]}, "9": {"text": ["X:1"]}}, "status": {}}
-        with mock.patch.object(mw, "http_get_bytes", return_value=b"x"):
+        with mock.patch.object(mw.cq, "fetch", return_value=b"x"):
             takes = mw.fetch_comfy_takes("http://h", entry, out, "song", 5, "p")
         self.assertEqual(takes[0]["file"].with_suffix(".abc").read_text(encoding="utf-8"), "X:1")
 
@@ -2103,7 +2103,7 @@ class FakeHost:
         import threading
         host = self
         self.wav = wav_bytes
-        self.prompts, self.tasks, self.fail, self.pending = [], [], False, set()
+        self.prompts, self.tasks, self.fail, self.pending, self.lost = [], [], False, set(), set()
         self.nodes = {"AudioLatentRepaintMask", "AceStepSFTGenerate"}
         comfy = [r["params"] for r in mw.recipes().values() if r["route"] == "comfy"]
         unets = sorted({p["unet"] for p in comfy if "unet" in p})
@@ -2130,14 +2130,15 @@ class FakeHost:
                 elif p == "/models/checkpoints":
                     self.send(checkpoints)
                 elif p == "/queue":
-                    self.send({"queue_running": [], "queue_pending": [["x"]]})
+                    self.send({"queue_running": [], "queue_pending": [["x"]] + [[1, pid] for pid in host.pending]})
                 elif p.startswith("/history/"):
                     pid = p.rsplit("/", 1)[1]
-                    if pid in host.pending:
+                    if pid in host.pending or pid in host.lost:
                         self.send({})
                         return
-                    st = {"status_str": "error", "completed": False, "messages": [["execution_error", {"node_id": "8"}]]} if host.fail \
-                        else {"status_str": "success", "completed": True}
+                    bad = host.fail is True or pid in (host.fail or ())
+                    st = {"status_str": "error", "completed": False, "messages": [["execution_error", {
+                        "node_type": "KSampler", "exception_message": "Allocation on device"}]]} if bad else {"status_str": "success", "completed": True}
                     self.send({pid: {"status": st, "outputs": {"10": {"audio": [{"filename": f"{pid}_00001_.wav", "subfolder": "musicwright", "type": "output"}]}}}})
                 elif p.startswith("/view") or p.startswith("/v1/audio"):
                     self.send(raw=host.wav, ctype="audio/wav")
@@ -2295,6 +2296,15 @@ class GenAgainstFakeHost(unittest.TestCase):
             self.fake.fail = False
         self.assertEqual((code, len(c["failed"]), c2["failed"]), (0, 1, []))
 
+    def test_collect_says_that_a_job_is_lost(self):
+        d = TMP / "proj_collect_lost"
+        code, r = run("gen", "--caption", "x", "--seeds", "6", "--host", self.fake.url, "--out", d, "--no-wait")
+        self.fake.lost.add(r["jobs"][0]["prompt_id"])
+        code, c = run("gen", "--collect", d)
+        self.assertEqual((code, c["pending"], c["takes"]), (0, [], []))
+        self.assertIn("no longer has this job", c["failed"][0]["error"])
+        self.assertEqual(run("gen", "--collect", d)[1]["failed"], [])  # said once
+
     def test_no_wait_is_comfy_only(self):
         code, r = run("gen", "--recipe", "acestep-rest", "--caption", "x", "--seeds", "1", "--out", TMP / "gen_rest_nw", "--no-wait")
         self.assertEqual(code, 1)
@@ -2307,7 +2317,19 @@ class GenAgainstFakeHost(unittest.TestCase):
         finally:
             self.fake.fail = False
         self.assertEqual(code, 1)
-        self.assertIn("failed", r["error"])
+        self.assertIn("seed 3: ComfyUI stopped job", r["error"])
+        self.assertIn("KSampler: Allocation on device", r["error"])
+
+    def test_a_failed_seed_does_not_lose_the_others(self):
+        n = len(self.fake.prompts)
+        self.fake.fail = {f"p{n + 2}"}
+        try:
+            code, r = run("gen", "--caption", "x", "--seeds", "1,2,3", "--name", "mixed", "--host", self.fake.url, "--out", TMP / "gen_mixed")
+        finally:
+            self.fake.fail = False
+        self.assertEqual(code, 0, r)
+        self.assertEqual([Path(t["file"]).name for t in r["takes"]], ["mixed_s1.wav", "mixed_s3.wav"])
+        self.assertEqual([(f["seed"], "Allocation on device" in f["error"]) for f in r["failed"]], [(2, True)])
 
     def test_model_missing_on_host(self):
         from unittest import mock
