@@ -541,6 +541,12 @@ class GenDryRun(unittest.TestCase):
                       "--out", TMP / "gen_out", "--dry-run")
         self.assertEqual(d["ignored"], ["bpm"])
 
+    def test_naming_text2music_is_the_same_as_leaving_the_task_out(self):
+        for name, r in mw.recipes().items():
+            words = ("--lyrics", "[Verse] la") if r.get("graph") == "yue2" else ()
+            plain, named = self.gen(name, *words), self.gen(name, *words, "--task", "text2music")
+            self.assertEqual(named, plain, name)
+
     def test_yue2_cover_transcribes_the_melody(self):
         src = TMP / "yue_src.flac"
         src.write_bytes(b"x")
