@@ -63,7 +63,7 @@ import comfy_queue as cq  # noqa: E402  (same folder; stdlib only)
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.1.77"
+VERSION = "0.1.78"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"

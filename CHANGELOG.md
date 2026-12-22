@@ -2,6 +2,11 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.1.78 (2026-12-22)
+
+- musicwright-generate, `style-lora.md`: train ACE-Step 1.5 base and sft models with Side-Step's `fixed` mode. The Gradio tab, the REST server and Side-Step's `vanilla` train every model at turbo's 8 noise levels, so use those for turbo only (#221).
+- `style-lora.md` no longer lists a training shift, because no ACE-Step 1.5 trainer reads it. Shift is a generation setting: note it beside the adapter with the model variant and the steps (#221).
+
 ## 0.1.77 (2026-12-22)
 
 - `mw.py lora-check` checks the size of split LoKr and LoHa factors, so a 2B adapter no longer passes on XL. It reads PEFT and ai-toolkit files, refuses incomplete adapters and damaged files, and reports `active_layers`, `zero_count` and `broken` (#215).
