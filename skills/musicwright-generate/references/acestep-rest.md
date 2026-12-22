@@ -30,10 +30,11 @@ curl http://127.0.0.1:8001/health        # models_initialized false until the fi
   come with no clip count or method and no named training audio; unheard here. The repository's GGUF is for
   acestep.cpp, not this server. ComfyUI needs a converted file: one user reports the published one fails there
   with "VAE is invalid" (R-20261216-3).
-- Restart the server to take a PEFT LoRA off or to swap it for another. `POST /v1/lora/unload` answers "unloaded,
-  using base model", but at 2e59c9d the adapter's layers stay in the model and keep acting, so later takes are not
-  the base model's and a second LoRA lands on top of the first (read in the code, not run; R-20261222-4). LoKr files
-  take another path that does restore the model.
+- Restart the server to get the base model back after a PEFT LoRA. `POST /v1/lora/unload` answers "unloaded,
+  using base model", but at 2e59c9d the adapter's layers stay in the model and keep acting. Loading a second LoRA
+  under another name turns the first one off. Under the same name, the first keeps acting in every layer the second
+  does not cover; the name defaults to the folder's, so two folders called `final` clash: send `adapter_name` (read in
+  the code, not run; R-20261222-4). LoKr files take another path that does restore the model.
 - Source tasks on base checkpoints need a server at or after commit ca1e85f (PRs #1273 and #1282):
   older servers force DCW on and base and sft models then return noise (issues #1259, #1288, #1299). mw.py sends
   `dcw_enabled: false` for these tasks; an older server ignores the field, so update the checkout.
