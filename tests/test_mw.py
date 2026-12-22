@@ -550,6 +550,9 @@ class GenDryRun(unittest.TestCase):
         music = self.node(g, "YuE2GenerateMusic")["inputs"]
         self.assertEqual((music["abc"], music["mode"]), (["2", 0], "melody"))
         self.assertNotIn("YuE2GenerateABC", {n["class_type"] for n in g.values()})
+        self.assertTrue([w for w in d["warnings"] if "SheetSage2" in w and "CC BY-NC" in w])
+        code, d = self.gen("yue2-3b-int8", "--lyrics", "[Verse] la")  # no melody reader, so no such warning
+        self.assertFalse([w for w in d.get("warnings", []) if "SheetSage2" in w])
         code, d = self.gen("yue2-3b-int8", "--lyrics", "[Verse] la", "--task", "cover", "--src", src, "--strength", "0.5")
         self.assertIn("do not apply", d["error"])
         code, d = self.gen("yue2-3b-int8", "--lyrics", "[Verse] la", "--task", "repaint", "--src", src)

@@ -3252,6 +3252,8 @@ def cmd_gen(a):
     fn = gen_comfy if r["route"] == "comfy" else gen_rest
     res = fn(a, r, seeds, caption, lyrics, outdir)
     warns = tag_conflicts(caption, lyrics)
+    if a.task == "cover" and r.get("cover_licence"):  # a helper model stricter than the recipe's own (R-20261222-6)
+        warns.append(r["cover_licence"])
     if r["route"] == "rest" or r.get("graph") in ACE_GRAPHS:
         warns += language_warnings(lyrics, sent_language(r, res))
         # lyrics sung faster than upstream's example songs (R-20261215-1 in musicwright-generate)
