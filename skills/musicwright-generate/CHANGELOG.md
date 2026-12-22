@@ -5,6 +5,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261222-1 · 2026-12-22 · style-lora: training shift does nothing; train base and sft with Side-Step's `fixed` (0.1.78)
+- because: R-20261222-5
+- files: references/style-lora.md (Train with Side-Step), RESEARCH.md (#221)
+- Training shift 3.0 is gone from the listed defaults: no ACE-Step 1.5 trainer reads it, and Side-Step does not save it with the adapter. Base and sft models are to be trained with Side-Step's `fixed`; the Gradio tab, the REST server and `vanilla` train every model at turbo's 8 noise levels and never drop the caption, so they suit turbo only. Read in the trainers' code, not compared by ear. SKILL.md untouched; evals not re-run (no trigger change).
+
 ### C-20261218-1 · 2026-12-18 · Lyria 4 replaces Lyria 3.5 as the hosted Google pick; RealTime gone
 - because: R-20261218-1
 - files: SKILL.md (description; model table Hosted row), references/hosted.md (table), references/models.md (Lyria row), RESEARCH.md
