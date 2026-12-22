@@ -10,7 +10,7 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - files: scripts/avclip.py (0.1.2, now byte for byte the file in procwright and sfxwright)
 
 ### C-20261222-2 · 2026-12-22 · lora-check sizes split factors and reads PEFT and ai-toolkit files (0.1.77)
-- because: R-20261222-1 in [musicwright-generate](../musicwright-generate/RESEARCH.md); it called a LoKr trained on the 2B model a fit for XL
+- because: musicwright-generate:R-20261222-1 ([research](../musicwright-generate/RESEARCH.md)); it called a LoKr trained on the 2B model a fit for XL
 - files: scripts/mw.py (`lora-check`), references/cli.md, ../../tests/test_mw.py (#215)
 
 ### C-20261222-1 · 2026-12-22 · gen waits for a busy ComfyUI, keeps the good seeds and reports lost jobs (0.1.76)

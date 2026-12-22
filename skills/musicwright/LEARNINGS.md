@@ -6,6 +6,30 @@ Write an entry the moment a real signal happens: a user correction, the same err
 
 ## Active
 
+### L-cover-length · 2026-11-18 · `cover-length-sticks-across-sources`
+- Trigger: on a ComfyUI server, an acestep-xl-sft cover whose source had another length than the source of the cover before it failed in KSampler: "Sizes of tensors must match ... Expected size N", with N the earlier source's frames (25 a second). `--duration` did not help.
+- Hypothesis: the server keeps the earlier source's length with the loaded model.
+- Rule: free the server before a cover with a source of a new length: POST `{"unload_models": true, "free_memory": true}` to its `/free` address. Padding the new source to the old length works too. Always pass `--key` on a cover; without it the request says C major.
+- Evidence: one failing pair on 2026-11-18, cured both ways; not tried on a later ComfyUI.
+- Scope: skill
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-11-18
+
+### L-transcribe-stems · 2026-11-19 · `transcribe-stems-not-mix`
+- Trigger: an electronic track was re-arranged for acoustic instruments from a pyin lead of the full mix and one diatonic chord per bar. The listener's verdict: "melody lost", "sour a lot". Chroma cosine to the original 0.59, 21% of the frames under 0.5.
+- Hypothesis: a mix hides the tune from a single-pitch tracker, and one chord per bar is too coarse.
+- Rule: split first (Demucs htdemucs_6s, about 36 s on a GPU), transcribe each stem with basic-pitch, and give those notes unchanged to the new instruments: the top line of "other" as the lead, the rest soft, the bass stem as the bass. Compare the render with the source by L2-normalised chroma cosine before anyone listens.
+- Evidence: the same track scored 0.80 to 0.82 that way, with no frame under 0.5.
+- Scope: skill
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-11-19
+
+### L-held-notes · 2026-11-27 · `basic-pitch-retriggers-held-notes`
+- Trigger: basic-pitch split held notes of a synth stem into quick hits of the same pitch (349 of 1,013 lead notes came again within 0.17 s). On plucked voices the listener heard "the same note right after it's played" and rejected the take.
+- Hypothesis: the onset detector fires again on the synth's own movement within one note.
+- Rule: before rendering, join a note into the one before it when both have the same pitch and it starts within about a quarter beat of that one's end. The chroma cosine drops a little after the join, because there are fewer notes; that is no sign of a worse take.
+- Evidence: one track, 2026-11-27; a joined take has not been judged by ear yet.
+- Scope: skill
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-11-27
+
 ### L-stemcheck-thresholds · 2026-11-20 · `stemcheck-thresholds-from-one-demucs-run`
 - Trigger: building `mw.py stemcheck` (arXiv:2610.17821 harvest), thresholds needed a real separator. One Demucs htdemucs run (uvx demucs, CPU, 8 s) on a 20 s song made with `mw.py arrange` + `render --synth builtin` (a real recording was not used): residual -32.9 dB overall, bands low -27.7, mid -41.7, high -30.9 dB; best gain 1.0003. The built-in synth bass landed in `other`, so `bass` and `vocals` held only leakage (-43 and -44 dB) and their envelopes correlated 0.94 with each other; the one real pair (drums/other) scored 0.18. Synthetic stems: clean -141 dB; an invented 1 kHz tone -4.9 dB (mid band -1.1); a 30% bleed moved one pair from -0.10 to 0.40.
 - Hypothesis: Demucs stems sum to within about -28 dB per band, so -15 dB keeps over 10 dB of margin; envelope correlation is a weak bleed proxy that only crosses 0.6 for heavy bleed, and near-silent stems must be left out of bleed pairs.
