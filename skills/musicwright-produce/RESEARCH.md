@@ -48,6 +48,14 @@ Best sources: standards bodies, platform help pages, ffmpeg docs; practitioner b
 
 ## Findings log
 
+### R-20261223-2 · 2026-12-23 · OGG files from ffmpeg: a length rounded up to 64, and one-page files misread
+- Finding: ffmpeg's own Vorbis encoder pads its last frame to 64 samples and states the padded length: a loop of 475,052 samples came out at 475,072, and its seam ratio rose from 0.36 (libvorbis) to 7.82. `-bsf:a setts=duration=min(DURATION\,N-PTS)` (ffmpeg 5.1 or later) states the true length N; 42 loops at three rates then decoded to the sample. Homebrew's `ffmpeg` 9.1 is built without libvorbis, its `ffmpeg-full` with it. On one 4 s synthetic loop the signal stood 12 dB over the own encoder's error at 101 kb/s, 18 dB with `-q:a 20` at 176 kb/s, and 33 dB for libvorbis q6 at 143 kb/s; not compared by ear.
+- ffmpeg 9.0.1 decodes an OGG that fits into one page (it writes 1 s per page) to a wrong length: 128 samples short at the start for most libvorbis files, whole packets for its own encoder's. Some copies of such files made with `-c copy` state a length 2^32 samples too long. Pages of 0.2 s (`-page_duration 200000`) avoid both from about 0.3 s up.
+- Track: testing
+- Sources: https://github.com/FFmpeg/FFmpeg/blob/n5.1/libavcodec/setts_bsf.c, https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/f/ffmpeg.rb, https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/f/ffmpeg-full.rb, local runs on 2026-12-23
+- Magnitude: 0.2
+- Applied: C-20261223-1, musicwright:C-20261223-1
+
 ### R-20261223-1 · 2026-12-23 · When loudnorm leaves linear mode, and what its first pass measures
 - Finding: read in FFmpeg's source and run with ffmpeg 9.0.1. Linear mode needs three things: `measured_tp` plus the gain at or under the true-peak target, `measured_lra` at or under the LRA target, and `measured_lra` not 0. A pink-noise piece with a range of 18.2 LU went dynamic at LRA=11 with 5.7 dB of headroom to spare (its range came out at 21.1) and stayed linear at LRA=50; a steady tone went dynamic. The first pass feeds its last 3 s to the meter twice: a 24 s cue with the last 6 s 6 dB louder read -31.7 against -32.2 from `ebur128`, and the result landed at -23.5 for a target of -23; with the last 6 s quieter it landed at -22.6. `ebur128` agreed with an own BS.1770-4 calculation within 0.05 LU on five signals.
 - ffmpeg also copies LOOPSTART and LOOPLENGTH unchanged through a cut or a new rate, does not take an OGG's tags to a FLAC, and ignores `-metadata KEY=` for a tag an OGG already has.

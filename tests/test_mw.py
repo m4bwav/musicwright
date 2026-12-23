@@ -168,6 +168,9 @@ class Basics(unittest.TestCase):
         if HAVE_FFMPEG:
             self.assertTrue(d["ffmpeg"].startswith("ffmpeg version"))
             self.assertEqual(d["ffmpeg_filters_missing"], [])
+            self.assertEqual("ffmpeg_hint" in d, not mw.has_encoder("libvorbis"))
+            with mock.patch.object(mw, "has_encoder", lambda name: False):
+                self.assertIn("has no libvorbis", run("doctor")[1]["ffmpeg_hint"])
         else:
             self.assertIsNone(d["ffmpeg"])
             self.assertIn("not found", d["ffmpeg_error"])
@@ -1453,6 +1456,44 @@ class Loop(unittest.TestCase):
         s = run("seam", half)[1]["files"][0]
         self.assertEqual(s["samples"], frames_of(half))
         self.assertIn("from another rate or length", s["note"])
+
+    def test_an_ogg_is_as_long_as_its_music(self):
+        # ffmpeg's own Vorbis encoder, the only one in Homebrew's build, fills up blocks of 64 samples: a click where an engine loops the whole file
+        n, args = 237526, ("--bars", "2", "--bpm", "97", "--ogg", "--out")
+        with mock.patch.object(mw, "has_encoder", lambda name: False):
+            code, d = run("loop", FX["tone220"], *args, TMP / "own.wav")
+            self.assertEqual((code, d["loop_samples"], d["warnings"]), (0, n, []), d)
+            self.assertEqual((frames_of(d["ogg"]), tags(d["ogg"]).get("LOOPLENGTH")), (n, str(n)))
+            code, d = run("loop", FX["tone220"], "--start", "3", "--intro-from", "1", *args[:4], "--out", TMP / "own_intro.ogg")
+            self.assertEqual((code, frames_of(TMP / "own_intro.ogg"), mw.loop_points(TMP / "own_intro.ogg")), (0, 96000 + n, (96000, 96000 + n)), d)
+            for cmd, extra in (("master", ("--peak", "-6")), ("edit", ()), ("monobass", ())):
+                dst = TMP / f"own_{cmd}.ogg"
+                code, d = run(cmd, TMP / "own.wav", *extra, "--out", dst)
+                self.assertEqual((code, frames_of(dst), d["warnings"]), (0, n, []), (cmd, d))
+            real = mw.ffmpeg
+
+            def before_5_1(args, check=True):
+                if "-bsf:a" in args:
+                    raise mw.MwError("Error setting option duration")
+                return real(args, check)
+            with mock.patch.object(mw, "ffmpeg", before_5_1):
+                code, d = run("loop", FX["tone220"], *args, TMP / "own_old.wav")
+            self.assertEqual((code, frames_of(d["ogg"])), (0, n + 42), d)
+            self.assertIn("own_old.ogg is 42 samples longer than the music", d["warnings"][0])
+
+    def test_the_ogg_of_a_loop_under_a_second_is_read_back_right(self):
+        # ffmpeg misreads an OGG that fits into one of its pages of 1 s: the clean seam of this loop scored 11, with a note on a wrong rate
+        code, d = run("loop", FX["tone220"], "--start", "1", "--bars", "1", "--beats-per-bar", "2", "--bpm", "140", "--xfade", "0.1",
+                      "--ogg", "--out", TMP / "short.wav")
+        self.assertEqual((code, d["loop_samples"], d["seam"]["verdict"]), (0, 41143, "clean"), d)
+        code, m = run("master", d["ogg"], "--peak", "-6", "--out", TMP / "short_master.ogg")
+        self.assertEqual((code, m["loop_points"]["length"], m["warnings"]), (0, 41143, []), m)
+        for f in (d["ogg"], TMP / "short_master.ogg"):
+            s = run("seam", f)[1]["files"][0]
+            self.assertEqual((s["samples"], s["verdict"], "note" in s), (41143, "clean", False), s)
+        with mock.patch.object(mw, "frames", lambda p: 41271):  # another tool's OGG in one page: say that the verdict is not the file's
+            s = run("seam", d["ogg"])[1]["files"][0]
+        self.assertIn("decoded 41143 samples of a file that states 41271", s["note"])
 
     def test_the_input_is_never_overwritten(self):
         take = TMP / "take_to_keep.wav"

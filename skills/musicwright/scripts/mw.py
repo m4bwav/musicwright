@@ -178,11 +178,16 @@ def has_encoder(name):
     return name in _ENCODERS
 
 
+# Ogg pages of 0.2 s, about what oggenc writes. ffmpeg's own hold 1 s, and it misreads an OGG that fits into one page: the first 128 samples
+# go missing, and a copy of the file can say that it lasts for hours.
+OGG_PAGES = ["-page_duration", "200000"]
+
+
 def vorbis_codec():
     if has_encoder("libvorbis"):
-        return ["-c:a", "libvorbis", "-q:a", "6"]
-    # ffmpeg's built-in Vorbis encoder: experimental and plainer, but always present
-    return ["-c:a", "vorbis", "-strict", "experimental", "-ac", "2"]
+        return ["-c:a", "libvorbis", "-q:a", "6"] + OGG_PAGES
+    # ffmpeg's built-in Vorbis encoder: experimental and plainer, but always present; exact_ogg mends the length it leaves
+    return ["-c:a", "vorbis", "-strict", "experimental", "-ac", "2"] + OGG_PAGES
 
 
 def out_codec(path):
@@ -233,18 +238,41 @@ def loop_points(path):
         return None
 
 
-def retag(f, tags):
-    """Write tags into a finished FLAC or OGG without encoding it again; its other tags stay, an empty value removes one."""
+def recopy(f, args, n=None):
+    """Write a finished file again without encoding it: the same sound and tags, with what `args` change. With `n`, only if the copy has n samples."""
     f = Path(f)
     tmp = f.with_name(f"{f.stem}.{uuid.uuid4().hex[:8]}{f.suffix}")
-    args = ["-y", "-i", str(f), "-map", "0", "-map_metadata", "0", "-c", "copy"]
-    for k, v in tags.items():  # an OGG keeps its tags on the stream, a FLAC on the file
-        args += ["-metadata", f"{k}={v}", "-metadata:s:a:0", f"{k}={v}"]
+    pages = OGG_PAGES if f.suffix.lower() in (".ogg", ".opus") else []
     try:
-        ffmpeg(args + [str(tmp)])
-        os.replace(tmp, f)
+        ffmpeg(["-y", "-i", str(f), "-map", "0", "-map_metadata", "0", "-c", "copy"] + pages + args + [str(tmp)])
+        if n is None or frames(tmp) == n:
+            os.replace(tmp, f)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def retag(f, tags):
+    """Write tags into a finished FLAC or OGG; its other tags stay, an empty value removes one."""
+    args = []
+    for k, v in tags.items():  # an OGG keeps its tags on the stream, a FLAC on the file
+        args += ["-metadata", f"{k}={v}", "-metadata:s:a:0", f"{k}={v}"]
+    recopy(f, args)
+
+
+def exact_ogg(path, n, warn):
+    """Set an OGG's length back to the `n` samples that went in. ffmpeg's own Vorbis encoder, the only one in Homebrew's build, works in
+    blocks of 64 and fills up the last one, so a loop that an engine plays as a whole file clicks."""
+    p = Path(path)
+    if p.suffix.lower() != ".ogg" or has_encoder("libvorbis") or not 0 < frames(p) - n <= 64:
+        return
+    try:
+        recopy(p, ["-bsf:a", f"setts=duration=min(DURATION\\,{n}-PTS)"], n)
+    except MwError:  # ffmpeg before 5.1 cannot set a duration
+        pass
+    extra = frames(p) - n
+    if extra:
+        warn.append(f"{p.name} is {extra} samples longer than the music, a click where an engine loops the whole file: this ffmpeg has no libvorbis, "
+                    "and its own encoder fills up blocks of 64. Ship the WAV or FLAC, or point MUSICWRIGHT_FFMPEG at a build with libvorbis")
 
 
 def set_loop_points(path, start, end):
@@ -268,8 +296,11 @@ def point_row(start, end, rate):
 
 
 def keep_loop(src, dst, warn, cut=0.0):
-    """Carry the loop points of src to dst, a copy of it that begins `cut` s later and may have another rate or container.
-    ffmpeg drops a WAV's and copies tags as they are, which is wrong after a cut or a new rate. Returns them for the reply, or None."""
+    """Let dst, a copy of src that begins `cut` s later and may have another rate or container, loop as src does: an OGG gets its exact
+    length, and the loop points of src move along. ffmpeg drops a WAV's and copies tags as they are, which is wrong after a cut or a
+    new rate. Returns the points for the reply, or None."""
+    if Path(dst).suffix.lower() == ".ogg" and Path(src).suffix.lower() in LOOP_EXT:
+        exact_ogg(dst, round((frames(src) / probe(src)["sample_rate"] - cut) * probe(dst)["sample_rate"]), warn)
     pts = loop_points(src)
     if not pts:
         return None
@@ -766,10 +797,15 @@ def seam_score(path):
         if tmpd:
             shutil.rmtree(tmpd, ignore_errors=True)
     n, pts, note = len(chans[0]), loop_points(p), []
+    states = frames(p) if codec == "vorbis" and p.suffix.lower() == ".ogg" else n
+    if states != n:
+        note.append(f"ffmpeg decoded {n} samples of a file that states {states}: it misreads a short OGG kept in one page, so this verdict is not "
+                    "the file's. Check the WAV, or encode the OGG with mw.py or with -page_duration 200000")
     if pts and pts[1] <= n:
         chans = [c[pts[0]:pts[1]] for c in chans]
     elif pts:
-        note.append(f"its loop points end at sample {pts[1]} and it has {n}: they are from another rate or length, so the whole file was scored")
+        if states == n:
+            note.append(f"its loop points end at sample {pts[1]} and it has {n}: they are from another rate or length, so the whole file was scored")
         pts = None
     if len(chans[0]) < 1000:
         raise MwError("file too short for a seam check")
@@ -907,7 +943,8 @@ def cmd_loop(a):
         if Path(a.out).suffix.lower() not in LOOP_EXT:
             raise MwError(f"{Path(a.out).suffix or 'a file with no ending'} cannot hold loop points; use {', '.join(LOOP_EXT)}")
     dst = out_file(a.out, src)
-    og = out_file(dst.with_suffix(".ogg"), src) if a.ogg else None  # take.ogg looped to take.wav --ogg would lose the take
+    is_ogg, warn = dst.suffix.lower() == ".ogg", []
+    og = None if not a.ogg else dst if is_ogg else out_file(dst.with_suffix(".ogg"), src)  # take.ogg looped to take.wav --ogg would lose the take
     # out = (tail fading out + head fading in) followed by seg[x : L-x]; length L - x.
     # The crossfade is done here on raw float samples, not in an ffmpeg filter graph:
     # amix/concat graphs behave differently across ffmpeg versions (6.1 refused them).
@@ -947,23 +984,25 @@ def cmd_loop(a):
         codec = (["-c:a", "pcm_s24le"] if a.bits == 24 else wav16) if dst.suffix.lower() == ".wav" else out_codec(dst)
         loop_tags = ["-metadata", f"LOOPSTART={at - first}", "-metadata", f"LOOPLENGTH={nbody}"]
         # an .ogg --out with --ogg is tagged in this pass; re-encoding it onto itself would fail
-        meta = loop_tags if a.ogg and dst.suffix.lower() == ".ogg" else []
+        meta = loop_tags if a.ogg and is_ogg else []
         render = ["-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-i", str(raw_out)]
         ffmpeg(render + codec + meta + [str(dst)])
         if og and not meta:  # from the render, not from --out: that one is dithered, or may be lossy already
             ffmpeg(render + vorbis_codec() + loop_tags + [str(og)])
+        if og or is_ogg:
+            exact_ogg(og or dst, stop - first, warn)
         if intro is not None and not meta:
             set_loop_points(dst, at - first, stop - first)
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
     res = {"ok": True, "out": str(dst.resolve()), "loop_length_s": round(body, 4), "loop_samples": nbody,
-           "source_window_s": [round(t0, 3), round(end, 3)], "xfade_s": x, "seam": seam_score(dst), "warnings": []}
+           "source_window_s": [round(t0, 3), round(end, 3)], "xfade_s": x, "seam": seam_score(dst), "warnings": warn}
     if intro is not None:
         res["loop_points"] = point_row(at - first, stop - first, rate)
         res["intro_note"] = ("the intro plays once where the engine reads the file's loop points: Unity (Loop on), Godot 4 and FMOD Studio from the WAV, "
                              "RPG Maker from the OGG; WebAudio takes them as loopStart and loopEnd. Any other player repeats the intro too, so check once in the engine")
     if dst.suffix.lower() in (".mp3", ".m4a", ".aac"):
-        res["warnings"].append(f"{dst.suffix} pads both ends of the file, so a player that ignores its delay data plays a gap at the seam; use .wav, .flac or .ogg for a loop")
+        warn.append(f"{dst.suffix} pads both ends of the file, so a player that ignores its delay data plays a gap at the seam; use .wav, .flac or .ogg for a loop")
     if a.ogg:
         res["ogg"] = str(og.resolve())
         res["ogg_note"] = ("LOOPSTART/LOOPLENGTH (in samples) are read by RPG Maker and some players; Unity ignores them, so set Loop on the AudioSource and import "
@@ -3820,6 +3859,9 @@ def cmd_doctor(a):
         filters = run([ffmpeg_bin(), "-hide_banner", "-filters"]).stdout
         rep["ffmpeg_filters_missing"] = [f for f in ("ebur128", "loudnorm", "showspectrumpic", "sidechaincompress", "acrossfade",
                                                                        "astats", "asetnsamples", "ametadata", "anullsink", "amerge", "highshelf") if f not in filters]
+        if not has_encoder("libvorbis"):
+            rep["ffmpeg_hint"] = ("optional, for better OGG files: this ffmpeg has no libvorbis, and its own Vorbis encoder is plainer. On a Mac: "
+                                  "brew install ffmpeg-full, then point MUSICWRIGHT_FFMPEG at its bin/ffmpeg")
     except MwError as e:
         rep["ffmpeg"] = None
         rep["ffmpeg_error"] = str(e)

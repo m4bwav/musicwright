@@ -54,6 +54,17 @@ slightly on a fiddle tune), one blind pair each; a small test, so listen on the 
 sox equivalents exist
 (`sox in.wav -n stats`, `sox in.wav -n spectrogram`) but were not run here.
 
+## OGG length
+
+- ffmpeg's own Vorbis encoder (`-c:a vorbis -strict experimental -ac 2`), the only one in Homebrew's `ffmpeg`, fills up
+  blocks of 64 samples: a loop that an engine plays as a whole file clicks. It is also plainer: its error sat 12 dB under
+  the signal of one synthetic loop, libvorbis q6's 33 dB. `ffmpeg-full` has libvorbis (keg-only, so point
+  `MUSICWRIGHT_FFMPEG` at its `bin/ffmpeg`).
+- ffmpeg puts one second into an Ogg page and misreads a file that fits into one: a libvorbis file loses 128 samples at
+  its start, and `seam` finds a click that is not there. Give anything under about a second `-page_duration 200000`.
+
+`mw.py` sets the exact length and writes short pages by itself (ffmpeg 9.0.1, 2026-12-23).
+
 ## Tagging
 
 `mw.py gen` writes a take's provenance into FLAC, OGG and Opus takes as Vorbis comments, so a file copied out of its project still names how it was made: `MUSICWRIGHT_TAKE` (the ledger's take id), `MUSICWRIGHT_RECIPE`, `MUSICWRIGHT_MODEL`, `MUSICWRIGHT_SEED`, `COMMENT` (the caption), `LYRICS` and `ENCODED_BY`. WAV and MP3 takes are not tagged; the ledger holds their row. Idea from Plenio Music Production System (Apache-2.0), which stores its release record inside the FLAC.
