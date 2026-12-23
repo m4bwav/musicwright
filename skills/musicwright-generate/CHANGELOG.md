@@ -45,9 +45,29 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - files: references/acestep.md (Lyrics field: lint line, Non-English vocals), references/models.md (Alternate VAE), ../musicwright/scripts/promptlint.py (per-line check), RESEARCH.md
 - The per-line syllable check leaves out lines with kana, Chinese characters or Hangul; one sentence on kana-only against kanji Japanese lyrics; the ComfyUI ScragVAE file with the `--set` that loads it; a community merge noted as unproven. SKILL.md untouched; evals not re-run (no trigger change).
 
+### C-20261215-4 · 2026-12-15 · acestep-rest.md: what the server does silently (0.1.57)
+- because: R-20261215-4
+- files: references/acestep-rest.md (Start and check, Flow, Working from existing audio, levers), RESEARCH.md (R-20261215-4)
+- What the server drops or changes without saying so.
+
+### C-20261215-1 · 2026-12-15 · acestep.md: fit the lyric to the duration (0.1.57)
+- because: R-20261215-1
+- files: references/acestep.md (Lyrics field), RESEARCH.md (R-20261215-1)
+- One bullet on how much text fits a length.
+
 ### C-20261212-1 · 2026-12-12 · Game loops need a developing theme and a repetition check (0.1.54)
 - because: L-004 (a "battle loop" caption gave a 2 s figure on repeat; the listener rejected it, mixcheck passed it)
 - files: LEARNINGS.md (L-004), ../musicwright/references/listening.md (repetition line)
+
+### C-20261208-2 · 2026-12-08 · Caption form and section tag spelling from upstream's example prompts (0.1.55)
+- because: R-20261208-2 (counts on upstream's 200 text2music examples)
+- files: references/acestep.md (Caption, Lyrics field), RESEARCH.md
+- Prose captions are as valid as tags; no upstream example caption holds a tempo or a negation. Upstream capitalises section tags and uses more of them than the tutorial's table.
+
+### C-20261208-1 · 2026-12-08 · Lyric language: the field per route, and V1 guides' line codes (0.1.55)
+- because: R-20261208-1
+- files: references/acestep.md (Lyrics field, "Non-English vocals")
+- The bullet named only the REST field `vocal_language`. It now gives `mw.py gen --language`, says what each route sends without it, and says that romanised lines with a per-line code (`[zh]`) are the V1 form, rare in 1.5's own examples (6 of 200).
 
 ### C-20261207-1 · 2026-12-07 · Published turbo file name; ComfyUI template defaults (0.1.53)
 - because: R-20261207-1
