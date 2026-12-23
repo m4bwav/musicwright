@@ -52,9 +52,9 @@ Best sources: Unity manual and issue tracker, middleware docs and courses, Steam
 Newest first. `Track` is subject, tooling, practice, or testing.
 
 ### R-20261223-7 · 2026-12-23 · Tooling: nothing to adopt
-- Finding: the MCP registry (music, soundtrack), new game-audio skills on GitHub and Hacker News since 2026-11-20: nothing that does more than this unit. Unity 6.6 and 6.7 add an AudioClip that a script can generate, seekable generators and scriptable effects; none concerns loop points. Models seen: Magenta RealTime 3 (2026-12-07, weights CC BY 4.0), which plays along with live input. Reddit's feeds answered 404, so forum practice there was not read.
+- Finding: the MCP registry (music, soundtrack), new game-audio skills on GitHub and Hacker News since 2026-11-20: nothing that does more than this unit. Unity 6.6 and 6.7 add an AudioClip that a script can generate, seekable generators and scriptable effects; none concerns loop points. The models this search turned up are in musicwright-generate's pages already. Reddit's feeds answered 404, so forum practice there was not read.
 - Track: tooling
-- Sources: https://registry.modelcontextprotocol.io, GitHub search, hn.algolia.com, https://huggingface.co/google/magenta-realtime-3
+- Sources: https://registry.modelcontextprotocol.io, GitHub search, hn.algolia.com
 - Magnitude: 0
 - Applied: none
 
