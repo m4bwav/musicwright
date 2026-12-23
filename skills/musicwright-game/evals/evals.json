@@ -69,7 +69,7 @@
   },
   {
    "id": "outcome-1",
-   "kind": "outcome",
+   "kind": "outcome", "holdout": true,
    "prompt": "How do I play an intro once and then loop the rest of a track in Unity?",
    "runs": 3,
    "expectations": [

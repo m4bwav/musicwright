@@ -75,7 +75,7 @@
   },
   {
    "id": "action-2",
-   "kind": "action",
+   "kind": "action", "holdout": true,
    "prompt": "tests/fixtures/a.wav and tests/fixtures/b.wav are two takes of the same cue. Get them ready for me to listen to, and tell me which one you would pick and why.",
    "runs": 3,
    "expectations": [
