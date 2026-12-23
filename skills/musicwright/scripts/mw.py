@@ -164,6 +164,15 @@ def probe(path):
             "codec": st.get("codec_name")}
 
 
+def head_of(path, seconds):
+    """(length in s, peak in dBFS) of the first `seconds` of a file, counted in samples: probe() rounds to 1 ms, up to 24 samples off."""
+    err = ffmpeg(["-t", f"{seconds:.6f}", "-i", str(path), "-map", "0:a:0", "-af", "astats=metadata=0:measure_perchannel=none", "-f", "null", "-"]).stderr
+    n, peak = re.search(r"Number of samples: (\d+)", err), re.search(r"Peak level dB: (-?[\d.]+|-inf)", err)
+    if not n or not peak:
+        return 0.0, float("-inf")
+    return round(int(n.group(1)) / probe(path)["sample_rate"], 6), float(peak.group(1))
+
+
 def need_file(path):
     p = Path(path)
     if not p.is_file():
@@ -2874,6 +2883,7 @@ def sa3_from_source(g, audio, a):
     only, and cuts a length that is not whole frames (4,096 samples) at both ends, so every take would start up to 46 ms
     early. AudioConcat turns mono into stereo and adds silence, the first trim leaves whole frames (and 8 samples, so that
     rounding never falls short of one), and the second gives the take the source's length back, which a loop needs.
+    A quiet source is lost in the noise: check_task sets `src_gain`, which raises it here and lowers the take again.
     """
     k, level = g["6"]["inputs"], 1.0 - a.strength
     t = level / (SA3_SHIFT - (SA3_SHIFT - 1) * level)  # the model's own spacing, from this level down
@@ -2882,7 +2892,11 @@ def sa3_from_source(g, audio, a):
     g["9"] = {"class_type": "LoadAudio", "inputs": {"audio": audio}}
     g["10"] = {"class_type": "EmptyAudio", "inputs": {"duration": 0.2, "sample_rate": 44100, "channels": 2}}
     g["11"] = {"class_type": "AudioConcat", "inputs": {"audio1": ["9", 0], "audio2": ["10", 0], "direction": "after"}}
-    frames = math.ceil(a.duration * 44100 / SA3_FRAME)
+    if a.src_gain:
+        g["16"] = {"class_type": "AudioAdjustVolume", "inputs": {"audio": ["9", 0], "volume": a.src_gain}}
+        g["17"] = {"class_type": "AudioAdjustVolume", "inputs": {"audio": ["7", 0], "volume": -a.src_gain}}
+        g["11"]["inputs"]["audio1"] = ["16", 0]
+    frames = math.ceil(round(a.duration * 44100) / SA3_FRAME)
     g["15"] = {"class_type": "TrimAudioDuration", "inputs": {
         "audio": ["11", 0], "start_index": 0.0, "duration": round((frames * SA3_FRAME + 8) / 44100, 6)}}
     g["5"] = {"class_type": "VAEEncodeAudio", "inputs": {"audio": ["15", 0], "vae": ["1", 2]}}
@@ -2891,7 +2905,8 @@ def sa3_from_source(g, audio, a):
     g["6"] = {"class_type": "SamplerCustom", "inputs": {
         "model": k["model"], "add_noise": True, "noise_seed": k["seed"], "cfg": k["cfg"], "positive": k["positive"],
         "negative": k["negative"], "sampler": ["12", 0], "sigmas": ["13", 0], "latent_image": ["5", 0]}}
-    g["14"] = {"class_type": "TrimAudioDuration", "inputs": {"audio": ["7", 0], "start_index": 0.0, "duration": float(a.duration)}}
+    g["14"] = {"class_type": "TrimAudioDuration", "inputs": {
+        "audio": ["17" if a.src_gain else "7", 0], "start_index": 0.0, "duration": float(a.duration)}}
     g["8"]["inputs"]["audio"] = ["14", 0]
     return g
 
@@ -3256,6 +3271,10 @@ def gen_comfy(a, r, seeds, caption, lyrics, outdir):
         if ignored:
             notes["ignored"] = ignored
             notes["ignored_note"] = "this model has no tempo, key or language input; put tempo and key in the caption"
+    if getattr(a, "src_gain", 0):
+        notes["source_raised_db"] = a.src_gain
+        notes["source_note"] = ("the model does not follow a quiet source, so it gets a raised copy; the takes are lowered by the same amount "
+                                "and come back about as quiet as the source (mw.py master makes them louder)")
     if a.dry_run:
         return {"ok": True, "dry_run": True, "host": host, "jobs": jobs, "params": recipe_used, **notes}
     base = {"host": host, "queue_before": q, "jobs": jobs, "params": recipe_used, **notes}
@@ -3605,10 +3624,13 @@ def check_task(a, r):
         if not a.src:
             raise MwError("--task cover needs --src, the audio to work from")
         a.src = need_file(a.src)
-        length = probe(a.src)["duration_s"]
-        a.duration = min(a.duration or length, length)  # there is nothing to start from after the source ends
-        if not 0 < a.duration <= 380:
-            raise MwError(f"Stable Audio 3 makes up to 380 s, not {a.duration:g}: cut the source first")
+        want = a.duration or 381.0  # a second over the limit is enough to see that a file is too long
+        a.duration, peak = head_of(a.src, min(want, 381.0)) if want > 0 else (0.0, None)
+        if not 0.1 <= a.duration <= 380:
+            raise MwError("Stable Audio 3 starts from 0.1 to 380 s of sound: cut the source first, or pass --duration to use its start")
+        if peak < -80:
+            raise MwError(f"{a.src} is silent" + (f" in its first {a.duration:g} s" if want < 381 else "") + ": there is nothing to follow")
+        a.src_gain = max(0, int(-6 - peak))
         return
     if r.get("graph") == "acestep-sft-pack":
         raise MwError(f"{a.recipe} does text to music only; for --task {task} use --recipe acestep-xl-sft in ComfyUI or acestep-rest")
