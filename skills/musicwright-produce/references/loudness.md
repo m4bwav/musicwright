@@ -23,17 +23,22 @@ listen to or upload, -14 LUFS and -1 dBTP is the safe single target.
 
 Spotify's Loud mode raises a -14 master by 3 dB into a limiter set at -1 dB (sample values; 5 ms attack, 100 ms decay; page checked 2026-11-06). So a -14, -1 dBTP master with a PLR over 10 dB gets limited there, and that mode is not a clean check. Its web player and third-party devices do not normalise at all.
 
-## loudnorm details (verified 2026-10-17)
+## loudnorm details (verified 2026-10-17 and 2026-12-23)
 
 - Defaults are I=-24, LRA=7, TP=-2: always set them.
 - It resamples to 192 kHz internally: always add `-ar 48000` (or the source rate) on output.
-- Two passes with the measured values and `linear=true` apply one static gain. When the target
-  needs more true-peak headroom than the file has, it falls back to dynamic mode: check
-  `normalization_type` in the second pass (mw.py reports it). So `linear` needs a PLR (true peak
-  minus LUFS) of at most true-peak target minus LUFS target: 13 dB for `streaming`, 14.5 `web-video`,
-  15 `apple`, 17 `game-music`. This is arithmetic from the presets, on the method in Katz ch. 17; it is
-  necessary, not sufficient, since steady tones also go dynamic. Unused headroom is no fault.
-- pyloudnorm agrees with ffmpeg within 0.1 LU.
+- Two passes with the measured values and `linear=true` apply one static gain, but only when the
+  peaks leave room for it, the source's range is not over the `LRA` you set, and that range is not 0
+  (steady tones). Otherwise it goes dynamic without a word and re-levels the piece: check
+  `normalization_type` in the second pass.
+- Its first pass counts the last 3 s twice. On a 24 s cue whose last 6 s are 6 dB louder it read
+  0.5 LU too much, so the result came out 0.5 LU under the target.
+- `mw.py master` therefore measures with `ebur128` and applies the gain itself wherever the peaks
+  allow it. That needs a PLR (true peak minus LUFS) of at most true-peak target minus LUFS target:
+  13 dB for `streaming`, 14.5 `web-video`, 15 `apple`, 17 `game-music` (arithmetic from the presets, on
+  the method in Katz ch. 17). Unused headroom is no fault. When they do not, loudnorm runs and the
+  reply says `dynamic`, with the number of dB to take off the target for an untouched arc.
+- pyloudnorm agrees with ffmpeg's `ebur128` within 0.1 LU.
 
 ## One level or one gain across cues
 

@@ -426,7 +426,8 @@ loudnorm defaults are I=-24, LRA=7, TP=-2; set them explicitly. loudnorm resampl
 192 kHz internally, so always add `-ar 48000` (or the source rate) on output. With the
 measured values and `linear=true` it applies one static gain (pass 2 reported
 "Normalization Type: Linear"); if the target needs more true-peak headroom than the
-file has, it falls back to dynamic mode, so check the summary.
+file has, it falls back to dynamic mode, so check the summary. Added 2026-12-23: so does a
+range over the LRA target or a range of 0 (musicwright-produce R-20261223-1).
 ```bash
 # measure (summary only; framelog=verbose hides the per-frame lines)
 ffmpeg -hide_banner -nostats -i in.wav -af ebur128=peak=true:framelog=verbose -f null - 2>&1 | grep -E "^\s+(I|LRA|Peak):"

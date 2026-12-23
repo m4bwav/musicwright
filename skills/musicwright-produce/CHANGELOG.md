@@ -5,6 +5,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261223-1 · 2026-12-23 · master applies one gain; when loudnorm goes dynamic; loop tags in ffmpeg
+- because: R-20261223-1, musicwright:C-20261223-1
+- files: SKILL.md (Step 3), references/loudness.md (loudnorm details), references/ffmpeg.md (two-pass recipe, silence strip, Tagging)
+- loudness.md said only missing headroom makes loudnorm dynamic; a range over the LRA target or a range of 0 does too. ffmpeg.md's tag recipe did not change a tag an OGG already had. Description unchanged; evals not re-run.
+
 ### C-20261120-1 · 2026-11-20 · stems.md points to mw.py stemcheck
 - because: user request (technique harvest, arXiv:2610.17821, adopt-partly)
 - files: references/stems.md (one line after the commands)

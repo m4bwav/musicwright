@@ -7,11 +7,12 @@ these are for one-offs and for reading what mw.py does.
 # loudness summary only
 ffmpeg -hide_banner -nostats -i in.wav -af ebur128=peak=true:framelog=verbose -f null - 2>&1 | grep -E "^\s+(I|LRA|Peak):"
 
-# two-pass normalise (pass 1 prints JSON; paste its values into pass 2)
+# two-pass normalise (pass 1 prints JSON; paste its values into pass 2). Set LRA above the source's own range (up to 50 in
+# ffmpeg 9, 20 in older ones) or it squeezes the piece; the summary must say "Normalization Type: Linear"
 ffmpeg -hide_banner -nostats -i in.wav -af loudnorm=I=-14:TP=-1:LRA=11:print_format=json -f null -
 ffmpeg -y -i in.wav -af loudnorm=I=-14:TP=-1:LRA=11:measured_I=<input_i>:measured_TP=<input_tp>:measured_LRA=<input_lra>:measured_thresh=<input_thresh>:offset=<target_offset>:linear=true:print_format=summary -ar 48000 -c:a pcm_s24le out.wav
 
-# strip leading and trailing silence, short fade in, fade out
+# strip leading and trailing silence, short fade in, fade out (here for 12 s left after the strip: st is that length minus d)
 ffmpeg -y -i in.wav -af "silenceremove=start_periods=1:start_threshold=-60dB,areverse,silenceremove=start_periods=1:start_threshold=-60dB,areverse,afade=t=in:d=0.01,afade=t=out:st=11:d=1" out.wav
 
 # formats
@@ -58,9 +59,13 @@ sox equivalents exist
 `mw.py gen` writes a take's provenance into FLAC, OGG and Opus takes as Vorbis comments, so a file copied out of its project still names how it was made: `MUSICWRIGHT_TAKE` (the ledger's take id), `MUSICWRIGHT_RECIPE`, `MUSICWRIGHT_MODEL`, `MUSICWRIGHT_SEED`, `COMMENT` (the caption), `LYRICS` and `ENCODED_BY`. WAV and MP3 takes are not tagged; the ledger holds their row. Idea from Plenio Music Production System (Apache-2.0), which stores its release record inside the FLAC.
 
 ```bash
-# add or change tags without re-encoding; -map_metadata 0 keeps the existing ones (LOOPSTART/LOOPLENGTH too)
+# add tags without re-encoding; -map_metadata 0 keeps the existing ones (LOOPSTART/LOOPLENGTH too)
 ffmpeg -y -i in.ogg -map 0 -map_metadata 0 -c copy -metadata MUSICWRIGHT_SEED=4102 out.ogg
+# change a tag an OGG already has: on the stream, since plain -metadata leaves the old value and says nothing
+ffmpeg -y -i in.ogg -map 0 -map_metadata 0 -c copy -metadata:s:a:0 LOOPSTART=96000 out.ogg
 ffprobe -v error -show_entries format_tags:stream_tags -of json take.flac   # FLAC keeps tags on the format, OGG on the stream
 ```
+
+Loop points do not follow the music in ffmpeg: LOOPSTART and LOOPLENGTH are copied as they are through a cut or a new rate, where they are wrong, an OGG's do not reach a FLAC, and a WAV's `smpl` chunk is dropped. `mw.py edit`, `master` and `monobass` move them (checked with ffmpeg 9.0.1, 2026-12-23).
 
 ffmpeg folds a `DESCRIPTION` tag into `COMMENT` when writing Ogg (ffmpeg 9.0.1, 2026-11-09), so the caption goes in `COMMENT`. ffmpeg cannot write onto its own input: write a temporary file and replace.

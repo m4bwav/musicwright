@@ -5,6 +5,15 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261223-1 · 2026-12-23 · mw.py keeps hits, samples, dynamics, loop points and the user's files
+- because: musicwright-game:R-20261223-6, musicwright-score:R-20261223-2 (every documented command and option run on inputs whose answer is known)
+- files: scripts/mw.py, references/cli.md, ../../tests/test_mw.py
+- `loop --intro-from S` writes an intro and its loop into one file with the loop points in it. `master`, `edit` and `monobass` carry a file's loop points along, and `seam` scores the loop where they join.
+- `master` measures with `ebur128` and applies one gain wherever the peaks allow it. loudnorm, which can re-level a piece, runs only when they do not or when `--lra` asks for a smaller range; `--lra` has no default any more, since the old 11 sent every wider source into dynamic mode.
+- `join` refuses a part too short for its slot and names one that goes quiet before its hit; the reply calls the hits `crossfade_starts_s`. `seam` reads every channel and finds a silence at the seam. `duck` copies the picture into .m4v and .webm too and refuses endings it cannot fill. `edit` keeps every sample of a plain conversion.
+- No command writes over one of its inputs, REST takes included. A list may start with a minus (`--pans -0.2,0.25`) before Python 3.14 as well.
+- SKILL.md text unchanged, so no eval rerun.
+
 ### C-20261222-3 · 2026-12-22 · chord names in `render --mp4` no longer overlap (0.1.77)
 - because: scripts/avclip.py was one version behind its home in procwright; a 32-chord progression rendered with both shows it
 - files: scripts/avclip.py (0.1.2, now byte for byte the file in procwright and sfxwright)

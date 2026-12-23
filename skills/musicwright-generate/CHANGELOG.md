@@ -5,6 +5,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261223-1 · 2026-12-23 · Movements and trimmed takes: 10 to 15 s spare, not 5 to 10
+- because: musicwright-score:L-score-tail-pad (parts 4 s over their slot went quiet 7.5 to 9.8 s before their end)
+- files: SKILL.md (cheat-sheet row "goes quiet at the end", Step 4)
+- Description unchanged; evals not re-run.
+
 ### C-20261222-1 · 2026-12-22 · style-lora: training shift does nothing; train base and sft with Side-Step's `fixed` (0.1.78)
 - because: R-20261222-5
 - files: references/style-lora.md (Train with Side-Step), RESEARCH.md (#221)

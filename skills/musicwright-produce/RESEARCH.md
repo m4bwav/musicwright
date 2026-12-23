@@ -7,7 +7,7 @@ Topic: Finishing music: loudness targets, mastering, formats, QC checks, mixing 
 ## Current understanding
 
 - Targets: Spotify -14 LUFS / -1 dBTP (-2 when louder); EBU R128 v5.0 -23 LUFS; console game mixes -24 ±2, handheld -18 or -16 (sources conflict); Netflix -27 dialogue-gated. Game targets are for the whole mix (R-213).
-- loudnorm: set I, TP, LRA explicitly; add -ar 48000; linear two-pass or it falls back to dynamic (verified 2026-10-17, R-227).
+- loudnorm: set I, TP, LRA explicitly; add -ar 48000; it goes dynamic when the peaks leave no room, the range is over the LRA target or the range is 0, and its first pass counts the last 3 s twice, so mw.py measures with ebur128 and applies the gain itself (R-227, R-20261223-1).
 - MP3 padding breaks loops when the gapless tag is ignored: +1,728 samples measured (R-215).
 - AI output is usually dense: master with a limiter and normalisation, no added compression (R-212).
 - Stems: Demucs lives on in the adefossez fork with little maintenance; RoFormer models lead vocal separation (R-030, R-031, R-232).
@@ -16,7 +16,7 @@ Topic: Finishing music: loudness targets, mastering, formats, QC checks, mixing 
 
 - Apple Music and YouTube targets have no primary source.
 - Any Xbox or Steam loudness guidance.
-- Whether to add a true-peak limiter step to mw.py master for loud sources.
+- Whether to add a true-peak limiter step to mw.py master for loud sources. For it: dynamic mode raised one step of a four-step cue by 5 dB (musicwright-score:R-20261223-2), which one gain into a limiter would not.
 
 ## Search plan
 
@@ -47,6 +47,14 @@ Testing:
 Best sources: standards bodies, platform help pages, ffmpeg docs; practitioner books for mixing. Noisy: SEO 'best AI music generator' listicles and scraped directories.
 
 ## Findings log
+
+### R-20261223-1 · 2026-12-23 · When loudnorm leaves linear mode, and what its first pass measures
+- Finding: read in FFmpeg's source and run with ffmpeg 9.0.1. Linear mode needs three things: `measured_tp` plus the gain at or under the true-peak target, `measured_lra` at or under the LRA target, and `measured_lra` not 0. A pink-noise piece with a range of 18.2 LU went dynamic at LRA=11 with 5.7 dB of headroom to spare (its range came out at 21.1) and stayed linear at LRA=50; a steady tone went dynamic. The first pass feeds its last 3 s to the meter twice: a 24 s cue with the last 6 s 6 dB louder read -31.7 against -32.2 from `ebur128`, and the result landed at -23.5 for a target of -23; with the last 6 s quieter it landed at -22.6. `ebur128` agreed with an own BS.1770-4 calculation within 0.05 LU on five signals.
+- ffmpeg also copies LOOPSTART and LOOPLENGTH unchanged through a cut or a new rate, does not take an OGG's tags to a FLAC, and ignores `-metadata KEY=` for a tag an OGG already has.
+- Track: testing
+- Sources: https://github.com/FFmpeg/FFmpeg/blob/master/libavfilter/af_loudnorm.c, local runs on 2026-12-23
+- Magnitude: 0.3
+- Applied: C-20261223-1, musicwright:C-20261223-1
 
 ### R-20261120-1 · 2026-11-20 · Quiet check
 
