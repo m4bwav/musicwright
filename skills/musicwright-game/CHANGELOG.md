@@ -97,7 +97,7 @@ State-change delay before switching music, from round-two reading; see the RESEA
 - files: references/loops.md
 
 ### C-20261106-3 · 2026-11-06 · Mastering step names the shared-gain choice
-- because: musicwright-produce R-20261106-8
+- because: musicwright-produce:R-20261106-8
 - files: SKILL.md (loop mastering step)
 
 Offers one gain across cues beside one level.
