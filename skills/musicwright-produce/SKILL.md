@@ -66,11 +66,11 @@ fires and the listener has no complaint, apply the destination gain only: no EQ,
   Put `--end` after the audible decay ends (read `mw.py sheet`) and make the fade longer than the decay
   left; never fade across a ringing tail to reach a length. When trimming a head, keep the sound before
   the first attack and fade in briefly (Katz ch. 3).
-- Too quiet or too loud: `mw.py master <in> --preset <p> --out <out>`. It runs two-pass loudnorm,
-  linear when possible, resamples to 48 kHz and reports before and after. "dynamic" in the result
-  means the target needed more headroom than the file had and dynamics were changed: say so and
-  ask the listener about pumping, softer drums, muddy bass and lifted tails (Senior ch. 19), or choose
-  a lower target. `linear` needs a PLR of at most true-peak target minus LUFS target: 13 dB for
+- Too quiet or too loud: `mw.py master <in> --preset <p> --out <out>`. It applies one gain (`linear`)
+  where the peaks leave room, resamples to 48 kHz and reports before and after. `dynamic` in the
+  result means they did not and loudnorm changed the dynamics: lower the target by the dB the warning
+  names, or say so and ask the listener about pumping, softer drums, muddy bass and lifted tails
+  (Senior ch. 19). `linear` needs a PLR of at most true-peak target minus LUFS target: 13 dB for
   `streaming`, 14.5 `web-video`, 15 `apple`, 17 `game-music`. Above that prefer the lower target;
   unused headroom is no fault (Katz ch. 17).
 - Clipping in the source: a lower target only prevents new overs after encoding and removes nothing

@@ -266,20 +266,20 @@ Vorbis itself) or OGG.
 4. No fade-in, fade-out or silence inside a loop file; fold the reverb tail past the
    loop end into the start (the crossfade does this) or it cuts off audibly.
 5. Concatenate the file three times, listen at the seams, run the R-229 seam check.
-Unity: loop with `AudioSource.loop = true`. Unity reads the first loop of a WAV `smpl`
-chunk only while playback is already inside the region and always starts from the
-beginning, so it cannot do intro-then-loop from metadata
-(https://github.com/SkaillZ/tidalwav; WebGL needed a fix:
+Unity: loop with `AudioSource.loop = true`. With Loop on it uses the first loop of a WAV's
+`smpl` chunk: the clip plays from its beginning and goes back to the loop's start, so an
+intro and its loop fit in one file. Corrected 2026-12-23: this page said the opposite, from a
+misreading of https://github.com/SkaillZ/tidalwav (musicwright-game R-20261223-1; WebGL needed a fix:
 https://issuetracker.unity.com/issues/1279/a-looping-audio-sounds-different-on-webgl-than-in-the-editornative-desktop-player)
-[source, community]. For an intro that plays once then a looping body, ship two clips
+[source]. For a join that a script must time, ship two clips
 and stitch them with `AudioSource.PlayScheduled(dspTime)` on two AudioSources,
 scheduling ~100-200 ms ahead; Unity's docs call it the preferred way to stitch music.
 https://docs.unity3d.com/ScriptReference/AudioSource.PlayScheduled.html [source]
 
 ### R-217 OGG loop tags
 `LOOPSTART` and `LOOPLENGTH` (some tools `LOOP_START`/`LOOP_END`) are Vorbis comments
-in **samples**, used by RPG Maker and others; Unity does not read them, Godot honours
-only a custom start in OGG (community reports).
+in **samples**, used by RPG Maker and others. Unity does not read them, and Godot does not
+either: it has its own `loop_offset`, a start in seconds (its source, musicwright-game R-20261223-2).
 https://github.com/Splendide-Imaginarius/crosslooper (auto-finds loop points, ~76%
 right by its own claim); https://rpgmaker.net/forums/topics/11574 [source]
 ffmpeg writes them with `-metadata LOOPSTART=... -metadata LOOPLENGTH=...` and ffprobe
@@ -295,7 +295,7 @@ https://docs.unity3d.com/Manual/class-AudioClip.html [source]
   Quality: start high, lower until you hear it, then raise slightly (~70% is a common
   start [practice]). PCM for very short stingers if CPU matters.
 - Load In Background: on for large clips; check `AudioClip.loadState`.
-- Preload Audio Data: off for streamed music; call `LoadAudioData` before play.
+- Preload Audio Data: no effect with Streaming (manual for 6.7, read 2026-12-23).
 - Force To Mono: off for music.
 - Sample Rate Setting: Preserve.
 - The manual describes no loop import setting; the Preview "Loop" toggle is Editor-only.
@@ -321,8 +321,8 @@ https://docs.unity3d.com/Manual/class-AudioClip.html [source]
   and transition regions (a region points at a marker or loop region and fires when a
   parameter condition holds), quantisation of transitions to bar/beat, tempo markers,
   magnet regions, transition timelines for crossfades. (Feature names from FMOD course
-  listings and community tutorials; fmod.com docs render client-side and could not be
-  fetched 2026-10-17.)
+  listings and community tutorials, confirmed in the 2.04 manual on 2026-12-23:
+  musicwright-game R-20261223-3.)
 - **Unity without middleware**: AudioMixer snapshots for layer volumes, `PlayScheduled`
   for bar-quantised switches, two sources per layer for crossfades. Enough for a
   deckbuilder.
@@ -426,7 +426,8 @@ loudnorm defaults are I=-24, LRA=7, TP=-2; set them explicitly. loudnorm resampl
 192 kHz internally, so always add `-ar 48000` (or the source rate) on output. With the
 measured values and `linear=true` it applies one static gain (pass 2 reported
 "Normalization Type: Linear"); if the target needs more true-peak headroom than the
-file has, it falls back to dynamic mode, so check the summary.
+file has, it falls back to dynamic mode, so check the summary. Added 2026-12-23: so does a
+range over the LRA target or a range of 0 (musicwright-produce R-20261223-1).
 ```bash
 # measure (summary only; framelog=verbose hides the per-frame lines)
 ffmpeg -hide_banner -nostats -i in.wav -af ebur128=peak=true:framelog=verbose -f null - 2>&1 | grep -E "^\s+(I|LRA|Peak):"

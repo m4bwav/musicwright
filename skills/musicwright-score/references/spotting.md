@@ -77,9 +77,20 @@ For a motion-graphics film whose cues are placed by frame, stretch the track (ab
 
 ## Movements
 
-Render each movement a few seconds longer than its slot (short renders often fade early), pick
-the best take of each, then `mw.py join ... --lengths a,b,c --xfade 2`. The crossfade begins at
-each hit point. A 2 s equal-power crossfade suits a mood change; use 0.5-1 s for a hard cut.
+Render each movement 12 to 15 s longer than its slot. The model writes an ending into any length: on
+one trailer cue, parts of 26 s for a slot of 22 and 42 s for 38 went quiet 7.5 to 9.8 s before their
+end. Pick the best take of each (`tail_silence_s` in `mw.py measure` shows the quiet), then `mw.py join
+... --lengths a,b,c --xfade 2`; it warns when a part goes quiet before its hit.
+
+The crossfade begins at each hit point. With 2 s the new part is level with the old one 1 s after the
+hit and alone after 2 s, which suits a change of mood. A hit that must land hard needs `--xfade 0.05`.
+One run has one crossfade length, so a cue with both takes two runs, here for slots of 24, 10 and 12 s
+with a hard hit at 24 and a soft one at 34:
+
+```bash
+python mw.py join m1.flac m2.flac --lengths 24,12 --xfade 0.05 --out first.wav   # m2 keeps 2 s for the next crossfade
+python mw.py join first.wav m3.flac --lengths 34,12 --xfade 2 --fade-out 1.5 --out score.wav
+```
 
 ## Ducking under dialogue (rules of thumb; no standard found)
 
@@ -114,3 +125,18 @@ owns it or has a licence.
 Knock-off trap (Hill ch. 11): one famous temp piece pulls every new cue towards a copy of it.
 Describe the temp's function (`says:`, throughline, palette), not its surface, and check with
 `mw.py analyze` that the final take does not match it on tempo, key and lead instrument all at once.
+
+## Services that score a video
+
+They take the picture and return music for its mood and pace. None takes a cue list or the time of a
+hit, so use them for a temp track or a first draft and build the cue from movements. From their own
+pages (2026-12-23), none tried here:
+
+| Route | Takes | Mind |
+|---|---|---|
+| Sonilo, a paid node in ComfyUI | a video up to 6 minutes, a prompt if you want | the seed is ignored, so no take can be repeated; about USD 0.013 a second |
+| ElevenLabs, `POST /v1/music/video-to-music` | up to 10 videos (600 s, 200 MB together), a description, 10 tags | name the model (`music_v2_5`), the default is still `music_v1`; the self-serve plans exclude film, TV and studio games |
+| VIBE, open (Apache-2.0, 3.5 GB) | a clip, of which it uses 8 frames from the first 10 s | short clips only |
+| Meric, open | a video, images or text | parts are CC BY-NC 4.0 or under Stability's community licence: not for paid work as it stands |
+
+Uploading a cut hands it to the service, so ask whoever owns the footage first.

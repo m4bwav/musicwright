@@ -7,7 +7,7 @@ tags: [listening, recipes, extract, yue2, stable-audio, minimax]
 
 # Listening round two, 2026-11-04
 
-One listener, one take or pair per question, answered on the ask-round2 page in Ai/Music/hw-checks. The agent's low-confidence guesses matched one answer of four.
+One listener, one take or pair per question, answered on the ask-round2 page in hw-checks. The agent's low-confidence guesses matched one answer of four.
 
 | Question | Answer | Ruling |
 | --- | --- | --- |

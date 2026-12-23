@@ -85,13 +85,13 @@ Cheat-sheet (ACE-Step XL):
 | sterile, stiff | shift 1.5-2 |
 | wrong tempo or key | set `--bpm` and `--key` explicitly |
 | an unwanted instrument | reword the caption (solo, unaccompanied, only X); re-roll seeds |
-| goes quiet at the end | render 5-10 s longer than needed and trim |
+| goes quiet at the end | render 10-15 s longer than needed and trim |
 | loops, wanders, or might copy a tune | temperature ladder and copy checks: [references/acestep.md](references/acestep.md) (More fixes) |
 
 ## Step 4: long pieces and changes of mood
 
 One caption holds one colour: a single 60 s render will not travel from dread to dawn even with
-section tags. Render each movement with its own caption, key and length (a few seconds longer
+section tags. Render each movement with its own caption, key and length (12 to 15 s longer
 than its slot), then join them on the hit points: `mw.py join a.flac b.flac c.flac --lengths
 24,10,12 --xfade 2` (musicwright-score has the full method). Ten-minute one-shots drift and
 repeat; three movements of about 3 min crossfaded hold up better.

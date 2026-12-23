@@ -91,5 +91,7 @@ Decide first whether it is **local** or **global**. A local stinger shares the t
 For music that must obey a real chip (NES: two pulses, a triangle without volume, noise),
 [piropipo](https://github.com/miyo-hime/piropipo) (Apache-2.0, a Rust binary `piro`) compiles a grid
 format that writes every note's bar and slot, lints chip limits, reports per-bar loudness and draws a
-piano roll; `piro sfx` makes deterministic coin, jump and explosion sounds. It is a third-party binary:
-the user installs and runs it. Not yet tried here (2026-11-17, README only).
+piano roll; `piro sfx` makes deterministic coin, jump and explosion sounds. Version 0.6.0 adds a second
+chip card, the SNES (eight sampled voices, echo, stereo), and `piro sketch`, which turns notes in order
+into the positioned grid. It is a third-party binary: the user installs and runs it. Not tried here
+(README of 0.6.0, 2026-12-23).

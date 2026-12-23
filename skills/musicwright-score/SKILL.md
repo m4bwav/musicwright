@@ -1,6 +1,6 @@
 ---
 name: musicwright-score
-description: "Use whenever music must fit a video or film cut: spotting (where cues start and stop and what they must hit), choosing a tempo so hits land on beats (bpm = 60 x beats / seconds), rendering movements with their own mood and key and joining them on hit points, one continuous score instead of per-shot music, shaping loudness to the scenes, ducking under dialogue, temp tracks, delivery loudness. Runs mw.py join, duck, edit, master. Use on 'score this video', 'music for my short film', 'the music cuts abruptly between scenes', 'make it build to the reveal', 'duck the music under the voice'. Sound design and dialogue belong to the film plugin. Also 'refresh musicwright-score'."
+description: "Use whenever music must fit a video or film cut: spotting (where cues start and stop and what they must hit), choosing a tempo so hits land on beats (bpm = 60 x beats / seconds), rendering movements with their own mood and key, joined on hit points, one continuous score instead of per-shot music, shaping loudness to the scenes, ducking under dialogue, temp tracks, AI that scores a video, delivery loudness. Runs mw.py join, duck, edit, master. Use on 'score this video', 'music for my short film', 'the music cuts abruptly between scenes', 'make it build to the reveal', 'duck the music under the voice'. Sound design and dialogue belong to the film plugin. Also 'refresh musicwright-score'."
 ---
 
 # musicwright-score
@@ -31,7 +31,8 @@ it as the `mw.py curve --shape` target. Method: [references/spotting.md](referen
   preference for unbroken music wins. Render the video without its own music when the
   video tool offers that.
 - One caption holds one colour. A cue that travels (dread → dawn → triumph) is rendered as
-  movements, each with its own caption, key and length, a few seconds longer than its slot.
+  movements, each with its own caption, key and length. Ask for 12 to 15 s more than the slot: the
+  model writes an ending into any length it gets and goes quiet early, which leaves a hole at the hit.
 - Tempo for hits: bpm = 60 x beats / seconds between hits (7.5 s for 16 beats → 128 bpm); aim within
   2 frames (83 ms at 24 fps) on sharp events, softer moments need less, and if it must miss, miss
   late. Generated music cannot be told where hits are:
@@ -49,7 +50,10 @@ let the director listen (on an askwright page when `mw.py doctor` reports `askwr
 
 - Join on the hit points: `mw.py join m1.flac m2.flac m3.flac --lengths 24,10,12 --xfade 2
   --fade-out 1.5 --out out/score.wav`. Each part holds its length, then crossfades (equal power)
-  into the next; `crossfade_centres_s` in the result are the hit points.
+  into the next, so the hits are `crossfade_starts_s` in the reply. The next part is level with the
+  last one halfway through the crossfade and alone at its end: 2 s suits a change of mood, `--xfade
+  0.05` a hit that must land hard (both in one cue: spotting.md "Movements"). `warnings` names a part
+  that goes quiet before its hit or starts silent after it.
 - Trim or extend at bar boundaries; small tempo nudges with `atempo` up to about ±5%
   (musicwright-produce ffmpeg.md).
 - Loudness shape: section tags rarely shape a cue's dynamics. Shape it after rendering, with
@@ -61,12 +65,15 @@ let the director listen (on an askwright page when `mw.py doctor` reports `askwr
 ## Step 4: sit it under the picture
 
 - Dialogue: duck the music 6-12 dB while people speak (attack 30-80 ms, release 250-700 ms):
-  `mw.py duck out/score.wav --under <video or dialogue> --out <out.mp4 or out.wav>`. It remuxes
-  the video when the output is a video file. Tune by ear; no standard depth exists.
+  `mw.py duck out/score.wav --under <video or dialogue> --out <out.mp4 or out.wav>`. When `--out`
+  ends in .mp4, .mov, .mkv, .m4v or .webm the picture is copied and gets the mix as its sound. Tune
+  by ear; no standard depth exists.
 - Too low also fails: make `mw.py preview --as phone` and `--as quiet` copies of the mix and ask the
   director whether the words are clear and the music still does its job.
 - Master the final mix (or the music stem, if a film plugin mixes) to `web-video` (-16 LUFS,
-  -1.5 dBTP) for the web, `broadcast` for EBU delivery.
+  -1.5 dBTP) for the web, `broadcast` for EBU delivery. The reply should say `normalization: linear`,
+  one gain for the whole cue. `dynamic` means the peaks left no room and the arc was re-levelled (one
+  step of a four-step cue came up 5 dB): lower the target by what the warning says, or tame the peaks.
 
 ## Step 5: hand over
 
@@ -83,7 +90,7 @@ yet. Record the director's notes as verdicts (`mw.py verdict`), and their standi
 
 ## References
 
-- [references/spotting.md](references/spotting.md): spotting notes, hit maths, frame rates, ducking numbers, temp-track analysis.
+- [references/spotting.md](references/spotting.md): spotting notes, hit maths, frame rates, joining movements, ducking numbers, temp tracks, services that score a video.
 
 ## Maintenance
 

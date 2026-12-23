@@ -2,6 +2,18 @@
 
 Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with the reason. Reasons cite findings in [RESEARCH.md](RESEARCH.md) (`R-`), lessons in [LEARNINGS.md](LEARNINGS.md) (`L-`), and test runs in [TESTS.md](TESTS.md) (`T-`). State in `evergreen.json`. Protocol: MAINTENANCE.md.
 
+Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
+
+### C-20261223-2 · 2026-12-23 · Movements 12 to 15 s longer than their slots; hits land where the page says
+- because: L-score-tail-pad, R-20261223-2
+- files: SKILL.md (Steps 2, 3 and 4), references/spotting.md (Movements)
+- "A few seconds longer" left holes at hits, so the learning is now the rule. The pages say when the new part is heard (at the hit with `--xfade 0.05`, level after half of a longer crossfade), how to join one cue with both kinds of hit, and that a master in dynamic mode re-levels the arc. Paid evals owed.
+
+### C-20261223-1 · 2026-12-23 · Services that score a video
+- because: R-20261223-1
+- files: references/spotting.md (new section), SKILL.md (description, References), evals/evals.json (trigger-3)
+- Two paid services and two open models in one table, for temp tracks and first drafts only.
+
 ### C-20261213-1 · 2026-12-13 · spotting.md: accents on a few chosen moments, not every cut
 - because: technique harvest earshot-launch-norms (https://github.com/Leonxlnx/earshot/blob/main/docs/launch-video-sound.md, MIT): across seven measured launch films, hits on cuts were no more frequent than chance. harvestwright: earshot-launch-norms https://github.com/Leonxlnx/earshot/blob/main/docs/launch-video-sound.md tier - 2026-12-13
 - files: references/spotting.md (one line, source comment)
@@ -21,8 +33,6 @@ Documentation only: the jitter it removes is under half a frame, so no mw.py che
 - files: RESEARCH.md
 
 Measured result for the timed-lyrics note: faster-whisper on the full mix for words, Demucs vocal stem to snap starts (~0.9 s early). Documentation only; evals not re-run.
-
-Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 ### C-20261109-1 · 2026-11-09 · From Hill, Scoring the Screen
 - because: R-20261109-1

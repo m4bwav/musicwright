@@ -14,7 +14,7 @@ Append-only. Newest last.
 - Banner: Z-Image Turbo on ComfyUI, 1536x640, seed 101 of four candidates (101, 202, 303, 404; the others had duplicated headphones or a robot hand with no body). Workflow and prompt in .github/images.
 - Repository infrastructure modelled on polywright: plugin and marketplace manifests, AGENTS.md (CLAUDE.md imports it), LICENSE, SECURITY.md, .gitignore, .gitattributes, root CHANGELOG, dependabot, tests and release workflows (ffmpeg from apt, Homebrew and Chocolatey; an analyze job with librosa), `tests/check_skills.py` (adds recipe and preset checks, a LAN-address guard, and allows the owner handle only as the GitHub `m4bwav/` slug), `tests/test_mw.py` (49 tests on synthetic ffmpeg audio, `gen` against a fake local ComfyUI and ACE-Step host) and `scripts/budget.py` (all descriptions green at 7 x 700 characters). No check_discovery.py: ffmpeg is found on PATH or by MUSICWRIGHT_FFMPEG, which test_mw.py covers.
 - mw.py bugs the tests found and fixed: `Path.write_text(newline=)` broke `new` and `note` on Python 3.9 (now `write_lf`); `loop --out x.ogg --ogg` re-encoded the file onto itself (tags now go in the first pass); an `ok: false` result such as `analyze` without librosa exited 0 although references/cli.md promises exit 1; the `--no-wait` hint named a `gen --collect` option that does not exist (the hint now says what is true; adding `--collect` is open).
-- Repository: public m4bwav/musicwright with CI (Linux, macOS, Windows; Python 3.9 and 3.14), release workflow, dependabot, secret scanning and push protection, wiki enabled. Installed locally as musicwright@mark-local.
+- Repository: public m4bwav/musicwright with CI (Linux, macOS, Windows; Python 3.9 and 3.14), release workflow, dependabot, secret scanning and push protection, wiki enabled. Installed locally.
 - CI caught ffmpeg portability bugs Windows hid (PR #1): positional atrim arguments, amix/concat behaviour on ffmpeg 6.1, no libvorbis in Homebrew. The loop crossfade now runs on raw float samples in Python (L-001).
 - Agent evals, headless claude -p, one fresh run per case: T-20261017-1 40/42 (the hub's two triggers went to generate and game; every decoy passed; every action case ran its real command); after sharper generate and game descriptions, T-20261017-2 24/24 on hub, generate, game and compose. A guard refused generation scripts and ComfyUI posts during the runs; one decoy in the first pass still rendered two images through the user's own image skill before the guard was widened. The harness is kept in the owner's private notes.
 - Wiki published (17 pages) after the owner saved its first page; every example was run on Windows and Linux first. The verification found ten mw.py bugs and three doc mismatches, listed in HANDOFF.md.
@@ -66,11 +66,11 @@ Append-only. Newest last.
 ## [2026-10-25] fix | 0.1.3: the three candidates from the 0.1.2 wiki run
 - mixcheck/compare: after the best_input retry, a plain `aresample,ebur128=peak=true` pass over the original gives integrated loudness and true peak (the padded copy still gives bands, stereo and contour). A 3.5 s 44.1 kHz tone reads 3.5 s, -21.8 LUFS, -21.1 dBTP on static 7.0.2 (WSL) and 9.0.1 alike. `duration_s` from ffprobe, not the per-second block count. pulse: tempo_bpm, grid_deviation, grid_chance null when pulse is none. Retry test now uses a part-second 44.1 kHz file; three mutations caught; 97 tests on both builds. L-006.
 ## [2026-10-25] wiki | 0.1.3 wiki republished
-- Verification (vault kit wiki-build/wiki-verify.py) rerun against tag v0.1.3 on Windows (ffmpeg 9.0.1) and WSL (static 7.0.2): all three 0.1.3 fixes show (pulse nulls, duration_s floats and 3.5 for a 3.5 s file, -21.8 LUFS on both builds). New case `mixcheck short`. 97 tests on both (5 librosa skips on Linux). Installed skills 452 KB, repo 2,269 KB (yellow).
+- Verification (private kit wiki-build/wiki-verify.py) rerun against tag v0.1.3 on Windows (ffmpeg 9.0.1) and WSL (static 7.0.2): all three 0.1.3 fixes show (pulse nulls, duration_s floats and 3.5 for a 3.5 s file, -21.8 LUFS on both builds). New case `mixcheck short`. 97 tests on both (5 librosa skips on Linux). Installed skills 452 KB, repo 2,269 KB (yellow).
 - Found: mono true peak differs by 3 dB between mixcheck's normal pass and the retry (take_s1.flac -13.5 vs -10.5), and the contour still reads the padding on short files. Both listed in HANDOFF as 0.1.4 candidates.
 ## [2026-11-01] decision | flute-solo stage 3 and transcriptions (askwright notation-stage3)
-- Owner's answers: best stage 3 mix is the answer lead with percussion at -12 dB (matched the guess); all three were "ok, lets just move on for now", so stage 3 is closed; no fixed-bpm re-render, the lead stays free-time (guess was yes: the owner accepts a loose percussion bed over a locked beat); basic-pitch is the closer transcription (matched); FluidSynth and the SoundFont go in the vault studio folder (guess was a tools folder for size).
-- Done: FluidSynth 2.6.1 (win10-x64-cpp11) and GeneralUser-GS.sf2 downloaded to the studio folder `fluidsynth/` (38 MB, git-ignored in the private overlay so the vault repo stays small), `soundfont` set in studio config.json, MUSICWRIGHT_FLUIDSYNTH set with setx. Verdicts logged in the flute-solo ledger. Not verified: a render through the new binary (the auto-mode classifier refused to run a downloaded executable); run `mw.py doctor` and one `mw.py render` in a new shell.
+- Owner's answers: best stage 3 mix is the answer lead with percussion at -12 dB (matched the guess); all three were "ok, lets just move on for now", so stage 3 is closed; no fixed-bpm re-render, the lead stays free-time (guess was yes: the owner accepts a loose percussion bed over a locked beat); basic-pitch is the closer transcription (matched); FluidSynth and the SoundFont go in the private studio folder (guess was a tools folder for size).
+- Done: FluidSynth 2.6.1 (win10-x64-cpp11) and GeneralUser-GS.sf2 downloaded to the studio folder `fluidsynth/` (38 MB, git-ignored in the private overlay so that repository stays small), `soundfont` set in studio config.json, MUSICWRIGHT_FLUIDSYNTH set with setx. Verdicts logged in the flute-solo ledger. Not verified: a render through the new binary (the auto-mode classifier refused to run a downloaded executable); run `mw.py doctor` and one `mw.py render` in a new shell.
 - Tooling idea: mw.py reads `soundfont` from the studio config but FluidSynth only from env or PATH; a `fluidsynth` config key would match.
 
 ## [2026-11-01] verify | FluidSynth from the studio folder, and a `fluidsynth` config key
@@ -85,63 +85,63 @@ Append-only. Newest last.
 - generate action-1 with the reworded prompt, three runs (T-20261101-1): 3/3 on the trace, 0/3 Skill calls; the clone exposes mw.py. Fixtures-only rerun and baselines still owed (HANDOFF item 1).
 
 ## [2026-11-02] eval | generate action-1 fixtures-only and baseline
-- Harness gained EVAL_MODE (clone, fixtures = empty folder plus case fixtures, baseline = fixtures with musicwright@mark-local disabled in the --settings file). action-1: 3/3 fixtures-only with the Skill tool each time; baseline 1/3 (one found the plugin cache mw.py by searching). T-20261102-1.
+- Harness gained EVAL_MODE (clone, fixtures = empty folder plus case fixtures, baseline = fixtures with musicwright disabled in the --settings file). action-1: 3/3 fixtures-only with the Skill tool each time; baseline 1/3 (one found the plugin cache mw.py by searching). T-20261102-1.
 - Found: no sibling skill said where mw.py sits in an install, so runs used the dev clone path. game, generate, produce and score now name `<this folder>/../musicwright/scripts/mw.py`.
 
 ## [2026-11-02] eval | baselines for the other action cases
 - EVAL_MODE=baseline, three runs each of twelve action cases (T-20261102-2); musicwright absent from every init. 6/36 passed: compose action-1 and action-2 3/3 each (file evidence met by a plain script), the other ten 0/3. evals.json baseline fields filled.
-- Harness (vault eval-harness run_evals.py): fixtures-only folders now get the tests/fixtures files the prompt names, keeping their path. Skipped compose action-4 and produce action-4: their audio is not kept.
+- Harness (private eval harness run_evals.py): fixtures-only folders now get the tests/fixtures files the prompt names, keeping their path. Skipped compose action-4 and produce action-4: their audio is not kept.
 
 ## [2026-11-02] eval | compose action-1 and action-2 need mw.py
 - Evidence is now a trace of `mw.py render` (action-1 also `notate`, and motif.abc or motif.mid) instead of the output file. Kept baseline traces rescored 0/3 each; fixtures-only with the plugin (T-20261102-3): action-1 2/3, action-2 3/3. The action-1 miss never loaded the skill: a 'MIDI file' prompt can still skip compose.
 
 ## [2026-11-02] eval | action-4 baselines on stand-in audio
-- Harness: EVAL_AUDIO copies bare audio names in a prompt from a stand-in folder (vault eval-harness/audio: reference.flac from spacey_album 01, lead/part.flac from flute takes s52203/s41017). T-20261102-4: compose action-4 and produce action-4 baseline 0/3 each, with the plugin 3/3 each. Owed item 1 (baselines) is closed.
+- Harness: EVAL_AUDIO copies bare audio names in a prompt from a stand-in folder (private eval harness, audio: reference.flac from spacey_album 01, lead/part.flac from flute takes s52203/s41017). T-20261102-4: compose action-4 and produce action-4 baseline 0/3 each, with the plugin 3/3 each. Owed item 1 (baselines) is closed.
 
 ## [2026-11-02] build | gen --collect, and MiniMax Music 3 on real hardware
 - `gen --no-wait` writes a `queued` ledger row per ComfyUI job; `gen --collect DIR` downloads, measures and logs finished ones, lists pending, logs failures once; REST --no-wait now errors. 105 tests. Checked live: queued a 90 s take, collect said pending, then logged it.
-- MiniMax Music 3 via mw.py gen (PC ComfyUI 8199): 60 s -> 43 s in 105 s; 90 s -> 63 s in 140 s; peak 15.3 GB VRAM. Recipe timing note updated. Takes in Ai/Music/hw-checks await a listener.
+- MiniMax Music 3 via mw.py gen (PC ComfyUI 8199): 60 s -> 43 s in 105 s; 90 s -> 63 s in 140 s; peak 15.3 GB VRAM. Recipe timing note updated. Takes in hw-checks await a listener.
 
 ## [2026-11-02] hardware | Stable Audio 3 Medium and YuE2 on the PC
-- Weights from Comfy-Org/stable-audio-3 (medium + t5gemma_b_b_ul2) and Comfy-Org/YuE2 (3B int8 + sheetsage2) into D:/ComfyUI/models; nodes were already native. Standalone graphs from the bundled templates in Ai/Music/hw-checks/run_native.py (not in mw.py: no take judged yet).
+- Weights from Comfy-Org/stable-audio-3 (medium + t5gemma_b_b_ul2) and Comfy-Org/YuE2 (3B int8 + sheetsage2) into ComfyUI's models folder; nodes were already native. Standalone graphs from the bundled templates in hw-checks/run_native.py (not in mw.py: no take judged yet).
 - SA3 Medium: 60 s in 9 s, 60.0 s, -16.3 LUFS, -1.9 dBTP. YuE2: 90 s asked, 78 s in 33 s, ~8.5 GB, -14.7 LUFS, +0.1 dBTP; its ABC plan saved beside the take. Both await a listener.
-- ACE-Step REST: no server on either host; ACE-Step-1.5 cloned to D:/AI/ACE-Step-1.5 but `uv sync` was refused by the auto-mode classifier (runs downloaded code). Mark runs `uv sync && uv run acestep-api` there, then REST, cover, repaint and extract can be measured.
+- ACE-Step REST: no server on either host; ACE-Step-1.5 cloned but `uv sync` was refused by the auto-mode classifier (runs downloaded code). The owner runs `uv sync && uv run acestep-api` there, then REST, cover, repaint and extract can be measured.
 
 ## [2026-11-02] research | Audiobox Aesthetics on the judged takes (Owed item 4, half)
-- Item 2 still blocked: no ACE-Step venv (uv sync is Mark's), takes unheard. Ran audio-aes via uv tool run (pins: requests, soundfile, torch/torchaudio<2.9) on 16 files in 50 s. CE matched the owner on the s52203/s41017 keep/reject and the s8101 over s8303 mixes; noise on slight gaps; PQ ranked the reject higher. Not added to mw.py. Note: ai-docs/research/04-learned-quality-score.md; raw scores in Ai/Music/aes-check/out.jsonl.
+- Item 2 still blocked: no ACE-Step venv (uv sync is the owner's), takes unheard. Ran audio-aes via uv tool run (pins: requests, soundfile, torch/torchaudio<2.9) on 16 files in 50 s. CE matched the owner on the s52203/s41017 keep/reject and the s8101 over s8303 mixes; noise on slight gaps; PQ ranked the reject higher. Not added to mw.py. Note: ai-docs/research/04-learned-quality-score.md; raw scores in aes-check/out.jsonl.
 
 ## [2026-11-02] hardware | ACE-Step REST through mw.py gen (Owed item 2)
-- Mark ran uv sync and started acestep-api (8001). Freed ComfyUI VRAM via /free first. acestep-rest recipe: text2music 30 s in 190 s cold (-15.6 LUFS, 3.25 s silent tail); cover (strength 0.6, violin), repaint 10-20 s, extract track vocals each ~9 s warm. Repaint: correlation with source 1.0 outside the window, -0.08 inside. Cover: ~0.1 (new material). Extract on a solo-flute source returned nearly the source (0.98), so it is not a real stem test; rerun on a mixed source. Takes rest_* in Ai/Music/hw-checks, unheard.
+- The owner ran uv sync and started acestep-api (8001). Freed ComfyUI VRAM via /free first. acestep-rest recipe: text2music 30 s in 190 s cold (-15.6 LUFS, 3.25 s silent tail); cover (strength 0.6, violin), repaint 10-20 s, extract track vocals each ~9 s warm. Repaint: correlation with source 1.0 outside the window, -0.08 inside. Cover: ~0.1 (new material). Extract on a solo-flute source returned nearly the source (0.98), so it is not a real stem test; rerun on a mixed source. Takes rest_* in hw-checks, unheard.
 
-## [2026-11-02] hardware | cover through stock ComfyUI nodes (Mark: move ComfyUI-native source tasks ahead of the loudness curve)
-- Graph: the mw.py XL text2music graph with EmptyAceStep1.5LatentAudio swapped for LoadAudio -> VAEEncodeAudio, generate_audio_codes off, KSampler denoise < 1 (Ai/Music/hw-checks/native_cover.py). 30 s source rest_t2m_s3501: denoise 0.5 and 0.7 each ~2 min (REST server also resident). Log-spectrogram correlation to the source: 0.48 (d0.5), 0.42 (d0.7), REST cover 0.62. Unheard.
+## [2026-11-02] hardware | cover through stock ComfyUI nodes (the owner: move ComfyUI-native source tasks ahead of the loudness curve)
+- Graph: the mw.py XL text2music graph with EmptyAceStep1.5LatentAudio swapped for LoadAudio -> VAEEncodeAudio, generate_audio_codes off, KSampler denoise < 1 (hw-checks/native_cover.py). 30 s source rest_t2m_s3501: denoise 0.5 and 0.7 each ~2 min (REST server also resident). Log-spectrogram correlation to the source: 0.48 (d0.5), 0.42 (d0.7), REST cover 0.62. Unheard.
 - No stock node masks a 1D audio latent by time (SetLatentNoiseMask takes an image mask), so repaint needs a small custom node (time-range mask over the ACE-Step 1.5 latent); extract needs the ACE-Step task instruction, which no stock node passes. Plan in HANDOFF item 7.
 
 ## [2026-11-02] plan | sources to mine
-- Mark's list of 50 forums, tutorial sites, books, blogs and docs filed as research 05 with an order and access limits (Reddit RSS only, Discord unreadable); HANDOFF item 8, after item 7 (ComfyUI-native source tasks).
+- The owner's list of 50 forums, tutorial sites, books, blogs and docs filed as research 05 with an order and access limits (Reddit RSS only, Discord unreadable); HANDOFF item 8, after item 7 (ComfyUI-native source tasks).
 
 ## [2026-11-02] hardware | repaint inside ComfyUI with a custom node (Owed item 7)
-- Stock KSampler already blends a latent noise_mask each step, and comfy.utils.reshape_mask takes [B,1,T] for 1D latents, so repaint needs only a mask builder: AudioLatentRepaintMask (comfy_nodes/musicwright_nodes, installed in D:/ComfyUI/custom_nodes). Graph LoadAudio -> VAEEncodeAudio -> mask -> KSampler denoise 1 (Ai/Music/hw-checks/native_repaint.py).
+- Stock KSampler already blends a latent noise_mask each step, and comfy.utils.reshape_mask takes [B,1,T] for 1D latents, so repaint needs only a mask builder: AudioLatentRepaintMask (comfy_nodes/musicwright_nodes, installed in ComfyUI's custom_nodes). Graph LoadAudio -> VAEEncodeAudio -> mask -> KSampler denoise 1 (hw-checks/native_repaint.py).
 - 10-20 s of rest_t2m_s3501: 54 s cold, 15 s warm. Per-2 s correlation to the source (seg_corr.py): outside the window waveform 0.96-1.00 (a VAE round trip, not bit-identical like REST); inside, spectral 0.50-0.70 against REST 0.58-0.81, so it follows the context less. A 0.5 s fade changed little. Unheard: native_repaint_10_20_f0/f5 in hw-checks.
-- Extract: no stock route. Community packs (ComfyUI-AceMusic, the official ace-step/ACE-Step-ComfyUI, RyanOnTheInside, kaola-ace-step) claim cover/repaint, extract only partly; installing one runs downloaded code, so it waits on Mark. comfyui-gen gained references/custom-nodes.md (PR #159, L-225: restart the PC server from its cmd file, the scheduled task did not restart it).
+- Extract: no stock route. Community packs (ComfyUI-AceMusic, the official ace-step/ACE-Step-ComfyUI, RyanOnTheInside, kaola-ace-step) claim cover/repaint, extract only partly; installing one runs downloaded code, so it waits on the owner. comfyui-gen gained references/custom-nodes.md (PR #159, L-225: restart the PC server from its cmd file, the scheduled task did not restart it).
 
 ## [2026-11-02] build | gen --task cover and repaint through ComfyUI (Owed item 7)
 - check_task lets cover and repaint through on acestep15-graph recipes; gen_comfy uploads --src via /upload/image (input/musicwright) and rewrites the graph (source_graph): cover = VAEEncodeAudio latent, denoise 1 - strength (default 0.4); repaint = AudioLatentRepaintMask window (no --end: to the source end), checked via /object_info first. Node moved to skills/musicwright/comfy_nodes so it installs with the plugin. 107 tests.
-- Real run on the PC: 10-20 s repaint of rest_t2m_s3501 in 35 s; seg_corr outside the window 0.99-1.00, inside waveform ~0, spectral 0.69-0.83. Take mwgen_repaint_s3601 in Ai/Music/hw-checks, unheard.
+- Real run on the PC: 10-20 s repaint of rest_t2m_s3501 in 35 s; seg_corr outside the window 0.99-1.00, inside waveform ~0, spectral 0.69-0.83. Take mwgen_repaint_s3601 in hw-checks, unheard.
 
 ## [2026-11-02] research | sources pass 1 (Owed item 8): torchaudio, Demucs, librosa
 - PC ComfyUI busy (another session's Flux job, 13.5 GB, 97%), so item 7's cover runs (strength 0.7, audio codes) waited; did item 8 instead.
 - Demucs 4.1.0 on PyPI no longer uses torchaudio; bare `uvx demucs` fails on missing numpy, `uvx --with numpy demucs` works (10 s clip, 3 s CPU). stems.md and generate models.md fixed; R-20261102-1 in produce RESEARCH.md. librosa still 0.11.0. Research 05 Done list started.
 
 ## [2026-11-02] hardware | ComfyUI cover at strength 0.7 and 0.85 (Owed item 7)
-- Queued behind another session's Flux job with `gen --no-wait`, collected by a background loop (Mark: queue and wait instead of stopping on a busy GPU). Source rest_t2m_s3501, seed 3701, caption solo violin.
+- Queued behind another session's Flux job with `gen --no-wait`, collected by a background loop (the owner: queue and wait instead of stopping on a busy GPU). Source rest_t2m_s3501, seed 3701, caption solo violin.
 - seg_corr per 2 s against the source: 0.7 spectral 0.77-0.91, waveform 0.1-0.8 (structure kept, new sound; more than REST cover 0.6 at 0.62); 0.85 spectral 0.93-0.98, waveform ~0.92 (nearly a copy, true peak 0.0 dBTP, clipping warning). Both 3.25 s silent tail, inherited from the source. Guidance in acestep-rest.md: 0.5-0.75 on ComfyUI. Takes mwgen_cover_st07/st085_s3701 unheard. Cover with source audio codes not run: no mw.py or stock-node route feeds codes.
 
 ## [2026-11-02] research | sources pass 2 (Owed item 8)
-- Essentia, MidiTok, AudioCraft, Stable Audio API: no real gaps; SA3 Large reseller price added to models.md (R-20261102-2). Item 7 remainder: extract waits on Mark choosing a community node pack; cover with audio codes needs a node route (not started). Next pass: HF transformers audio, then IT-JIM.
+- Essentia, MidiTok, AudioCraft, Stable Audio API: no real gaps; SA3 Large reseller price added to models.md (R-20261102-2). Item 7 remainder: extract waits on the owner choosing a community node pack; cover with audio codes needs a node route (not started). Next pass: HF transformers audio, then IT-JIM.
 
 ## [2026-11-02] tool | easy_piano.py beginner sheets (outside the plugin)
-- Ai/Music/piano-kids/easy_piano.py: clip -> ffmpeg -> mw.py transcribe -> top line, eighth grid, easy key, C4-G5 -> ABC + printable abcjs HTML with letter names. README there. Candidate for a future `mw.py` option if Mark uses it.
+- piano-kids/easy_piano.py: clip -> ffmpeg -> mw.py transcribe -> top line, eighth grid, easy key, C4-G5 -> ABC + printable abcjs HTML with letter names. README there. Candidate for a future `mw.py` option if the owner uses it.
 - Fix: easy_piano.py finds the uv-installed basic-pitch (~/.local/bin) and stops on transcribe errors.
 
 ## [2026-11-02] research | sources pass 3 (Owed item 8)
@@ -189,7 +189,7 @@ Append-only. Newest last.
 
 ## [2026-11-03] build | ComfyUI extract route (Owed item 7)
 - Vendored the RyanOnTheInside ACE-Step 1.5 extract guider, its common helpers and the lazy model/tokenizer patches (MIT, 52daf66) into comfy_nodes/musicwright_nodes/acestep15, with two MW-prefixed nodes; dropped the upstream import-time reshape_mask patch so AudioLatentRepaintMask keeps stock behaviour. Recipe acestep-xl-base (downloaded acestep_v1.5_xl_base_bf16, 9.97 GB, from Comfy-Org/ACE-Step-1.5). `mw.py gen --task extract` builds a SamplerCustomAdvanced graph with the guider.
-- Real run on the PC (ComfyUI restarted by PID from run_comfy_8199_hidden.cmd; patches logged as applied): source rest_t2m_s3501, drums and vocals, seed 3801, 45 s cold / 15 s warm for 30 s. Both takes nearly identical (waveform correlation 0.97, 0.66-0.69 to the source), no energy above 5 kHz (sibilance and air bands about -53 dB). The REST extract of the same source is not isolated either, and the source may hold no vocals. Isolation unproven: listening owed (mwgen_extract_drums/vocals_s3801 in Ai/Music/hw-checks); retry on a source with clear drums and vocals.
+- Real run on the PC (ComfyUI restarted by PID from its start script; patches logged as applied): source rest_t2m_s3501, drums and vocals, seed 3801, 45 s cold / 15 s warm for 30 s. Both takes nearly identical (waveform correlation 0.97, 0.66-0.69 to the source), no energy above 5 kHz (sibilance and air bands about -53 dB). The REST extract of the same source is not isolated either, and the source may hold no vocals. Isolation unproven: listening owed (mwgen_extract_drums/vocals_s3801 in hw-checks); retry on a source with clear drums and vocals.
 
 ## [2026-11-03] research | sources pass 16 (Owed item 8)
 - Ableton Learning Music: every chapter already in theory.md (pelog, 19-tone not, models do not take microtonal captions). Soundfly 403. No skill change (R-20261103-5). Next pass: Coursera, Kaggle Learn; then the semantic-hint cover guider (item 7).
@@ -210,7 +210,7 @@ Append-only. Newest last.
 
 ## [2026-11-03] release | 0.1.7, wiki, listening page
 - Tagged v0.1.7 (PR #67), installed. Wiki republished from 0.1.3 to 0.1.7 (a8f0c25), verified on Windows and on static ffmpeg 7.0.2 in WSL. Its findings are fixed under Unreleased: extract without a caption sent null, which ComfyUI would read as the word "None"; curve printed a zero-length span; a stale recipe line.
-- Real rerun with the empty caption (same source, seed 4002): drums correlate 0.99 and vocals 0.85 with the earlier takes, and 0.035 with each other, so separation holds. extract3_* in Ai/Music/hw-checks; the listening page still plays extract2_*.
+- Real rerun with the empty caption (same source, seed 4002): drums correlate 0.99 and vocals 0.85 with the earlier takes, and 0.035 with each other, so separation holds. extract3_* in hw-checks; the listening page still plays extract2_*.
 - Listening page: askwright set hw-checks-listening with extract, blind cover, repaint, MM3, SA3 and YuE2. Unanswered.
 
 ## [2026-11-03] build | listening verdicts applied, 0.1.8
@@ -244,7 +244,7 @@ Append-only. Newest last.
 - No open PRs or issues, CI green, 0.1.10 released and installed, all seven hw-checks-listening answers applied, no skill past due. Next: evergreen refreshes from 2026-11-15.
 
 ## [2026-11-04] listening | optional checks on askwright
-- Set ask-round2 in Ai/Music/hw-checks, four questions, served on the owner's request; MM3 pair blind through `mw.py preview --blind`. Unanswered.
+- Set ask-round2 in hw-checks, four questions, served on the owner's request; MM3 pair blind through `mw.py preview --blind`. Unanswered.
 
 ## [2026-11-04] listening | round two applied
 - All four ask-round2 answers applied: recipe source notes, extract leak in the docs, four ledger verdicts. Blind key opened after the answer: Take B is seed 3101. See decisions/2026-11-04-listening-round2.md.
@@ -297,7 +297,7 @@ Append-only. Newest last.
 - No new agent work. PR #98 added to Unreleased with no bump. Owner decision still open: Sweet's stinger change. Details in HANDOFF.
 
 ## [2026-11-06] decide | owner's four answers
-- askwright set Ai/Music/ask-owner-nov6, all matching the agent's guess: stingers immediate by default (applied), shared-level blind pair wanted, wider SFT blind test wanted (3 captions, 2 seeds), YuE2 vocal waits for a project needing a sung cover.
+- askwright set ask-owner-nov6, all matching the agent's guess: stingers immediate by default (applied), shared-level blind pair wanted, wider SFT blind test wanted (3 captions, 2 seeds), YuE2 vocal waits for a project needing a sung cover.
 
 ## [2026-11-06] fix | Windows CI and a bad merge
 - PR #100 merged with two red Windows jobs because the merge script ignored the check result; a process slip. The cause was the Chocolatey feed failing while choco exits 0, not the change (docs only; 117 tests pass locally). The Windows install step now retries and tests for ffmpeg. Merge scripts must gate on the checks' exit code.

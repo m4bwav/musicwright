@@ -8,11 +8,11 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
-### T-20261102-4 · 2026-11-02 · headless claude -p (vault eval-harness run_evals.py, EVAL_AUDIO stand-ins: lead.flac and part.flac = flute takes s52203 and s41017; EVAL_MODE=baseline and fixtures) · Windows 11 dev machine · action-4 3/3
+### T-20261102-4 · 2026-11-02 · headless claude -p (private eval harness run_evals.py, EVAL_AUDIO stand-ins: lead.flac and part.flac = flute takes s52203 and s41017; EVAL_MODE=baseline and fixtures) · Windows 11 dev machine · action-4 3/3
 - With the plugin 3/3: each run loaded the skill and ran `mw.py analyze lead.flac part.flac`. Baseline 0/3: musicwright absent from init, no plugin analyze call.
 - led to: none
 
-### T-20261102-2 · 2026-11-02 · headless claude -p (vault eval-harness run_evals.py, EVAL_MODE=baseline: fixtures-only folder with the files the prompt names under tests/fixtures, musicwright@mark-local disabled and absent from every init) · Windows 11 dev machine · baseline only, three runs per action case
+### T-20261102-2 · 2026-11-02 · headless claude -p (private eval harness run_evals.py, EVAL_MODE=baseline: fixtures-only folder with the files the prompt names under tests/fixtures, musicwright disabled and absent from every init) · Windows 11 dev machine · baseline only, three runs per action case
 - Baseline: action-1 0/3, action-2 0/3, action-3 0/3. action-4 not run: lead.flac and part.flac are not kept on disk.
 - led to: none
 
@@ -28,7 +28,7 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 - Baselines (no plugin, one run): 2/2 in a clone (they ran the repository's own mw.py), 0/2 fixtures-only.
 - led to: L-004 (musicwright), C-20261023-1
 
-### T-20261017-1 · 2026-10-17 · headless claude -p, one run per case, fresh session, plugin installed from mark-local 0.1.0 · Windows 11 dev machine · 6/6
+### T-20261017-1 · 2026-10-17 · headless claude -p, one run per case, fresh session, plugin installed from a local marketplace 0.1.0 · Windows 11 dev machine · 6/6
 - action-1 ran `mw.py master tests/fixtures/tone.wav --preset apple --out out.wav` and re-measured: -16.0 LUFS.
 - trigger-1 gave no file, so the run mastered the repo's flute sample (-15.7 to -14.1 LUFS) and spent 167 s and 20 tool calls; decoy-2 (combat loop) went to musicwright-game.
 - Harness: one stream-json trace per case in a throwaway clone; MUSICWRIGHT_HOME in a scratch studio, MUSICWRIGHT_COMFYUI and MUSICWRIGHT_ACESTEP on a dead port, a PreToolUse guard refusing `mw.py gen` without --dry-run (no refusals were needed). Baseline not yet run.

@@ -1,6 +1,6 @@
 # Owed items: owner picked all of them (2026-11-06)
 
-Set Ai/Music/ask-owner-nov6b, all five answered with no notes.
+Set ask-owner-nov6b, all five answered with no notes.
 
 - Blind pairs wanted: long-fade curve, roll-off before low-bitrate MP3, drop chorus by stem mutes.
 - Model tests wanted: lyric form, texture words under speech.
