@@ -1375,7 +1375,7 @@ class Loop(unittest.TestCase):
         self.assertEqual((t.get("MUSICWRIGHT_RECIPE"), t.get("MUSICWRIGHT_TAKE"), t.get("COMMENT")),
                          ("acestep-xl-sft", "harp_s4102", "slow harp, 70 bpm"))
         self.assertIn("la la", t.get("LYRICS", ""))
-        self.assertEqual((t.get("LOOPSTART"), t.get("LOOPLENGTH")), ("0", str(4 * 48000)))
+        self.assertEqual((t.get("LOOPSTART"), t.get("LOOPLENGTH"), mw.frames(dst)), ("0", str(4 * 48000), 4 * 48000))
         flac = TMP / "prov.flac"
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "1", str(flac)], check=True)
         mw.tag_take(flac, meta, 7, "silent_s7")
@@ -1458,39 +1458,51 @@ class Loop(unittest.TestCase):
         self.assertIn("from another rate or length", s["note"])
 
     def test_an_ogg_is_as_long_as_its_music(self):
-        # ffmpeg's own Vorbis encoder, the only one in Homebrew's build, fills up blocks of 64 samples: a click where an engine loops the whole file
-        n, args = 237526, ("--bars", "2", "--bpm", "97", "--ogg", "--out")
+        # A loop that an engine plays as a whole file needs its length to the sample. Before 9.1 ffmpeg's own Vorbis encoder, the only one in
+        # Homebrew's build, states the padding of its last block too; 9.1 copies a last packet whole, so writing tags made a file longer
+        got, want = {}, {}
+
+        def row(key, reply, f, start, end):  # the samples it states, those it decodes to, its loop points
+            got[key] = reply.get("error") or (reply["warnings"], mw.frames(f), frames_of(f), mw.loop_points(f))
+            want[key] = ([], end, end, (start, end))
+        two_bars = ("--bars", "2", "--bpm", "97")
+        for enc, has in (("own", lambda name: False), ("best", mw.has_encoder)):
+            with mock.patch.object(mw, "has_encoder", has):
+                for n, args in ((237526, two_bars), (41143, ("--start", "1", "--bars", "1", "--beats-per-bar", "2", "--bpm", "140", "--xfade", "0.1"))):
+                    ogg = TMP / f"{enc}_{n}.ogg"
+                    row((enc, n, "loop"), run("loop", FX["tone220"], *args, "--ogg", "--out", ogg.with_suffix(".wav"))[1], ogg, 0, n)
+                    for cmd, extra in (("master", ("--peak", "-6")), ("edit", ()), ("monobass", ())):
+                        dst = TMP / f"{enc}_{n}_{cmd}.ogg"
+                        row((enc, n, cmd), run(cmd, ogg, *extra, "--out", dst)[1], dst, 0, n)
+                    tagged = mw.tag_take(ogg, {"recipe": "acestep-xl-sft"}, 7, "take_7")
+                    row((enc, n, "gen's tags"), {"warnings": [] if tagged else ["not tagged"]}, ogg, 0, n)
+                ogg = TMP / f"{enc}_intro.ogg"
+                row((enc, "intro"), run("loop", FX["tone220"], "--start", "3", "--intro-from", "1", *two_bars, "--out", ogg)[1], ogg, 96000, 96000 + 237526)
+        self.assertEqual(got, want)
+
+    def test_an_ogg_whose_length_cannot_be_mended_is_named(self):
+        ogg, warn, real = TMP / "padded.ogg", [], mw.ffmpeg
+        ff("-f", "lavfi", "-i", "sine=220:r=48000", "-af", "atrim=end_sample=237568", *mw.vorbis_codec(), ogg)
+
+        def before_5_1(args, check=True):
+            return subprocess.CompletedProcess(args, 1, "", "Error setting option duration") if "-bsf:a" in args else real(args, check)
         with mock.patch.object(mw, "has_encoder", lambda name: False):
-            code, d = run("loop", FX["tone220"], *args, TMP / "own.wav")
-            self.assertEqual((code, d["loop_samples"], d["warnings"]), (0, n, []), d)
-            self.assertEqual((frames_of(d["ogg"]), tags(d["ogg"]).get("LOOPLENGTH")), (n, str(n)))
-            code, d = run("loop", FX["tone220"], "--start", "3", "--intro-from", "1", *args[:4], "--out", TMP / "own_intro.ogg")
-            self.assertEqual((code, frames_of(TMP / "own_intro.ogg"), mw.loop_points(TMP / "own_intro.ogg")), (0, 96000 + n, (96000, 96000 + n)), d)
-            for cmd, extra in (("master", ("--peak", "-6")), ("edit", ()), ("monobass", ())):
-                dst = TMP / f"own_{cmd}.ogg"
-                code, d = run(cmd, TMP / "own.wav", *extra, "--out", dst)
-                self.assertEqual((code, frames_of(dst), d["warnings"]), (0, n, []), (cmd, d))
-            real = mw.ffmpeg
-
-            def before_5_1(args, check=True):
-                if "-bsf:a" in args:
-                    raise mw.MwError("Error setting option duration")
-                return real(args, check)
             with mock.patch.object(mw, "ffmpeg", before_5_1):
-                code, d = run("loop", FX["tone220"], *args, TMP / "own_old.wav")
-            self.assertEqual((code, frames_of(d["ogg"])), (0, n + 42), d)
-            self.assertIn("own_old.ogg is 42 samples longer than the music", d["warnings"][0])
+                mw.exact_ogg(ogg, 237526, warn)
+                self.assertIn("padded.ogg is 42 samples longer than the music", " ".join(warn))
+                with self.assertRaisesRegex(mw.MwError, "without changing its length"), mock.patch.object(mw, "frames", side_effect=[5, 6]):
+                    mw.retag(ogg, {"LOOPSTART": 0})
+            self.assertEqual((mw.frames(ogg), tags(ogg).get("LOOPSTART")), (237568, None))
+            mw.exact_ogg(ogg, 237526, warn)
+        self.assertEqual((mw.frames(ogg), frames_of(ogg), len(warn)), (237526, 237526, 1))
 
-    def test_the_ogg_of_a_loop_under_a_second_is_read_back_right(self):
+    def test_the_seam_of_an_ogg_under_a_second_is_read_right(self):
         # ffmpeg misreads an OGG that fits into one of its pages of 1 s: the clean seam of this loop scored 11, with a note on a wrong rate
         code, d = run("loop", FX["tone220"], "--start", "1", "--bars", "1", "--beats-per-bar", "2", "--bpm", "140", "--xfade", "0.1",
                       "--ogg", "--out", TMP / "short.wav")
         self.assertEqual((code, d["loop_samples"], d["seam"]["verdict"]), (0, 41143, "clean"), d)
-        code, m = run("master", d["ogg"], "--peak", "-6", "--out", TMP / "short_master.ogg")
-        self.assertEqual((code, m["loop_points"]["length"], m["warnings"]), (0, 41143, []), m)
-        for f in (d["ogg"], TMP / "short_master.ogg"):
-            s = run("seam", f)[1]["files"][0]
-            self.assertEqual((s["samples"], s["verdict"], "note" in s), (41143, "clean", False), s)
+        s = run("seam", d["ogg"])[1]["files"][0]
+        self.assertEqual((s["samples"], s["verdict"], "note" in s), (41143, "clean", False), s)
         with mock.patch.object(mw, "frames", lambda p: 41271):  # another tool's OGG in one page: say that the verdict is not the file's
             s = run("seam", d["ogg"])[1]["files"][0]
         self.assertIn("decoded 41143 samples of a file that states 41271", s["note"])

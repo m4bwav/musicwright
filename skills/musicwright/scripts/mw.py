@@ -239,14 +239,22 @@ def loop_points(path):
 
 
 def recopy(f, args, n=None):
-    """Write a finished file again without encoding it: the same sound and tags, with what `args` change. With `n`, only if the copy has n samples."""
+    """Write a finished file again without encoding it: the same sound and tags, with what `args` change. A Vorbis file keeps its length, or gets
+    one of `n` samples; ffmpeg 9.1 would copy its last packet whole, up to 1,023 samples too many. False, and the file as it was, when the copy
+    has another length."""
     f = Path(f)
     tmp = f.with_name(f"{f.stem}.{uuid.uuid4().hex[:8]}{f.suffix}")
-    pages = OGG_PAGES if f.suffix.lower() in (".ogg", ".opus") else []
+    cmd = ["-y", "-i", str(f), "-map", "0", "-map_metadata", "0", "-c", "copy"] + (OGG_PAGES if f.suffix.lower() in (".ogg", ".opus") else []) + args
+    if f.suffix.lower() == ".ogg" and probe(f)["codec"] == "vorbis":
+        n = n or frames(f)
+    exact = ["-bsf:a", f"setts=duration=min(DURATION\\,{n}-PTS)"] if n else []
     try:
-        ffmpeg(["-y", "-i", str(f), "-map", "0", "-map_metadata", "0", "-c", "copy"] + pages + args + [str(tmp)])
-        if n is None or frames(tmp) == n:
-            os.replace(tmp, f)
+        if ffmpeg(cmd + exact + [str(tmp)], check=not exact).returncode:  # before ffmpeg 5.1 setts has no duration, and a copy keeps its length
+            ffmpeg(cmd + [str(tmp)])
+        if exact and frames(tmp) != n:
+            return False
+        os.replace(tmp, f)
+        return True
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -256,23 +264,19 @@ def retag(f, tags):
     args = []
     for k, v in tags.items():  # an OGG keeps its tags on the stream, a FLAC on the file
         args += ["-metadata", f"{k}={v}", "-metadata:s:a:0", f"{k}={v}"]
-    recopy(f, args)
+    if not recopy(f, args):
+        raise MwError(f"ffmpeg cannot copy {Path(f).name} without changing its length, so its tags are as they were")
 
 
 def exact_ogg(path, n, warn):
-    """Set an OGG's length back to the `n` samples that went in. ffmpeg's own Vorbis encoder, the only one in Homebrew's build, works in
-    blocks of 64 and fills up the last one, so a loop that an engine plays as a whole file clicks."""
+    """Set an OGG's length back to the `n` samples that went in. Without libvorbis, as in Homebrew's build, ffmpeg before 9.1 pads the last
+    block and counts the padding, so a loop that an engine plays as a whole file clicks."""
     p = Path(path)
-    if p.suffix.lower() != ".ogg" or has_encoder("libvorbis") or not 0 < frames(p) - n <= 64:
+    if p.suffix.lower() != ".ogg" or has_encoder("libvorbis") or not 0 < frames(p) - n < 1024:
         return
-    try:
-        recopy(p, ["-bsf:a", f"setts=duration=min(DURATION\\,{n}-PTS)"], n)
-    except MwError:  # ffmpeg before 5.1 cannot set a duration
-        pass
-    extra = frames(p) - n
-    if extra:
-        warn.append(f"{p.name} is {extra} samples longer than the music, a click where an engine loops the whole file: this ffmpeg has no libvorbis, "
-                    "and its own encoder fills up blocks of 64. Ship the WAV or FLAC, or point MUSICWRIGHT_FFMPEG at a build with libvorbis")
+    if not recopy(p, [], n):
+        warn.append(f"{p.name} is {frames(p) - n} samples longer than the music, a click where an engine loops the whole file: this ffmpeg has no "
+                    "libvorbis, and its own encoder pads the last block. Ship the WAV or FLAC, or point MUSICWRIGHT_FFMPEG at a build with libvorbis")
 
 
 def set_loop_points(path, start, end):
@@ -310,12 +314,16 @@ def keep_loop(src, dst, warn, cut=0.0):
     was, rate, n = probe(src)["sample_rate"], probe(dst)["sample_rate"], frames(dst)
     start = round((pts[0] / was - cut) * rate)
     end = start + round((pts[1] - pts[0]) * rate / was)
-    if start < 0 or end > n + 1 or end <= start:
-        if loop_points(dst):
-            retag(dst, {"LOOPSTART": "", "LOOPLENGTH": ""})
-        warn.append(f"{Path(src).name} loops from {pts[0] / was:.3f} to {pts[1] / was:.3f} s and the result does not hold all of that, so it has no loop points")
+    try:
+        if start < 0 or end > n + 1 or end <= start:
+            warn.append(f"{Path(src).name} loops from {pts[0] / was:.3f} to {pts[1] / was:.3f} s and the result does not hold all of that, so it has no loop points")
+            if loop_points(dst):
+                retag(dst, {"LOOPSTART": "", "LOOPLENGTH": ""})
+            return None
+        set_loop_points(dst, start, min(end, n))
+    except MwError as e:
+        warn.append(str(e))
         return None
-    set_loop_points(dst, start, min(end, n))
     return point_row(start, min(end, n), rate)
 
 
@@ -983,8 +991,8 @@ def cmd_loop(a):
         wav16 = ["-af", "aresample=osf=s16:dither_method=triangular", "-c:a", "pcm_s16le"]
         codec = (["-c:a", "pcm_s24le"] if a.bits == 24 else wav16) if dst.suffix.lower() == ".wav" else out_codec(dst)
         loop_tags = ["-metadata", f"LOOPSTART={at - first}", "-metadata", f"LOOPLENGTH={nbody}"]
-        # an .ogg --out with --ogg is tagged in this pass; re-encoding it onto itself would fail
-        meta = loop_tags if a.ogg and is_ogg else []
+        # an .ogg --out with --ogg or an intro is tagged in this pass; re-encoding it onto itself would fail
+        meta = loop_tags if is_ogg and (a.ogg or intro is not None) else []
         render = ["-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-i", str(raw_out)]
         ffmpeg(render + codec + meta + [str(dst)])
         if og and not meta:  # from the render, not from --out: that one is dithered, or may be lossy already
