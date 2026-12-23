@@ -13,11 +13,12 @@ Commands
            including parts added to an existing track (--task lego --src --track)
   measure  loudness (LUFS, LRA, true peak), duration, head and tail silence, clipping signs
   sheet    one PNG of spectrogram + waveform rows for several takes (the agent's way to look)
-  master   two-pass loudness normalisation to a named preset
+  master   bring a file to a named loudness preset: one gain where the peaks allow it, else a two-pass loudnorm that says so
   edit     trim, fade and convert one file
   join     crossfade movements into one cue
-  loop     make a seamless loop (tail crossfaded into head), optionally bar-aligned, and check the seam
-  seam     score how audible a file's loop seam is
+  loop     make a seamless loop (tail crossfaded into head), optionally bar-aligned, and check the seam; with --intro-from, one
+           file with an intro that plays once and its loop points
+  seam     score how audible a file's loop seam is, at its loop points when it has them
   duck     duck music under dialogue or a video's own sound, optionally remux the video
   mix      layer stems (gain, offset, pan) into one file and write the aligned stems
   pulse    is there a beat: onsets, inter-onset spread, autocorrelation and grid fit (stdlib)
@@ -45,6 +46,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -190,6 +192,100 @@ def out_codec(path):
     return {".wav": ["-c:a", "pcm_s24le"], ".flac": ["-c:a", "flac"],
             ".mp3": ["-c:a", "libmp3lame", "-q:a", "0"], ".opus": ["-c:a", "libopus", "-b:a", "160k"],
             ".m4a": ["-c:a", "aac", "-b:a", "256k"]}.get(ext, [])
+
+
+# ---------------------------------------------------------------- loop points
+
+LOOP_EXT = (".wav", ".ogg", ".flac")
+
+
+def frames(path):
+    """Samples per channel."""
+    s = json.loads(run([ffmpeg_bin("ffprobe"), "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=duration_ts,time_base,sample_rate",
+                        "-of", "json", str(path)]).stdout)["streams"][0]
+    num, den = (int(v) for v in s["time_base"].split("/"))
+    return round(int(s.get("duration_ts") or 0) * num * int(s["sample_rate"]) / den)
+
+
+def loop_points(path):
+    """(first sample, one past the last) of the loop a file states: a WAV's smpl chunk, or LOOPSTART and LOOPLENGTH tags. None without one."""
+    p = Path(path)
+    if p.suffix.lower() == ".wav":
+        with open(p, "rb") as f:
+            if f.read(12)[8:] != b"WAVE":
+                return None
+            while True:
+                h = f.read(8)
+                if len(h) < 8:
+                    return None
+                size = struct.unpack("<I", h[4:])[0]
+                if h[:4] == b"smpl" and size >= 60:
+                    start, last = struct.unpack("<44x2I", f.read(52))
+                    return start, last + 1
+                f.seek(size + size % 2, 1)
+    d = json.loads(run([ffmpeg_bin("ffprobe"), "-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "json", str(p)]).stdout or "{}")
+    tags = {}
+    for holder in [d.get("format") or {}] + (d.get("streams") or []):
+        tags.update({k.upper(): v for k, v in (holder.get("tags") or {}).items()})
+    try:
+        return int(tags["LOOPSTART"]), int(tags["LOOPSTART"]) + int(tags["LOOPLENGTH"])
+    except (KeyError, ValueError):
+        return None
+
+
+def retag(f, tags):
+    """Write tags into a finished FLAC or OGG without encoding it again; its other tags stay, an empty value removes one."""
+    f = Path(f)
+    tmp = f.with_name(f"{f.stem}.{uuid.uuid4().hex[:8]}{f.suffix}")
+    args = ["-y", "-i", str(f), "-map", "0", "-map_metadata", "0", "-c", "copy"]
+    for k, v in tags.items():  # an OGG keeps its tags on the stream, a FLAC on the file
+        args += ["-metadata", f"{k}={v}", "-metadata:s:a:0", f"{k}={v}"]
+    try:
+        ffmpeg(args + [str(tmp)])
+        os.replace(tmp, f)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def set_loop_points(path, start, end):
+    """Write loop points into a finished file: a smpl chunk in a WAV (Unity, Godot and FMOD Studio read it), else tags in samples (RPG Maker)."""
+    p = Path(path)
+    if p.suffix.lower() != ".wav":
+        return retag(p, {"LOOPSTART": start, "LOOPLENGTH": end - start})
+    rate = probe(p)["sample_rate"]
+    with open(p, "r+b") as f:
+        if f.seek(0, 2) % 2:
+            f.write(bytes(1))
+        # nine header fields (the sample period in ns, middle C, one loop), then the loop: forward, first sample, last sample played, for ever
+        f.write(b"smpl" + struct.pack("<16I", 60, 0, 0, round(1e9 / rate), 60, 0, 0, 0, 1, 0, 0, 0, start, end - 1, 0, 0))
+        size = f.tell() - 8
+        f.seek(4)
+        f.write(struct.pack("<I", size))
+
+
+def point_row(start, end, rate):
+    return {"start": start, "length": end - start, "start_s": round(start / rate, 6), "end_s": round(end / rate, 6)}
+
+
+def keep_loop(src, dst, warn, cut=0.0):
+    """Carry the loop points of src to dst, a copy of it that begins `cut` s later and may have another rate or container.
+    ffmpeg drops a WAV's and copies tags as they are, which is wrong after a cut or a new rate. Returns them for the reply, or None."""
+    pts = loop_points(src)
+    if not pts:
+        return None
+    if Path(dst).suffix.lower() not in LOOP_EXT:
+        warn.append(f"{Path(dst).suffix} cannot hold the loop points of {Path(src).name}; use {', '.join(LOOP_EXT)}")
+        return None
+    was, rate, n = probe(src)["sample_rate"], probe(dst)["sample_rate"], frames(dst)
+    start = round((pts[0] / was - cut) * rate)
+    end = start + round((pts[1] - pts[0]) * rate / was)
+    if start < 0 or end > n + 1 or end <= start:
+        if loop_points(dst):
+            retag(dst, {"LOOPSTART": "", "LOOPLENGTH": ""})
+        warn.append(f"{Path(src).name} loops from {pts[0] / was:.3f} to {pts[1] / was:.3f} s and the result does not hold all of that, so it has no loop points")
+        return None
+    set_loop_points(dst, start, min(end, n))
+    return point_row(start, min(end, n), rate)
 
 
 def http(url, payload=None, timeout=30):
@@ -392,11 +488,13 @@ def master_peak(src, a):
     dst = out_file(a.out, src) if a.out else src.with_name(f"{src.stem}_premaster.wav")
     g = round(a.peak - before["sample_peak_db"], 2)
     ffmpeg(["-y", "-i", str(src), "-af", f"volume={g}dB"] + out_codec(dst) + [str(dst)])
+    warn = []
+    loop = keep_loop(src, dst, warn)
     after = measure_file(dst)
-    return {"ok": True, "out": str(dst.resolve()), "mode": "peak", "gain_db": g,
+    return {"ok": True, "out": str(dst.resolve()), "mode": "peak", "gain_db": g, **({"loop_points": loop} if loop else {}),
             "before": {k: before[k] for k in ("lufs_i", "sample_peak_db", "true_peak_dbtp")},
             "after": {k: after[k] for k in ("lufs_i", "sample_peak_db", "true_peak_dbtp", "sample_rate")},
-            "warnings": [], "next": "hand this to the mastering engineer with the reference and the destination; do not master it again here"}
+            "warnings": warn, "next": "hand this to the mastering engineer with the reference and the destination; do not master it again here"}
 
 
 def master_shared(files, a, name, ti, tp):
@@ -414,14 +512,15 @@ def master_shared(files, a, name, ti, tp):
         raise MwError(f"--shared-gain writes one file per input, so --out is a folder, not {od.name}")
     if od:
         od.mkdir(parents=True, exist_ok=True)
-    rows, used = [], {}
+    rows, used, warn = [], {}, []
     for f, m in zip(files, before):
         folder = od or f.parent
         dst = out_file(folder / (free_name(f"{f.stem}_shared", used.setdefault(str(folder.resolve()), set())) + ".wav"), *files)
         ffmpeg(["-y", "-i", str(f), "-af", f"volume={g}dB", "-ar", str(a.rate)] + out_codec(dst) + [str(dst)])
+        loop = keep_loop(f, dst, warn)
         after = measure_file(dst)
-        rows.append({"file": str(f), "out": str(dst.resolve()), "before_lufs": m["lufs_i"], "after": {k: after[k] for k in ("lufs_i", "true_peak_dbtp", "lra", "duration_s", "sample_rate")}})
-    warn = []
+        rows.append({"file": str(f), "out": str(dst.resolve()), "before_lufs": m["lufs_i"], "after": {k: after[k] for k in ("lufs_i", "true_peak_dbtp", "lra", "duration_s", "sample_rate")},
+                     **({"loop_points": loop} if loop else {})})
     if by_peak < by_level:
         warn.append(f"the loudest file sits {round(by_level - by_peak, 1)} LU under the target because a peak would pass {tp} dBTP; no limiter is used, so limit that file first if it must reach the target")
     return {"ok": True, "mode": "shared-gain", "preset": name, "target": {"lufs": ti, "true_peak": tp}, "gain_db": g, "files": rows,
@@ -466,12 +565,13 @@ def cmd_master(a):
                         f"To keep them, lower the target by {need - room:.1f} dB.")
         else:
             warn.append(f"loudnorm squeezed the loudness range of {lra} LU towards the --lra {a.lra:g} you gave (dynamic mode); leave --lra out to keep it.")
+    loop = keep_loop(src, dst, warn)
     after = measure_file(dst)
     if after["lufs_i"] is not None and abs(after["lufs_i"] - ti) > 1.0:
         warn.append(f"result {after['lufs_i']} LUFS is more than 1 LU from the target {ti}")
     return {"ok": True, "out": str(dst.resolve()), "preset": name, "target": {"lufs": ti, "true_peak": tp},
             "preset_note": None if custom else p.get("note"), "lra_hint": None if custom else p.get("lra_hint"), "normalization": mode,
-            "gain_db": gain,
+            "gain_db": gain, **({"loop_points": loop} if loop else {}),
             "before": {k: before[k] for k in ("lufs_i", "true_peak_dbtp", "lra")},
             "after": {k: after[k] for k in ("lufs_i", "true_peak_dbtp", "lra", "duration_s", "sample_rate")},
             "warnings": warn}
@@ -506,7 +606,9 @@ def cmd_edit(a):
     dst = out_file(a.out, src)
     extra = ["-ar", str(a.rate)] if a.rate else []
     ffmpeg(["-y", "-i", str(src), "-af", ",".join(f)] + extra + out_codec(dst) + [str(dst)])
-    return {"ok": True, "out": str(dst.resolve()), "length_s": round(length, 3), **{k: v for k, v in probe(dst).items()}, "warnings": warn}
+    loop = keep_loop(src, dst, warn, start)
+    return {"ok": True, "out": str(dst.resolve()), "length_s": round(length, 3), **{k: v for k, v in probe(dst).items()},
+            **({"loop_points": loop} if loop else {}), "warnings": warn}
 
 
 def cmd_join(a):
@@ -533,6 +635,14 @@ def cmd_join(a):
                           "hit after it would come early; render it longer, or lower its --lengths or --xfade")
         else:
             raise MwError(f"{f.name} lasts {have:g} s, less than the crossfade of {x:g} s")
+    for i, f in enumerate(files):  # a generated part often writes its own ending and falls silent inside its slot
+        m = measure_file(f)
+        heard, handover = m["duration_s"] - m["tail_silence_s"], lengths[i] if lengths else m["duration_s"] - x
+        if i < len(files) - 1 and m["tail_silence_s"] and heard < handover - 0.05:
+            warn.append(f"{f.name} goes quiet at {heard:.1f} s and the next part comes in at {handover:.1f}: a hole of {handover - heard:.1f} s. "
+                        "Render it 12 to 15 s longer than its slot, or pick another take")
+        if i and m["head_silence_s"] > 0.5:
+            warn.append(f"{f.name} starts with {m['head_silence_s']:g} s of silence, so it is heard that much after its hit; trim it (mw.py edit --start)")
     inputs, parts = [], []
     for i, f in enumerate(files):
         inputs += ["-i", str(f)]
@@ -641,7 +751,7 @@ def seam_channel(L, rate):
 
 def seam_score(path):
     """The worst channel's seam (a jump on one side of a stereo loop is as audible as one on both). A channel with nothing in the
-    half second either side counts only when every channel is silent there."""
+    half second either side counts only when every channel is silent there. A file with loop points is scored where its loop joins."""
     p = need_file(path)
     tmpd = None
     codec = probe(p)["codec"]
@@ -655,8 +765,13 @@ def seam_score(path):
     finally:
         if tmpd:
             shutil.rmtree(tmpd, ignore_errors=True)
-    n = len(chans[0])
-    if n < 1000:
+    n, pts, note = len(chans[0]), loop_points(p), []
+    if pts and pts[1] <= n:
+        chans = [c[pts[0]:pts[1]] for c in chans]
+    elif pts:
+        note.append(f"its loop points end at sample {pts[1]} and it has {n}: they are from another rate or length, so the whole file was scored")
+        pts = None
+    if len(chans[0]) < 1000:
         raise MwError("file too short for a seam check")
     rows = [dict(seam_channel(c, rate), channel=i + 1) for i, c in enumerate(chans) if max(c) > 0 or min(c) < 0]
     if not rows:
@@ -664,10 +779,14 @@ def seam_score(path):
     rows = [r for r in rows if r["sounds"]] or rows
     worst = max(rows, key=lambda r: (SEAM_VERDICTS.index(r["verdict"]), r["ratio"], abs(r["level_jump_db"])))
     del worst["sounds"]
-    res = {"file": str(p), **worst, "samples": n, "rate": rate}
+    res = {"file": str(p), **worst, "samples": len(chans[0]), "rate": rate}
+    if pts and pts != (0, n):
+        res["loop_points"] = point_row(*pts, rate)
     if codec in ("mp3", "aac"):
-        res["note"] = (f"{codec} pads both ends; ffmpeg took off what the file declares, but an engine or player that does not will play "
-                       "a gap here. Ship the loop as WAV, FLAC or OGG")
+        note.append(f"{codec} pads both ends; ffmpeg took off what the file declares, but an engine or player that does not will play "
+                    "a gap here. Ship the loop as WAV, FLAC or OGG")
+    if note:
+        res["note"] = "; ".join(note)
     return res
 
 
@@ -694,6 +813,9 @@ def seam_chords(path, seconds=1.0):
         (L,), rate = read_pcm16(wav)
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
+    pts, was = loop_points(path), probe(path)["sample_rate"]
+    if pts and pts[1] <= frames(path):
+        L = L[pts[0] * rate // was:pts[1] * rate // was]
     n = min(int(seconds * rate), len(L) // 2)
     if n < 800:
         raise MwError("file too short for a chord comparison")
@@ -759,21 +881,31 @@ def cmd_loop(a):
     src = need_file(a.input)
     info = probe(src)
     x = a.xfade
-    start = a.start or 0.0
+    start, intro = a.start or 0.0, a.intro_from
+    # The tail after a plain loop is folded into its head. With an intro the first pass must stay the take itself, so the end of the
+    # loop fades into what comes before its start instead, and the source needs no tail.
+    fold = x if intro is None else 0.0
     if a.bars:
         if not a.bpm:
             raise MwError("--bars needs --bpm")
         if a.end is not None:
             raise MwError("give --bars or --end, not both: --bars sets the end of the loop")
         body = a.bars * a.beats_per_bar * 60.0 / a.bpm
-        end = start + body + x
+        end = start + body + fold
     else:
         end = a.end if a.end is not None else info["duration_s"]
-        body = end - start - x
+        body = end - start - fold
     if end > info["duration_s"] + 1e-3:
         raise MwError(f"loop needs {end:.2f} s of source but the file is {info['duration_s']} s; lower --bars or --start")
     if body <= x:
         raise MwError("loop body must be longer than the crossfade")
+    if intro is not None:
+        if not 0 <= intro < start:
+            raise MwError("--intro-from is where the intro begins in the take: 0 or more, and before --start, where the loop begins")
+        if start < x:
+            raise MwError(f"with an intro the loop's end fades into what comes before --start, so --start must be at least --xfade ({x:g} s)")
+        if Path(a.out).suffix.lower() not in LOOP_EXT:
+            raise MwError(f"{Path(a.out).suffix or 'a file with no ending'} cannot hold loop points; use {', '.join(LOOP_EXT)}")
     dst = out_file(a.out, src)
     og = out_file(dst.with_suffix(".ogg"), src) if a.ogg else None  # take.ogg looped to take.wav --ogg would lose the take
     # out = (tail fading out + head fading in) followed by seg[x : L-x]; length L - x.
@@ -784,7 +916,8 @@ def cmd_loop(a):
     tmpd = Path(tempfile.mkdtemp(prefix="mw_loop_"))
     try:
         raw_in, raw_out = tmpd / "in.f32", tmpd / "out.f32"
-        ffmpeg(["-y", "-ss", f"{start:.6f}", "-i", str(src), "-t", f"{end - start:.6f}", "-ac", str(ch),
+        t0 = start if intro is None else min(intro, start - x)
+        ffmpeg(["-y", "-ss", f"{t0:.6f}", "-i", str(src), "-t", f"{end - t0:.6f}", "-ac", str(ch),
                 "-ar", str(rate), "-f", "f32le", "-c:a", "pcm_f32le", str(raw_in)])
         buf = array("f")
         buf.frombytes(raw_in.read_bytes())
@@ -793,37 +926,48 @@ def cmd_loop(a):
         nx = int(round(x * rate))
         nbody = int(round(body * rate))
         have = len(buf) // ch
-        if have < nbody + nx:
-            raise MwError(f"decoded only {have} frames, need {nbody + nx}; lower --bars or --start")
-        out_buf = array("f", buf[: nbody * ch])
+        first, at = (0, 0) if intro is None else (int(round((intro - t0) * rate)), int(round((start - t0) * rate)))  # of the file, of the loop
+        stop = at + nbody
+        need = stop + int(round(fold * rate))
+        if have < need:
+            raise MwError(f"decoded only {have} frames, need {need}; lower --bars or --start")
+        out_buf = array("f", buf[first * ch: stop * ch])
+        # the crossfade: where it lies in the output, and in the take what fades in and what fades out
+        put, fin, fout = (0, 0, stop) if intro is None else (stop - nx - first, at - nx, stop - nx)
         for i in range(nx):
             gin = math.sin(0.5 * math.pi * (i + 0.5) / nx)
             gout = math.cos(0.5 * math.pi * (i + 0.5) / nx)
             for c in range(ch):
-                out_buf[i * ch + c] = buf[i * ch + c] * gin + buf[(nbody + i) * ch + c] * gout
+                out_buf[(put + i) * ch + c] = buf[(fin + i) * ch + c] * gin + buf[(fout + i) * ch + c] * gout
         if sys.byteorder == "big":
             out_buf.byteswap()
         raw_out.write_bytes(out_buf.tobytes())
         # float to 16-bit gets triangular dither; 24-bit needs none (Katz)
         wav16 = ["-af", "aresample=osf=s16:dither_method=triangular", "-c:a", "pcm_s16le"]
         codec = (["-c:a", "pcm_s24le"] if a.bits == 24 else wav16) if dst.suffix.lower() == ".wav" else out_codec(dst)
-        samples = nbody
-        loop_tags = ["-metadata", "LOOPSTART=0", "-metadata", f"LOOPLENGTH={samples}"]
+        loop_tags = ["-metadata", f"LOOPSTART={at - first}", "-metadata", f"LOOPLENGTH={nbody}"]
         # an .ogg --out with --ogg is tagged in this pass; re-encoding it onto itself would fail
         meta = loop_tags if a.ogg and dst.suffix.lower() == ".ogg" else []
         render = ["-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-i", str(raw_out)]
         ffmpeg(render + codec + meta + [str(dst)])
         if og and not meta:  # from the render, not from --out: that one is dithered, or may be lossy already
             ffmpeg(render + vorbis_codec() + loop_tags + [str(og)])
+        if intro is not None and not meta:
+            set_loop_points(dst, at - first, stop - first)
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
     res = {"ok": True, "out": str(dst.resolve()), "loop_length_s": round(body, 4), "loop_samples": nbody,
-           "source_window_s": [round(start, 3), round(end, 3)], "xfade_s": x, "seam": seam_score(dst), "warnings": []}
+           "source_window_s": [round(t0, 3), round(end, 3)], "xfade_s": x, "seam": seam_score(dst), "warnings": []}
+    if intro is not None:
+        res["loop_points"] = point_row(at - first, stop - first, rate)
+        res["intro_note"] = ("the intro plays once where the engine reads the file's loop points: Unity (Loop on), Godot 4 and FMOD Studio from the WAV, "
+                             "RPG Maker from the OGG; WebAudio takes them as loopStart and loopEnd. Any other player repeats the intro too, so check once in the engine")
     if dst.suffix.lower() in (".mp3", ".m4a", ".aac"):
         res["warnings"].append(f"{dst.suffix} pads both ends of the file, so a player that ignores its delay data plays a gap at the seam; use .wav, .flac or .ogg for a loop")
     if a.ogg:
         res["ogg"] = str(og.resolve())
-        res["ogg_note"] = "LOOPSTART/LOOPLENGTH (in samples) are read by RPG Maker and some players; Unity ignores them, so set Loop on the AudioSource and import the WAV or this OGG"
+        res["ogg_note"] = ("LOOPSTART/LOOPLENGTH (in samples) are read by RPG Maker and some players; Unity ignores them, so set Loop on the AudioSource and import "
+                           + ("the WAV or this OGG" if intro is None else "the WAV, whose loop points it reads"))
     if a.bars:
         res["bars"] = a.bars
         res["bpm"] = a.bpm
@@ -1970,9 +2114,10 @@ def cmd_monobass(a):
           f"[h][l]amerge=inputs=2,pan=stereo|c0=c0+c2|c1=c1+c2[o]")
     before = mixcheck_of(src)
     ffmpeg(["-nostdin", "-y", "-i", str(src), "-filter_complex", fc, "-map", "[o]"] + out_codec(dst) + [str(dst)])
-    after = mixcheck_of(dst)
-    return {"ok": True, "out": str(dst.resolve()), "hz": a.hz,
-            "before": before["stereo"], "after": after["stereo"],
+    after, warn = mixcheck_of(dst), []
+    loop = keep_loop(src, dst, warn)
+    return {"ok": True, "out": str(dst.resolve()), "hz": a.hz, **({"loop_points": loop} if loop else {}),
+            "before": before["stereo"], "after": after["stereo"], "warnings": warn,
             "next": "listen: the low end should sit centred and firmer; nothing above the crossover changes"}
 
 
@@ -3365,15 +3510,9 @@ def tag_take(f, meta, seed, take_id):
             "MUSICWRIGHT_SEED": seed, "COMMENT": meta.get("caption"), "LYRICS": meta.get("lyrics"),
             "ENCODED_BY": f"musicwright {VERSION}"}
     tags = {k: str(v) for k, v in tags.items() if v not in (None, "")}
-    tmp = f.with_name(f.stem + ".tagging" + f.suffix)
-    args = ["-y", "-i", str(f), "-map", "0", "-map_metadata", "0", "-c", "copy"]
-    for k, v in tags.items():
-        args += ["-metadata", f"{k}={v}"]
     try:
-        ffmpeg(args + [str(tmp)])
-        os.replace(tmp, f)
+        retag(f, tags)
     except (MwError, OSError):
-        tmp.unlink(missing_ok=True)
         return None
     return tags
 
@@ -3882,6 +4021,8 @@ def build_parser():
     s.add_argument("--bpm", type=float)
     s.add_argument("--beats-per-bar", type=int, default=4)
     s.add_argument("--xfade", type=float, default=1.5)
+    s.add_argument("--intro-from", type=float, metavar="S",
+                   help="keep the take from S seconds up to --start as an intro that plays once, with the loop's points in the file")
     s.add_argument("--rate", type=int, default=48000)
     s.add_argument("--ogg", action="store_true", help="also write an OGG with LOOPSTART/LOOPLENGTH tags")
     s.add_argument("--bits", type=int, choices=[16, 24], default=16, help="WAV depth: 16 is dithered, 24 needs no dither")

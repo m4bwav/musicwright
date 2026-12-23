@@ -16,11 +16,13 @@ import os
 import re
 import shutil
 import socket
+import struct
 import subprocess
 import sys
 import tempfile
 import unittest
 import wave
+from array import array
 from pathlib import Path
 from unittest import mock
 
@@ -1299,6 +1301,15 @@ class Join(unittest.TestCase):
         self.assertEqual(code, 0, d)  # a short last part moves no hit: the cue only ends early, and says so
         self.assertIn("ends 2.00 s early", d["warnings"][0])
         self.assertAlmostEqual(d["duration_s"], 10.0, delta=0.01)
+        # a part that has fallen silent before its hit, or begins silent after it, is a hole in the cue (tail: 4 s of tone, 5 of nothing)
+        code, d = run("join", FX["tail"], FX["key"], "--out", TMP / "j_hole.wav", "--lengths", "6,5", "--xfade", "1")
+        self.assertEqual((code, len(d["warnings"])), (0, 2), d)
+        self.assertIn("tail.wav goes quiet at 4.0 s and the next part comes in at 6.0: a hole of 2.0 s", d["warnings"][0])
+        self.assertIn("key.wav starts with 4 s of silence", d["warnings"][1])
+        code, d = run("join", FX["tail"], FX["tone330"], "--out", TMP / "j_hole2.wav", "--xfade", "1")
+        self.assertIn("a hole of 4.0 s", d["warnings"][0])
+        code, d = run("join", FX["tail"], FX["tone330"], "--out", TMP / "j_whole.wav", "--lengths", "3.5,3", "--xfade", "1")
+        self.assertEqual((code, d["warnings"]), (0, []), d)
         code, d = run("join", FX["tone330"], FX["tone550"], "--out", TMP / "j_zero.wav", "--lengths", "4,4", "--xfade", "0")
         self.assertIn("--xfade must be above 0", d["error"])  # ffmpeg reads 0 as its default of 44,100 samples
 
@@ -1379,6 +1390,69 @@ class Loop(unittest.TestCase):
         code, d = run("loop", FX["tone220"], "--out", TMP / "loop_plain.wav", "--bars", "2", "--bpm", "120")
         self.assertEqual(d["warnings"], [])
         self.assertNotIn("note", d["seam"])
+
+    def test_an_intro_and_its_loop_in_one_file(self):
+        take = TMP / "intro_take.wav"  # noise: every sample is its own place in the take
+        ff("-f", "lavfi", "-i", f"aevalsrc='0.4*(2*random(0)-1)':s={RATE}:d=16", "-c:a", "pcm_f32le", take)
+        dst = TMP / "intro_loop.wav"
+        code, d = run("loop", take, "--start", "5", "--intro-from", "1", "--bars", "3", "--bpm", "97", "--xfade", "0.5",
+                      "--bits", "24", "--ogg", "--out", dst)
+        self.assertEqual(code, 0, d)
+        body, nx = round(3 * 4 * 60 / 97 * RATE), RATE // 2
+        self.assertEqual((d["loop_points"]["start"], d["loop_points"]["length"], frames_of(dst)), (4 * RATE, body, 4 * RATE + body))
+        # a WAV reader finds: one loop, forward, for ever, from its first sample to its last
+        raw = dst.read_bytes()
+        self.assertEqual(struct.unpack("<I", raw[4:8])[0] + 8, len(raw))
+        at = raw.rindex(b"smpl")
+        head = struct.unpack("<16I", raw[at + 4:at + 68])
+        self.assertEqual((head[0], head[8], head[11:15]), (60, 1, (0, 4 * RATE, 4 * RATE + body - 1, 0)))
+        self.assertEqual((tags(d["ogg"]).get("LOOPSTART"), tags(d["ogg"]).get("LOOPLENGTH")), (str(4 * RATE), str(body)))
+
+        def samples(p):
+            b = subprocess.run(["ffmpeg", "-v", "error", "-i", str(p), "-f", "f32le", "-c:a", "pcm_f32le", "-"], capture_output=True, check=True).stdout
+            return array("f", b)
+        src, out = samples(take), samples(dst)
+        # the first pass is the take itself up to the crossfade, whose last sample is the one before the loop's first: no jump back
+        self.assertLess(max(abs(out[i] - src[RATE + i]) for i in range(0, 4 * RATE + body - nx, 11)), 1e-6)
+        self.assertLess(abs(out[-1] - src[5 * RATE - 1]), 1e-4)
+        s = run("seam", dst)[1]["files"][0]
+        self.assertEqual((s["samples"], s["loop_points"]["start"], s["verdict"]), (body, 4 * RATE, "clean"))
+
+    def test_an_intro_needs_room_and_a_file_that_holds_loop_points(self):
+        for args, text in ((("--start", "5", "--intro-from", "5"), "before --start"), (("--start", "1", "--intro-from", "0"), "at least --xfade"),
+                           (("--intro-from", "0"), "before --start")):
+            code, d = run("loop", FX["tone220"], *args, "--bars", "2", "--bpm", "120", "--out", TMP / "intro_no.wav")
+            self.assertEqual(code, 1, args)
+            self.assertIn(text, d["error"], args)
+        code, d = run("loop", FX["tone220"], "--start", "5", "--intro-from", "0", "--bars", "2", "--bpm", "120", "--out", TMP / "intro_no.mp3")
+        self.assertEqual(code, 1, d)
+        self.assertIn(".mp3 cannot hold loop points", d["error"])
+        self.assertFalse((TMP / "intro_no.mp3").exists() or (TMP / "intro_no.wav").exists())
+
+    def test_loop_points_follow_the_music(self):
+        # in at 1 s, loop from 3 to 7 s of the take, at 44.1 kHz; master writes 48 kHz
+        code, d = run("loop", FX["tone220"], "--start", "3", "--intro-from", "1", "--bars", "2", "--bpm", "120", "--xfade", "1",
+                      "--rate", "44100", "--ogg", "--out", TMP / "points.wav")
+        self.assertEqual((code, d["loop_points"]["start"], d["loop_points"]["length"]), (0, 88200, 176400), d)
+        for src in ("points.wav", "points.ogg"):
+            for ext in (".wav", ".ogg"):
+                dst = TMP / f"points_{src[-3:]}{ext}"
+                code, d = run("master", TMP / src, "--preset", "game-music", "--out", dst)
+                self.assertEqual((code, mw.loop_points(dst)), (0, (96000, 288000)), d)
+                self.assertEqual(run("seam", dst)[1]["files"][0]["samples"], 192000)
+        for args, want in ((("--start", "1"), (44100, 220500)), (("--rate", "48000"), (96000, 288000)), (("--start", "2.5"), None), (("--end", "5"), None)):
+            for ext in (".wav", ".ogg"):
+                dst = TMP / f"points_cut{ext}"
+                code, d = run("edit", TMP / "points.ogg", *args, "--out", dst)
+                self.assertEqual((code, mw.loop_points(dst), len(d["warnings"])), (0, want, 0 if want else 1), (args, ext, d))
+        code, d = run("master", TMP / "points.wav", "--preset", "game-music", "--out", TMP / "points.mp3")
+        self.assertIn("cannot hold the loop points", d["warnings"][0])
+        # tags left behind by another tool at another rate: said, and the whole file scored
+        half = TMP / "points_half.ogg"
+        ff("-i", TMP / "points.ogg", "-ar", "22050", "-c:a", "libvorbis", half)
+        s = run("seam", half)[1]["files"][0]
+        self.assertEqual(s["samples"], frames_of(half))
+        self.assertIn("from another rate or length", s["note"])
 
     def test_the_input_is_never_overwritten(self):
         take = TMP / "take_to_keep.wav"
