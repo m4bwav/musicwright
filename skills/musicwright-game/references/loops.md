@@ -46,8 +46,8 @@ tags" below). S is where the loop begins in the take, T where the intro begins (
 
 `mw.py loop <take> --start <S> --intro-from <T> --bars N --bpm B --xfade 1.5 --out theme.wav [--ogg]`
 
-The file runs from T to the end of the loop. The first pass is the untouched take. The last `--xfade`
-seconds of the loop fade into what the take plays just before S, so the jump back to S is
+The file runs from T to the end of the loop. It is the untouched take up to the last `--xfade`
+seconds of the loop, which fade into what the take plays just before S, so the jump back to S is
 continuous; S must therefore lie at least `--xfade` into the take, and no tail is needed after the
 loop. The WAV carries a `smpl` chunk, the OGG `LOOPSTART` and `LOOPLENGTH`; `loop_points` in the reply
 gives them in samples and in seconds.
