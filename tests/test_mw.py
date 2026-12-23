@@ -1449,7 +1449,7 @@ class Loop(unittest.TestCase):
         self.assertIn("cannot hold the loop points", d["warnings"][0])
         # tags left behind by another tool at another rate: said, and the whole file scored
         half = TMP / "points_half.ogg"
-        ff("-i", TMP / "points.ogg", "-ar", "22050", "-c:a", "libvorbis", half)
+        ff("-i", TMP / "points.ogg", "-ar", "22050", *mw.vorbis_codec(), half)
         s = run("seam", half)[1]["files"][0]
         self.assertEqual(s["samples"], frames_of(half))
         self.assertIn("from another rate or length", s["note"])
