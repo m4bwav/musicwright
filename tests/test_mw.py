@@ -80,6 +80,12 @@ def mean_volume(path, start, end, af=""):
     return float(m.group(1)) if m and m.group(1) != "-inf" else -200.0
 
 
+def frames_of(path):
+    """Sample frames in a file, counted by decoding it."""
+    p = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "1", "-f", "s16le", "-"], capture_output=True)
+    return len(p.stdout) // 2
+
+
 def tags(path):
     p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format_tags:stream_tags", "-of", "json", str(path)],
                        capture_output=True, text=True)
@@ -255,6 +261,21 @@ class Basics(unittest.TestCase):
     def test_sections_to_lyrics(self):
         self.assertEqual(mw.sections_to_lyrics("Intro - soft flute| Verse |"), "[Intro - soft flute]\n\n[Verse]")
         self.assertIsNone(mw.sections_to_lyrics(None))
+
+
+class NegativeValues(unittest.TestCase):
+    """argparse before Python 3.14 takes "-0.2,0.25" for an option and ends with "expected one argument"."""
+
+    def test_lists_that_start_with_a_minus(self):
+        a = mw.build_parser().parse_args(["mix", "a.wav", "b.wav", "--out", "c.wav", "--pans", "-0.2,0.25", "--gains", "-3,-6",
+                                          "--offsets", "-1,0", "--shelves", "-.5,0"])
+        self.assertEqual((a.pans, a.gains, a.offsets, a.shelves), ("-0.2,0.25", "-3,-6", "-1,0", "-.5,0"))
+        self.assertEqual(a.files, ["a.wav", "b.wav"])
+
+    def test_an_unknown_option_is_still_refused(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit) as e:
+            mw.build_parser().parse_args(["mix", "a.wav", "--out", "c.wav", "--pan", "-0.2", "-x"])
+        self.assertEqual(e.exception.code, 2)
 
 
 class GenDryRun(unittest.TestCase):
@@ -1048,6 +1069,18 @@ class Measure(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("no such file", d["error"])
 
+    def test_silence_and_a_blip_have_no_loudness(self):
+        # ebur128 prints -70.0 LUFS for both; that is its floor, not a loudness
+        silent = lavfi(f"anullsrc=r={RATE}:cl=stereo", TMP / "audio" / "silent.wav", af="atrim=end=5")
+        blip = lavfi(f"sine=frequency=440:sample_rate={RATE}:duration=0.2", TMP / "audio" / "blip.wav")
+        for m in run("measure", silent, blip)[1]["files"]:
+            self.assertIsNone(m["lufs_i"], m)
+            self.assertTrue(any("no measurable loudness" in w for w in m["warnings"]), m)
+            code, d = run("master", m["file"], "--out", TMP / "never.wav")
+            self.assertEqual(code, 1)
+            self.assertIn("nothing to master", d["error"])
+        self.assertFalse((TMP / "never.wav").exists())
+
     def test_ffmpeg_env_override_finds_ffprobe_beside_it(self):
         os.environ["MUSICWRIGHT_FFMPEG"] = shutil.which("ffmpeg")
         try:
@@ -1141,6 +1174,51 @@ class Master(unittest.TestCase):
         for w in d["warnings"]:
             self.assertNotIn("peaks allow", w)
 
+    def steps(self, name, hits=0.0):
+        """Four 6 s steps, each 8 dB louder: a loudness range far over 11 LU, as a film cue that builds has. Hits: a 5 ms peak on each."""
+        return lavfi(f"aevalsrc='0.012*pow(10,floor(t/6)*8/20)*sin(2*PI*440*t)+{hits}*lt(mod(t,6),0.005)*sin(2*PI*1000*t)':s={RATE}:d=24",
+                     TMP / "audio" / name, extra=("-ac", "2"))
+
+    def test_a_wide_source_gets_one_gain_and_keeps_its_steps(self):
+        src = self.steps("wide.wav")
+        dst = TMP / "wide_master.wav"
+        code, d = run("master", src, "--preset", "broadcast", "--out", dst)
+        self.assertEqual(code, 0, d)
+        self.assertGreater(d["before"]["lra"], 15)  # over the 11 LU loudnorm squeezed every source to
+        self.assertEqual((d["normalization"], d["warnings"]), ("linear", []))
+        self.assertAlmostEqual(d["after"]["lufs_i"], -23, delta=0.2)
+        for k in range(4):  # every step moved by the reported gain
+            t = 6 * k + 2
+            self.assertAlmostEqual(mean_volume(dst, t, t + 3) - mean_volume(src, t, t + 3), d["gain_db"], delta=0.15)
+
+    def test_dynamic_mode_names_its_cause(self):
+        src = self.steps("wide_hits.wav", 0.8)
+        code, d = run("master", src, "--preset", "streaming", "--out", TMP / "hot_master.wav")
+        self.assertEqual((code, d["normalization"], d["gain_db"]), (0, "dynamic", None), d)
+        self.assertRegex(d["warnings"][0], r"the target needs \+\d+\.\d dB and the peaks allow \+\d+\.\d")
+        code, d = run("master", src, "--preset", "broadcast", "--lra", "8", "--out", TMP / "squeezed.wav")
+        self.assertEqual((code, d["normalization"]), (0, "dynamic"), d)
+        self.assertIn("--lra 8", d["warnings"][0])
+        self.assertLess(d["after"]["lra"], d["before"]["lra"] - 3)  # asked for, and done
+
+    def test_shared_gain_keeps_files_of_one_name_apart(self):
+        a = lavfi(f"sine=frequency=440:sample_rate={RATE}:duration=3", self.sub("one") / "cue.wav")
+        b = lavfi(f"sine=frequency=880:sample_rate={RATE}:duration=3", self.sub("two") / "cue.wav", af="volume=-6dB")
+        code, d = run("master", a, b, "--shared-gain", "--lufs", "-24", "--out", TMP / "same_names")
+        self.assertEqual(code, 0, d)
+        self.assertEqual([Path(f["out"]).name for f in d["files"]], ["cue_shared.wav", "cue_shared_2.wav"])
+        self.assertAlmostEqual(d["files"][0]["after"]["lufs_i"] - d["files"][1]["after"]["lufs_i"], 6, delta=1)
+        code, d = run("preview", a, b, "--out", TMP / "same_previews")
+        self.assertEqual([Path(p["preview"]).name for p in d["previews"]], ["cue_normal.wav", "cue_normal_2.wav"])
+        self.assertEqual([p["file"] for p in d["previews"]], [a, b])
+        code, d = run("master", a, b, "--shared-gain", "--out", TMP / "folder.wav")
+        self.assertIn("--out is a folder", d["error"])
+
+    def sub(self, name):
+        p = TMP / "names" / name
+        p.mkdir(parents=True, exist_ok=True)
+        return p
+
     def test_unknown_preset(self):
         code, d = run("master", FX["tone"], "--preset", "loud")
         self.assertEqual(code, 1)
@@ -1165,6 +1243,26 @@ class Edit(unittest.TestCase):
         self.assertLess(mean_volume(dst, 0, 0.3), mean_volume(dst, 4, 6) - 10)
         self.assertLess(mean_volume(dst, 9.7, 10), mean_volume(dst, 4, 6) - 10)
 
+    def test_an_end_past_the_file_still_fades(self):
+        # the fade was timed from --end, so it never came and length_s was wrong
+        dst = TMP / "edit_past.wav"
+        code, d = run("edit", FX["tone"], "--out", dst, "--end", "12", "--fade-out", "2")
+        self.assertEqual((code, d["length_s"]), (0, 10.0), d)
+        self.assertIn("ends at 10 s", d["warnings"][0])
+        self.assertLess(mean_volume(dst, 9.9, 10), mean_volume(dst, 4, 6) - 15)
+        code, d = run("edit", FX["tone"], "--out", dst, "--start", "7", "--fade-out", "5")  # longer than the 3 s left
+        self.assertIn("--fade-out 5", d["warnings"][0])
+        self.assertLess(mean_volume(dst, 2.9, 3), mean_volume(dst, 0, 0.3) - 15)
+        code, d = run("edit", FX["tone"], "--out", dst, "--start", "11")
+        self.assertIn("past the end of the file", d["error"])
+
+    def test_converting_a_loop_keeps_every_sample(self):
+        # 8 bars at 90 bpm are 21.3333 s; the duration rounded to 1 ms used to cost 16 samples
+        loop = lavfi(f"sine=frequency=300:sample_rate={RATE}:duration=22", TMP / "audio" / "bars90.wav", af="atrim=end_sample=1024000")
+        for ext in (".flac", ".ogg"):
+            code, d = run("edit", loop, "--out", TMP / f"bars90{ext}")
+            self.assertEqual((code, frames_of(TMP / f"bars90{ext}")), (0, 1024000), d)
+
     def test_rate_and_bad_range(self):
         dst = TMP / "edit_rate.wav"
         code, d = run("edit", FX["tone"], "--out", dst, "--rate", "22050")
@@ -1184,6 +1282,25 @@ class Join(unittest.TestCase):
         self.assertEqual(code, 0, d)
         self.assertAlmostEqual(d["duration_s"], 7.5, delta=0.01)
         self.assertEqual(d["crossfade_centres_s"], [3.0, 5.5])
+        self.assertEqual((d["crossfade_starts_s"], d["warnings"]), ([3.0, 5.5], []))
+        # they are where each crossfade starts: at 3.1 s the next part is still far down, half-way through both are level
+        bp = "bandpass=f=550:width_type=q:w=8,bandpass=f=550:width_type=q:w=8"
+        full = mean_volume(dst, 4.2, 5.2, bp)
+        self.assertLess(mean_volume(dst, 3.02, 3.12, bp), full - 12)
+        self.assertAlmostEqual(mean_volume(dst, 3.45, 3.55, bp), full - 3, delta=1)
+
+    def test_a_part_too_short_for_its_slot_is_refused(self):
+        # it moved every later hit forward and still reported the planned times
+        code, d = run("join", FX["tone330"], FX["tone550"], "--out", TMP / "j_short.wav", "--lengths", "5.5,3", "--xfade", "1")
+        self.assertEqual(code, 1, d)
+        self.assertIn("tone330.wav lasts 6 s but needs 6.5", d["error"])
+        self.assertFalse((TMP / "j_short.wav").exists())
+        code, d = run("join", FX["tone330"], FX["tone550"], "--out", TMP / "j_last.wav", "--lengths", "4,8", "--xfade", "1")
+        self.assertEqual(code, 0, d)  # a short last part moves no hit: the cue only ends early, and says so
+        self.assertIn("ends 2.00 s early", d["warnings"][0])
+        self.assertAlmostEqual(d["duration_s"], 10.0, delta=0.01)
+        code, d = run("join", FX["tone330"], FX["tone550"], "--out", TMP / "j_zero.wav", "--lengths", "4,4", "--xfade", "0")
+        self.assertIn("--xfade must be above 0", d["error"])  # ffmpeg reads 0 as its default of 44,100 samples
 
     def test_join_whole_files_and_fade_out(self):
         dst = TMP / "join_whole.flac"
@@ -1251,6 +1368,37 @@ class Loop(unittest.TestCase):
         self.assertEqual(tags(flac).get("MUSICWRIGHT_MODEL"), "ace-step-1.5-xl")
         self.assertIsNone(mw.tag_take(FX["tone220"], meta, 7, "wav"))  # WAV is left alone
 
+    def test_lossy_output_is_warned_and_the_ogg_comes_from_the_render(self):
+        dst = TMP / "loop_lossy.mp3"
+        code, d = run("loop", FX["tone220"], "--out", dst, "--bars", "2", "--bpm", "120", "--ogg")
+        self.assertEqual((code, d["loop_samples"]), (0, 4 * RATE), d)
+        self.assertIn(".mp3 pads both ends", d["warnings"][0])
+        self.assertIn("mp3 pads both ends", d["seam"]["note"])
+        self.assertEqual(frames_of(d["ogg"]), 4 * RATE)
+        self.assertEqual(tags(d["ogg"]).get("LOOPLENGTH"), str(4 * RATE))
+        code, d = run("loop", FX["tone220"], "--out", TMP / "loop_plain.wav", "--bars", "2", "--bpm", "120")
+        self.assertEqual(d["warnings"], [])
+        self.assertNotIn("note", d["seam"])
+
+    def test_the_input_is_never_overwritten(self):
+        take = TMP / "take_to_keep.wav"
+        shutil.copy(FX["tone220"], take)
+        before = take.read_bytes()
+        for args in (("loop", take, "--bars", "2", "--bpm", "120"), ("mix", take, FX["tone"]), ("diff", take, FX["tone"]),
+                     ("edit", take, "--end", "2"), ("join", take, FX["tone"]), ("master", take), ("duck", take, "--under", FX["key"])):
+            code, d = run(*args, "--out", take)
+            self.assertEqual(code, 1, args)
+            self.assertIn("is the input file itself", d["error"], args)
+        self.assertEqual(take.read_bytes(), before)
+        ogg = TMP / "take_to_keep.ogg"  # --ogg writes beside --out under its name: here, onto the take
+        run("edit", FX["tone220"], "--out", ogg)
+        before = ogg.read_bytes()
+        code, d = run("loop", ogg, "--bars", "2", "--bpm", "120", "--ogg", "--out", TMP / "take_to_keep_too.wav")
+        self.assertEqual(code, 0, d)
+        code, d = run("loop", ogg, "--bars", "2", "--bpm", "120", "--ogg", "--out", TMP / "take_to_keep.wav")
+        self.assertIn("is the input file itself", d.get("error", ""))
+        self.assertEqual(ogg.read_bytes(), before)
+
     def test_window_loop_and_errors(self):
         dst = TMP / "loop_window.wav"
         code, d = run("loop", FX["tone220"], "--out", dst, "--start", "1", "--end", "7", "--xfade", "1")
@@ -1258,6 +1406,8 @@ class Loop(unittest.TestCase):
         self.assertLess(abs(wav_seconds(dst) - 5.0), 0.001)
         code, d = run("loop", FX["tone220"], "--out", dst, "--bars", "4")
         self.assertIn("--bars needs --bpm", d["error"])
+        code, d = run("loop", FX["tone220"], "--out", dst, "--bars", "2", "--bpm", "120", "--end", "7")
+        self.assertIn("not both", d["error"])  # --end was dropped without a word
         code, d = run("loop", FX["tone220"], "--out", dst, "--bars", "16", "--bpm", "60")
         self.assertIn("of source but the file is", d["error"])
         code, d = run("loop", FX["tone220"], "--out", dst, "--end", "2", "--xfade", "1.5")
@@ -1299,6 +1449,47 @@ class Seam(unittest.TestCase):
         self.assertEqual(code, 0, d)
         self.assertLess(d["files"][0]["level_jump_db"], -10, d)  # quiet head after a loud tail
         self.assertEqual(d["files"][0]["verdict"], "audible seam likely")
+
+    def test_a_jump_on_the_right_only_is_found(self):
+        # 220 Hz fits 4 s in whole periods, 220.2 Hz does not
+        whole, cut = "0.3*sin(2*PI*220*t)", "0.3*sin(2*PI*220.2*t)"
+        for pair, channel in (((whole, cut), 2), ((cut, whole), 1)):
+            r = run("seam", stereo(*pair, f"seam_side{channel}.wav", d=4))[1]["files"][0]
+            self.assertEqual((r["verdict"], r["channel"]), ("audible seam likely", channel), r)
+            self.assertGreater(r["ratio"], 5)
+            self.assertIn("waveform jumps", r["why"][0])
+        # one hit in the middle of the right channel, which is empty at both ends: no gap, the left plays through
+        r = run("seam", stereo(whole, "0.3*between(t,2,2.1)*sin(2*PI*900*t)", "seam_onehit.wav", d=4))[1]["files"][0]
+        self.assertEqual((r["verdict"], r["channel"], r["gap_ms"]), ("clean", 1, 0.0), r)
+
+    def test_a_short_gap_at_the_seam_is_found(self):
+        bed = f"aevalsrc='0.2*sin(2*PI*220*t)+0.1*sin(2*PI*330*t)':s={RATE}:d=4"
+        clean = lavfi(bed, TMP / "audio" / "gap0.wav")
+        r = run("seam", clean)[1]["files"][0]
+        self.assertEqual((r["verdict"], r["gap_ms"], r["why"], r["samples"], r["rate"]), ("clean", 0.0, [], 4 * RATE, RATE))
+        gap = lavfi(bed.replace("='", "='lt(t,3.98)*(").replace("':s", ")':s"), TMP / "audio" / "gap20.wav")
+        r = run("seam", gap)[1]["files"][0]
+        self.assertAlmostEqual(r["gap_ms"], 20, delta=1)
+        self.assertEqual(r["verdict"], "audible seam likely")
+        self.assertIn("20 ms of silence at the seam", r["why"][0])
+        padded = TMP / "gap_noinfo.mp3"  # an MP3 without the header that says how much padding to drop
+        ff("-i", clean, "-c:a", "libmp3lame", "-q:a", "2", "-write_xing", "0", padded)
+        r = run("seam", padded)[1]["files"][0]
+        self.assertGreater(r["samples"], 4 * RATE)
+        self.assertEqual(r["verdict"], "audible seam likely", r)
+
+    def test_a_rest_that_the_music_has_inside_too_is_no_gap(self):
+        r = run("seam", FX["clicks"])[1]["files"][0]  # 10 ms blips with 490 ms of rest between them, and at the end
+        self.assertAlmostEqual(r["gap_ms"], 490, delta=2)
+        self.assertEqual((r["verdict"], r["why"]), ("clean", []), r)
+        # dry drums, cut on the beat: the level step at the seam is the one before every hit (was "audible seam likely")
+        drums = lavfi(f"aevalsrc='0.5*exp(-60*mod(t,0.5))*sin(2*PI*90*mod(t,0.5))':s={RATE}:d=4", TMP / "audio" / "dry_drums.wav")
+        r = run("seam", drums)[1]["files"][0]
+        self.assertGreater(r["level_jump_db"], 20)
+        self.assertEqual(r["verdict"], "check by ear", r)
+        self.assertIn("may be the rest before the first hit", r["why"][0])
+        code, d = run("seam", lavfi(f"anullsrc=r={RATE}", TMP / "audio" / "hush.wav", af="atrim=end=2"))
+        self.assertIn("is silent", d["error"])
 
     def test_seam_converts_other_formats(self):
         fl = TMP / "seam_hard.flac"
@@ -1345,6 +1536,42 @@ class Duck(unittest.TestCase):
                            capture_output=True, text=True)
         kinds = sorted(s["codec_type"] for s in json.loads(p.stdout)["streams"])
         self.assertEqual(kinds, ["audio", "video"])
+
+    def streams(self, path):
+        p = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type,codec_name", "-of", "json", str(path)],
+                           capture_output=True, text=True)
+        return sorted((s["codec_type"], s["codec_name"]) for s in json.loads(p.stdout)["streams"])
+
+    def test_every_video_ending_keeps_the_picture_or_is_refused(self):
+        # .m4v and .webm were written as sound only, with ok true
+        code, d = run("duck", FX["bed"], "--under", FX["video"], "--out", TMP / "ducked.m4v")
+        self.assertEqual((code, d["remuxed_video"]), (0, True), d)
+        self.assertEqual(self.streams(TMP / "ducked.m4v"), [("audio", "aac"), ("video", "mpeg4")])
+        if mw.has_encoder("libvpx") and mw.has_encoder("libopus"):
+            clip = TMP / "clip.webm"
+            ff("-i", FX["video"], "-t", "3", "-c:v", "libvpx", "-c:a", "libopus", clip)
+            code, d = run("duck", FX["bed"], "--under", clip, "--out", TMP / "ducked.webm")
+            self.assertEqual((code, d["remuxed_video"]), (0, True), d)
+            self.assertEqual(self.streams(TMP / "ducked.webm"), [("audio", "opus"), ("video", "vp8")])
+        code, d = run("duck", FX["bed"], "--under", FX["video"], "--out", TMP / "ducked.avi")
+        self.assertEqual(code, 1, d)
+        self.assertIn("cannot copy the picture into .avi", d["error"])
+        self.assertFalse((TMP / "ducked.avi").exists())
+
+    def test_a_film_without_sound_and_a_key_with_a_cover(self):
+        mute = TMP / "mute.mp4"
+        ff("-i", FX["video"], "-an", "-c:v", "copy", mute)
+        code, d = run("duck", FX["bed"], "--under", mute, "--out", TMP / "no_key.mp4")
+        self.assertEqual(code, 1)
+        self.assertIn("mute.mp4 has no sound to duck under", d["error"])
+        self.assertIn("-map 0:v -map 1:a", d["error"])
+        cover = TMP / "cover.m4a"  # the picture in a tagged voice file is a video stream, but no film
+        ff("-i", FX["key"], "-f", "lavfi", "-i", "color=red:size=64x64:duration=0.1:rate=10", "-map", "0:a", "-map", "1:v", "-frames:v", "1",
+           "-c:a", "aac", "-c:v", "png", "-disposition:v:0", "attached_pic", cover)
+        code, d = run("duck", FX["bed"], "--under", cover, "--out", TMP / "voice_cover.wav")
+        self.assertEqual((code, d["remuxed_video"]), (0, False), d)
+        code, d = run("duck", FX["bed"], "--under", cover, "--out", TMP / "voice_cover.mp4")
+        self.assertEqual((code, d["remuxed_video"]), (0, False), d)
 
 
 @NEEDS_FFMPEG
@@ -1451,6 +1678,12 @@ class PulseAndAnswer(unittest.TestCase):
         code, d = run("curve", rise, "--shape", "0:-40,10:-30,50%:-20,end:-14")
         self.assertEqual(code, 0, d)  # 50% of 20 s lands on 10 s: a step, no zero-length span
         self.assertTrue(all(x["to_s"] > x["from_s"] for x in d["takes"][0]["spans"]), d)
+        self.assertEqual(d["warnings"], [])
+        # a shape written for a 40 s cue: its first 20 s ask for half the rise, not for all of it by the take's end
+        code, d = run("curve", rise, "--shape", "0:-40,40:0", "--absolute")
+        code, want = run("curve", rise, "--shape", "0:-40,20:-20", "--absolute")
+        self.assertEqual(d["takes"][0]["rms_error_lu"], want["takes"][0]["rms_error_lu"], d)
+        self.assertIn("runs to 40 s but rise.wav lasts 20 s", d["warnings"][0])
 
     def test_swelling_tone_has_no_pulse(self):
         # 0.1.1 called this "steady" at 120 bpm: the envelope's ripple on the rise read as onsets
@@ -2056,6 +2289,24 @@ class NotationCommands(unittest.TestCase):
         self.assertEqual(code, 0, d)
         self.assertTrue(d["samey"])
 
+    def test_rendering_a_midi_file_leaves_it_alone(self):
+        # tune.mid to tune.wav wrote the tool's own MIDI over it: controllers and text were gone
+        d = TMP / "own_midi"
+        d.mkdir()
+        run("notate", FIXTURES / "tune.abc", "--out", d / "tune.mid")
+        raw = (d / "tune.mid").read_bytes() + b"MTrk" + (4).to_bytes(4, "big") + bytes([0, 0xFF, 0x2F, 0])  # a chunk no reader minds
+        (d / "tune.mid").write_bytes(raw)
+        code, r = run("render", d / "tune.mid", "--synth", "builtin", "--out", d / "tune.wav")
+        self.assertEqual(code, 0, r)
+        self.assertEqual((d / "tune.mid").read_bytes(), raw)
+        self.assertEqual(Path(r["midi"]).name, "tune_render.mid")
+        for args in (("render", d / "tune.mid", "--synth", "builtin", "--out", d / "x.wav", "--midi", d / "tune.mid"),
+                     ("notate", d / "tune.mid", "--out", d / "tune.mid")):
+            code, r = run(*args)
+            self.assertEqual(code, 1, args)
+            self.assertIn("is the input file itself", r["error"])
+        self.assertEqual((d / "tune.mid").read_bytes(), raw)
+
     def test_render_check_and_builtin_render(self):
         code, d = run("render", FIXTURES / "tune.abc", "--check")
         self.assertEqual(code, 0, d)
@@ -2473,6 +2724,22 @@ class GenAgainstFakeHost(unittest.TestCase):
         self.assertAlmostEqual(r2["takes"][0]["outside_gain_db"], 0.0, delta=0.01)
         self.assertFalse(any("repaint window" in w for w in r2.get("warnings", [])), r2)
         self.assertIsNone(mw.outside_gain_db(FX["tone"], FX["tone"], 0, None, margin=0))  # nothing outside the window
+
+    def test_rest_takes_are_never_overwritten(self):
+        # a second run with the same name and seed replaced the first take, verdict and all; ComfyUI takes were already safe
+        old, old_wav = os.environ["MUSICWRIGHT_ACESTEP"], self.fake.wav
+        os.environ["MUSICWRIGHT_ACESTEP"] = self.fake.url
+        names = []
+        try:
+            for wav in (FX["tone"], FX["tone220"]):
+                self.fake.wav = Path(wav).read_bytes()
+                code, r = run("gen", "--recipe", "acestep-rest", "--caption", "x", "--seeds", "9", "--name", "again", "--out", TMP / "gen_rest_twice")
+                self.assertEqual(code, 0, r)
+                names.append(Path(r["takes"][0]["file"]))
+        finally:
+            os.environ["MUSICWRIGHT_ACESTEP"], self.fake.wav = old, old_wav
+        self.assertEqual([p.stem for p in names], ["again_s9", "again_s9_2"])
+        self.assertEqual([p.read_bytes() for p in names], [Path(FX[k]).read_bytes() for k in ("tone", "tone220")])
 
     def test_rest_lego_uploads_the_source(self):
         old = os.environ["MUSICWRIGHT_ACESTEP"]

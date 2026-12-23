@@ -223,11 +223,23 @@ def http_get_bytes(url, timeout=300):
         return r.read()
 
 
-def out_file(path):
-    """--out as a Path with its folder created (ffmpeg does not create folders)."""
+def out_file(path, *inputs):
+    """--out as a Path with its folder created (ffmpeg does not create folders); refuses a path that is one of the inputs."""
     p = Path(path)
+    if p.exists() and any(os.path.samefile(p, s) for s in inputs):
+        raise MwError(f"{path} is the input file itself and would be replaced; give --out another name")
     p.parent.mkdir(parents=True, exist_ok=True)
     return p
+
+
+def free_name(base, used):
+    """base, or base_2, base_3 ...: two inputs with one file name must not land on one output."""
+    name, k = base, 1
+    while name.lower() in used:
+        k += 1
+        name = f"{base}_{k}"
+    used.add(name.lower())
+    return name
 
 
 def write_lf(path, text):
@@ -273,7 +285,8 @@ def measure_file(path, silence_db=-50.0, silence_min=0.3):
     res = dict(file=str(p), **info)
     summ = err[err.rfind("Summary:"):] if "Summary:" in err else ""
     m = re.search(r"I:\s+(-?[\d.]+|-inf) LUFS", summ)
-    res["lufs_i"] = float(m.group(1)) if m and m.group(1) != "-inf" else None
+    # -70 LUFS is ebur128's floor: nothing passed the absolute gate (silence, or under one 0.4 s block)
+    res["lufs_i"] = float(m.group(1)) if m and m.group(1) != "-inf" and float(m.group(1)) > -70 else None
     m = re.search(r"LRA:\s+(-?[\d.]+) LU", summ)
     res["lra"] = float(m.group(1)) if m else None
     m = re.search(r"True peak:\s+Peak:\s+(-?[\d.]+|-inf) dBFS", summ, re.S)
@@ -310,7 +323,7 @@ def measure_file(path, silence_db=-50.0, silence_min=0.3):
     if res["head_silence_s"] > 1:
         warn.append(f"{res['head_silence_s']} s of silence at the start")
     if res["lufs_i"] is None:
-        warn.append("no measurable loudness (silent file?)")
+        warn.append("no measurable loudness (silent, or shorter than 0.4 s)")
     res["warnings"] = warn
     return res
 
@@ -350,6 +363,7 @@ def presets():
 
 
 def loudnorm_two_pass(src, dst, target_i, target_tp, target_lra, rate):
+    """For a target the peaks do not allow, or a range to squeeze: anything else gets one plain gain in cmd_master."""
     r1 = ffmpeg(["-i", str(src), "-af", f"loudnorm=I={target_i}:TP={target_tp}:LRA={target_lra}:print_format=json",
                  "-f", "null", "-"])
     blob = r1.stderr[r1.stderr.rfind("{"):r1.stderr.rfind("}") + 1]
@@ -363,11 +377,9 @@ def loudnorm_two_pass(src, dst, target_i, target_tp, target_lra, rate):
     r2 = ffmpeg(["-y", "-i", str(src), "-af", af, "-ar", str(rate)] + out_codec(dst) + [str(dst)])
     blob2 = r2.stderr[r2.stderr.rfind("{"):r2.stderr.rfind("}") + 1]
     try:
-        n = json.loads(blob2)
-        mode = n.get("normalization_type")
+        return json.loads(blob2).get("normalization_type")
     except ValueError:
-        mode = None
-    return m, mode
+        return None
 
 
 def master_peak(src, a):
@@ -377,7 +389,7 @@ def master_peak(src, a):
     before = measure_file(src)
     if before["sample_peak_db"] is None:
         raise MwError("the file is silent; nothing to normalise")
-    dst = out_file(a.out) if a.out else src.with_name(f"{src.stem}_premaster.wav")
+    dst = out_file(a.out, src) if a.out else src.with_name(f"{src.stem}_premaster.wav")
     g = round(a.peak - before["sample_peak_db"], 2)
     ffmpeg(["-y", "-i", str(src), "-af", f"volume={g}dB"] + out_codec(dst) + [str(dst)])
     after = measure_file(dst)
@@ -398,14 +410,17 @@ def master_shared(files, a, name, ti, tp):
     by_peak = tp - max(m["true_peak_dbtp"] for m in before)
     g = round(min(by_level, by_peak), 2)
     od = Path(a.out) if a.out else None
+    if od and od.suffix.lower() in AUDIO_EXT:
+        raise MwError(f"--shared-gain writes one file per input, so --out is a folder, not {od.name}")
     if od:
         od.mkdir(parents=True, exist_ok=True)
-    rows = []
+    rows, used = [], {}
     for f, m in zip(files, before):
-        dst = (od or f.parent) / f"{f.stem}_shared.wav"
+        folder = od or f.parent
+        dst = out_file(folder / (free_name(f"{f.stem}_shared", used.setdefault(str(folder.resolve()), set())) + ".wav"), *files)
         ffmpeg(["-y", "-i", str(f), "-af", f"volume={g}dB", "-ar", str(a.rate)] + out_codec(dst) + [str(dst)])
         after = measure_file(dst)
-        rows.append({"out": str(dst.resolve()), "before_lufs": m["lufs_i"], "after": {k: after[k] for k in ("lufs_i", "true_peak_dbtp", "lra", "duration_s", "sample_rate")}})
+        rows.append({"file": str(f), "out": str(dst.resolve()), "before_lufs": m["lufs_i"], "after": {k: after[k] for k in ("lufs_i", "true_peak_dbtp", "lra", "duration_s", "sample_rate")}})
     warn = []
     if by_peak < by_level:
         warn.append(f"the loudest file sits {round(by_level - by_peak, 1)} LU under the target because a peak would pass {tp} dBTP; no limiter is used, so limit that file first if it must reach the target")
@@ -433,20 +448,30 @@ def cmd_master(a):
     tp = a.tp if a.tp is not None else p["true_peak"]
     if a.shared_gain:
         return master_shared(files, a, name, ti, tp)
-    dst = out_file(a.out) if a.out else src.with_name(f"{src.stem}_{name}.wav")
     before = measure_file(src)
-    first, mode = loudnorm_two_pass(src, dst, ti, tp, a.lra, a.rate)
-    after = measure_file(dst)
+    if before["lufs_i"] is None:
+        raise MwError("nothing to master: the file is silent, or shorter than the 0.4 s a loudness measurement needs")
+    dst = out_file(a.out, src) if a.out else src.with_name(f"{src.stem}_{name}.wav")
+    need, room, lra = round(ti - before["lufs_i"], 2), round(tp - before["true_peak_dbtp"], 2), before["lra"] or 0.0
     warn = []
-    if mode and mode != "linear":
-        if before.get("lra") is not None and before["lra"] < 1:
-            warn.append(f"loudnorm used dynamic mode on a source with almost no loudness range (LRA {before['lra']}), as it does on steady tones and drones; peaks were not the cause. Check the result's level; the sound is usually unchanged.")
+    if need <= room + 0.1 and not (a.lra is not None and a.lra < lra):
+        # One plain gain. loudnorm's linear mode is the same gain, but it refuses a source whose range is over its LRA target or 0
+        # and squeezes that instead, and its first pass counts the last 3 s twice (0.6 LU too loud on a 24 s cue that ends loud).
+        mode, gain = "linear", min(need, room)
+        ffmpeg(["-y", "-i", str(src), "-af", f"volume={gain}dB", "-ar", str(a.rate)] + out_codec(dst) + [str(dst)])
+    else:
+        gain, mode = None, loudnorm_two_pass(src, dst, ti, tp, 11.0 if a.lra is None else a.lra, a.rate)
+        if need > room:
+            warn.append(f"loudnorm changed the dynamics (dynamic mode): the target needs {need:+.1f} dB and the peaks allow {room:+.1f}. "
+                        f"To keep them, lower the target by {need - room:.1f} dB.")
         else:
-            warn.append("loudnorm fell back to dynamic mode (the target needs more gain than the peaks allow); dynamics were changed. Lower the target or accept it.")
+            warn.append(f"loudnorm squeezed the loudness range of {lra} LU towards the --lra {a.lra:g} you gave (dynamic mode); leave --lra out to keep it.")
+    after = measure_file(dst)
     if after["lufs_i"] is not None and abs(after["lufs_i"] - ti) > 1.0:
         warn.append(f"result {after['lufs_i']} LUFS is more than 1 LU from the target {ti}")
     return {"ok": True, "out": str(dst.resolve()), "preset": name, "target": {"lufs": ti, "true_peak": tp},
             "preset_note": None if custom else p.get("note"), "lra_hint": None if custom else p.get("lra_hint"), "normalization": mode,
+            "gain_db": gain,
             "before": {k: before[k] for k in ("lufs_i", "true_peak_dbtp", "lra")},
             "after": {k: after[k] for k in ("lufs_i", "true_peak_dbtp", "lra", "duration_s", "sample_rate")},
             "warnings": warn}
@@ -455,20 +480,33 @@ def cmd_master(a):
 def cmd_edit(a):
     src = need_file(a.input)
     info = probe(src)
+    dur, warn = info["duration_s"] or math.inf, []  # some streams do not say how long they are
     start = a.start or 0.0
-    end = a.end if a.end is not None else info["duration_s"]
-    if end <= start:
+    end = a.end if a.end is not None else dur
+    if math.isinf(end):
+        raise MwError("the file does not say how long it is; give --end")
+    if end <= start and a.end is not None:
         raise MwError("end must be after start")
+    if start >= dur:
+        raise MwError(f"--start {start:g} is past the end of the file ({dur:g} s)")
+    if end > dur + 0.02:
+        warn.append(f"the file ends at {dur:g} s, before --end {end:g}")
+    whole = end >= dur  # no end in the filter then: the duration is rounded to 1 ms, and a loop must keep every sample
+    end = min(end, dur)
     length = end - start
-    f = [f"atrim=start={start}:end={end}", "asetpts=PTS-STARTPTS"]
+    f = [f"atrim=start={start}" + ("" if whole else f":end={end}"), "asetpts=PTS-STARTPTS"]
+    for flag, v in (("--fade-in", a.fade_in), ("--fade-out", a.fade_out)):
+        if v and v > length + 0.02:
+            warn.append(f"{flag} {v:g} is longer than the result ({length:.2f} s), so it was shortened to that")
     if a.fade_in:
-        f.append(f"afade=t=in:st=0:d={a.fade_in}:curve=qsin")
+        f.append(f"afade=t=in:st=0:d={min(a.fade_in, length)}:curve=qsin")
     if a.fade_out:
-        f.append(f"afade=t=out:st={max(0.0, length - a.fade_out)}:d={a.fade_out}:curve=qsin")
-    dst = out_file(a.out)
+        d = min(a.fade_out, length)
+        f.append(f"afade=t=out:st={length - d}:d={d}:curve=qsin")
+    dst = out_file(a.out, src)
     extra = ["-ar", str(a.rate)] if a.rate else []
     ffmpeg(["-y", "-i", str(src), "-af", ",".join(f)] + extra + out_codec(dst) + [str(dst)])
-    return {"ok": True, "out": str(dst.resolve()), "length_s": round(length, 3), **{k: v for k, v in probe(dst).items()}}
+    return {"ok": True, "out": str(dst.resolve()), "length_s": round(length, 3), **{k: v for k, v in probe(dst).items()}, "warnings": warn}
 
 
 def cmd_join(a):
@@ -479,6 +517,22 @@ def cmd_join(a):
     lengths = [float(v) for v in a.lengths.split(",")] if a.lengths else None
     if lengths and len(lengths) != len(files):
         raise MwError("--lengths needs one value per file")
+    if x <= 0:
+        raise MwError("--xfade must be above 0; for a hard cut give 0.01, which only hides the click")
+    warn = []
+    for i, f in enumerate(files):
+        have = probe(f)["duration_s"]
+        last = i == len(files) - 1
+        want = (lengths[i] if lengths else 0.0) + (0.0 if last else x)
+        if not have or have >= want - 0.02:  # 0: the file does not say how long it is
+            continue
+        if last:
+            warn.append(f"{f.name} lasts {have:g} s, less than its --lengths {lengths[i]:g}, so the cue ends {want - have:.2f} s early")
+        elif lengths:
+            raise MwError(f"{f.name} lasts {have:g} s but needs {want:g} (its --lengths {lengths[i]:g} plus --xfade {x:g}), so every "
+                          "hit after it would come early; render it longer, or lower its --lengths or --xfade")
+        else:
+            raise MwError(f"{f.name} lasts {have:g} s, less than the crossfade of {x:g} s")
     inputs, parts = [], []
     for i, f in enumerate(files):
         inputs += ["-i", str(f)]
@@ -497,7 +551,7 @@ def cmd_join(a):
         parts.append(f"{tail}areverse,afade=t=in:d={a.fade_out}:curve=qsin,areverse[fo]")
         tail = "[fo]"
     fc = ";".join(parts)
-    dst = out_file(a.out)
+    dst = out_file(a.out, *files)
     ffmpeg(["-y"] + inputs + ["-filter_complex", fc, "-map", tail] + out_codec(dst) + [str(dst)])
     hits, t = [], 0.0
     if lengths:
@@ -505,11 +559,14 @@ def cmd_join(a):
             t += L
             hits.append(round(t, 3))
     return {"ok": True, "out": str(dst.resolve()), "duration_s": probe(dst)["duration_s"],
-            "crossfade_centres_s": hits, "note": "each crossfade starts at the hit point and lasts --xfade seconds"}
+            "crossfade_starts_s": hits, "crossfade_centres_s": hits, "xfade_s": x,
+            "note": f"each crossfade starts at its hit point: the next part is as loud as the last one {x / 2:g} s later and alone after {x:g} s. "
+                    "For a hit that must land hard on the next part's first beat, join with --xfade 0.05. crossfade_centres_s is the old name of crossfade_starts_s",
+            "warnings": warn}
 
 
 def read_pcm16(path):
-    """Return (left channel samples as array('h'), rate, channels) from a 16-bit WAV."""
+    """Return ([samples of each channel as array('h')], rate) from a 16-bit WAV."""
     with wave.open(str(path), "rb") as w:
         ch, rate, width, n = w.getnchannels(), w.getframerate(), w.getsampwidth(), w.getnframes()
         raw = w.readframes(n)
@@ -519,25 +576,28 @@ def read_pcm16(path):
     a.frombytes(raw)
     if sys.byteorder == "big":
         a.byteswap()
-    return a[0::ch], rate, ch
+    return [a[c::ch] for c in range(ch)], rate
 
 
-def seam_score(path):
-    """Loop seam jump compared with the file's own sample-to-sample motion. ~1 is inaudible, >5 clicks."""
-    p = need_file(path)
-    tmp = None
-    try:
-        if p.suffix.lower() != ".wav" or probe(p)["codec"] != "pcm_s16le":
-            tmp = Path(tempfile.mkdtemp(prefix="mw_")) / "seam.wav"
-            ffmpeg(["-y", "-i", str(p), "-c:a", "pcm_s16le", str(tmp)])
-            src = tmp
-        else:
-            src = p
-        L, rate, ch = read_pcm16(src)
-    finally:
-        pass
-    if len(L) < 1000:
-        raise MwError("file too short for a seam check")
+SEAM_VERDICTS = ("clean", "check by ear", "audible seam likely")
+
+
+def silent_runs(L, rate, thr):
+    """(silence at the start, at the end, longest inside) in ms, where silence is every sample within +-thr."""
+    n = len(L)
+    head = next((i for i, v in enumerate(L) if abs(v) > thr), n)
+    tail = next((i for i in range(n - head) if abs(L[n - 1 - i]) > thr), 0)
+    blk, run, inner = max(1, rate // 1000), 0, 0  # inside, 1 ms blocks are close enough
+    for i in range(head, n - tail, blk):
+        seg = L[i:min(i + blk, n - tail)]
+        run = run + 1 if max(seg) <= thr and min(seg) >= -thr else 0
+        inner = max(inner, run)
+    return head * 1000 / rate, tail * 1000 / rate, float(inner)
+
+
+def seam_channel(L, rate):
+    """One channel's loop seam: the jump against the file's own sample-to-sample motion (~1 is inaudible, >5 clicks), the
+    level across the seam, and a silence at the seam that the music has nowhere else."""
     steps = sorted(abs(L[i + 1] - L[i]) for i in range(0, len(L) - 1, max(1, len(L) // 200000)))
     p99 = steps[int(len(steps) * 0.99)] or 1
     jump = abs(L[0] - L[-1])
@@ -559,11 +619,56 @@ def seam_score(path):
     head, tail = levels(L[:span]), levels(L[-span:])
     level_jump_db = round(at(head, -0.5) - at(tail, len(tail) - 0.5), 2)
     ratio = round(jump / p99, 2)
-    if tmp:
-        shutil.rmtree(tmp.parent, ignore_errors=True)
-    verdict = "clean" if ratio <= 2 and abs(level_jump_db) < 3 else ("check by ear" if ratio <= 5 and abs(level_jump_db) < 6 else "audible seam likely")
-    return {"file": str(p), "seam_jump": jump, "p99_step": p99, "ratio": ratio,
-            "level_jump_db": level_jump_db, "verdict": verdict}
+    grade = 0 if ratio <= 2 and abs(level_jump_db) < 3 else 1 if ratio <= 5 and abs(level_jump_db) < 6 else 2
+    why = []
+    if ratio > 2:
+        why.append(f"the waveform jumps at the seam by {ratio} times the file's usual step")
+    # silence = 50 dB under the music beside the seam, so a quiet passage there is not taken for one
+    beside = max(sorted(head)[len(head) // 2], sorted(tail)[len(tail) // 2])
+    start, end, inner = silent_runs(L, rate, max(1, int(10 ** ((beside - 50) / 20))))
+    gap = start + end
+    if gap >= 10 and gap > 1.5 * inner:
+        grade = 2
+        why.append(f"{gap:.0f} ms of silence at the seam ({end:.0f} at the end, {start:.0f} at the start) and none that long inside: encoder padding, or a cut that left a gap")
+    elif abs(level_jump_db) >= 3:
+        why.append(f"the level changes by {level_jump_db:+.1f} dB across the seam")
+        if gap >= 10 and ratio <= 2:  # dry drums: every hit follows a rest, and so does the first one
+            grade = 1
+            why[-1] += f", but the file rests for {inner:.0f} ms inside too, so this may be the rest before the first hit"
+    return {"seam_jump": jump, "p99_step": p99, "ratio": ratio, "level_jump_db": level_jump_db,
+            "gap_ms": round(gap, 1), "verdict": SEAM_VERDICTS[grade], "why": why, "sounds": beside > 6}
+
+
+def seam_score(path):
+    """The worst channel's seam (a jump on one side of a stereo loop is as audible as one on both). A channel with nothing in the
+    half second either side counts only when every channel is silent there."""
+    p = need_file(path)
+    tmpd = None
+    codec = probe(p)["codec"]
+    try:
+        src = p
+        if p.suffix.lower() != ".wav" or codec != "pcm_s16le":
+            tmpd = Path(tempfile.mkdtemp(prefix="mw_"))
+            src = tmpd / "seam.wav"
+            ffmpeg(["-y", "-i", str(p), "-c:a", "pcm_s16le", str(src)])
+        chans, rate = read_pcm16(src)
+    finally:
+        if tmpd:
+            shutil.rmtree(tmpd, ignore_errors=True)
+    n = len(chans[0])
+    if n < 1000:
+        raise MwError("file too short for a seam check")
+    rows = [dict(seam_channel(c, rate), channel=i + 1) for i, c in enumerate(chans) if max(c) > 0 or min(c) < 0]
+    if not rows:
+        raise MwError(f"{p.name} is silent; there is no seam to check")
+    rows = [r for r in rows if r["sounds"]] or rows
+    worst = max(rows, key=lambda r: (SEAM_VERDICTS.index(r["verdict"]), r["ratio"], abs(r["level_jump_db"])))
+    del worst["sounds"]
+    res = {"file": str(p), **worst, "samples": n, "rate": rate}
+    if codec in ("mp3", "aac"):
+        res["note"] = (f"{codec} pads both ends; ffmpeg took off what the file declares, but an engine or player that does not will play "
+                       "a gap here. Ship the loop as WAV, FLAC or OGG")
+    return res
 
 
 def chroma_of(samples, rate):
@@ -586,7 +691,7 @@ def seam_chords(path, seconds=1.0):
     try:
         wav = tmpd / "c.wav"
         ffmpeg(["-y", "-i", str(need_file(path)), "-ac", "1", "-ar", "8000", "-c:a", "pcm_s16le", str(wav)])
-        L, rate, _ = read_pcm16(wav)
+        (L,), rate = read_pcm16(wav)
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
     n = min(int(seconds * rate), len(L) // 2)
@@ -611,6 +716,7 @@ def cmd_seam(a):
 def cmd_diff(a):
     """What changed between two aligned versions: writes b minus a (level-matched unless --raw) as audio."""
     pa, pb = need_file(a.a), need_file(a.b)
+    dst = out_file(a.out, pa, pb)
     tmpd = Path(tempfile.mkdtemp(prefix="mw_diff_"))
     try:
         bufs = []
@@ -637,7 +743,6 @@ def cmd_diff(a):
             out.byteswap()
         rawout = tmpd / "o.f32"
         rawout.write_bytes(out.tobytes())
-        dst = out_file(a.out)
         codec = ["-c:a", "pcm_s24le"] if dst.suffix.lower() == ".wav" else out_codec(dst)
         ffmpeg(["-y", "-f", "f32le", "-ar", str(a.rate), "-ac", "2", "-i", str(rawout)] + codec + [str(dst)])
     finally:
@@ -658,6 +763,8 @@ def cmd_loop(a):
     if a.bars:
         if not a.bpm:
             raise MwError("--bars needs --bpm")
+        if a.end is not None:
+            raise MwError("give --bars or --end, not both: --bars sets the end of the loop")
         body = a.bars * a.beats_per_bar * 60.0 / a.bpm
         end = start + body + x
     else:
@@ -667,6 +774,8 @@ def cmd_loop(a):
         raise MwError(f"loop needs {end:.2f} s of source but the file is {info['duration_s']} s; lower --bars or --start")
     if body <= x:
         raise MwError("loop body must be longer than the crossfade")
+    dst = out_file(a.out, src)
+    og = out_file(dst.with_suffix(".ogg"), src) if a.ogg else None  # take.ogg looped to take.wav --ogg would lose the take
     # out = (tail fading out + head fading in) followed by seg[x : L-x]; length L - x.
     # The crossfade is done here on raw float samples, not in an ffmpeg filter graph:
     # amix/concat graphs behave differently across ffmpeg versions (6.1 refused them).
@@ -695,7 +804,6 @@ def cmd_loop(a):
         if sys.byteorder == "big":
             out_buf.byteswap()
         raw_out.write_bytes(out_buf.tobytes())
-        dst = out_file(a.out)
         # float to 16-bit gets triangular dither; 24-bit needs none (Katz)
         wav16 = ["-af", "aresample=osf=s16:dither_method=triangular", "-c:a", "pcm_s16le"]
         codec = (["-c:a", "pcm_s24le"] if a.bits == 24 else wav16) if dst.suffix.lower() == ".wav" else out_codec(dst)
@@ -703,15 +811,17 @@ def cmd_loop(a):
         loop_tags = ["-metadata", "LOOPSTART=0", "-metadata", f"LOOPLENGTH={samples}"]
         # an .ogg --out with --ogg is tagged in this pass; re-encoding it onto itself would fail
         meta = loop_tags if a.ogg and dst.suffix.lower() == ".ogg" else []
-        ffmpeg(["-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-i", str(raw_out)] + codec + meta + [str(dst)])
+        render = ["-y", "-f", "f32le", "-ar", str(rate), "-ac", str(ch), "-i", str(raw_out)]
+        ffmpeg(render + codec + meta + [str(dst)])
+        if og and not meta:  # from the render, not from --out: that one is dithered, or may be lossy already
+            ffmpeg(render + vorbis_codec() + loop_tags + [str(og)])
     finally:
         shutil.rmtree(tmpd, ignore_errors=True)
-    res = {"ok": True, "out": str(dst.resolve()), "loop_length_s": round(body, 4),
-           "source_window_s": [round(start, 3), round(end, 3)], "xfade_s": x, "seam": seam_score(dst)}
+    res = {"ok": True, "out": str(dst.resolve()), "loop_length_s": round(body, 4), "loop_samples": nbody,
+           "source_window_s": [round(start, 3), round(end, 3)], "xfade_s": x, "seam": seam_score(dst), "warnings": []}
+    if dst.suffix.lower() in (".mp3", ".m4a", ".aac"):
+        res["warnings"].append(f"{dst.suffix} pads both ends of the file, so a player that ignores its delay data plays a gap at the seam; use .wav, .flac or .ogg for a loop")
     if a.ogg:
-        og = dst.with_suffix(".ogg")
-        if not meta:
-            ffmpeg(["-y", "-i", str(dst)] + vorbis_codec() + loop_tags + [str(og)])
         res["ogg"] = str(og.resolve())
         res["ogg_note"] = "LOOPSTART/LOOPLENGTH (in samples) are read by RPG Maker and some players; Unity ignores them, so set Loop on the AudioSource and import the WAV or this OGG"
     if a.bars:
@@ -720,11 +830,23 @@ def cmd_loop(a):
     return res
 
 
+VIDEO_EXT = (".mp4", ".mov", ".mkv", ".m4v", ".webm")
+
+
 def cmd_duck(a):
     music = need_file(a.music)
     under = need_file(a.under)
-    has_video = any(s.get("codec_type") == "video" for s in json.loads(run(
-        [ffmpeg_bin("ffprobe"), "-v", "error", "-show_entries", "stream=codec_type", "-of", "json", str(under)]).stdout or "{}").get("streams", []))
+    ext = Path(a.out).suffix.lower()
+    streams = json.loads(run([ffmpeg_bin("ffprobe"), "-v", "error", "-show_entries", "stream=codec_type:stream_disposition=attached_pic",
+                              "-of", "json", str(under)]).stdout or "{}").get("streams", [])
+    # a cover picture inside an MP3 or M4A is a video stream too, but no film
+    has_video = any(s.get("codec_type") == "video" and not (s.get("disposition") or {}).get("attached_pic") for s in streams)
+    if not any(s.get("codec_type") == "audio" for s in streams):
+        raise MwError(f"{under.name} has no sound to duck under. To lay the music under the picture as it is: "
+                      f"ffmpeg -i {under.name} -i {music.name} -map 0:v -map 1:a -c:v copy -c:a aac -shortest {Path(a.out).name}")
+    remux = has_video and not a.stem and ext in VIDEO_EXT
+    if has_video and not a.stem and not remux and ext not in AUDIO_EXT:
+        raise MwError(f"cannot copy the picture into {ext or 'a file with no ending'}; use {', '.join(VIDEO_EXT)}, or an audio ending for the sound alone")
     g = a.music_gain
     # the key is padded with silence so the ducked music keeps its own length when the key is shorter
     key = "[1:a]aresample=48000,apad[sc]" if a.stem else "[1:a]aresample=48000,asplit=2[sc0][keep];[sc0]apad[sc]"
@@ -732,19 +854,19 @@ def cmd_duck(a):
           f"[mu][sc]sidechaincompress=threshold={a.threshold}:ratio={a.ratio}:attack={a.attack}:release={a.release}[d]")
     if not a.stem:
         fc += ";[d][keep]amix=inputs=2:normalize=0:duration=longest[o]"
-    dst = out_file(a.out)
+    dst = out_file(a.out, music, under)
     args = ["-y", "-i", str(music), "-i", str(under), "-filter_complex", fc]
     if a.stem:
         args += ["-map", "[d]"] + out_codec(dst) + [str(dst)]
-    elif has_video and dst.suffix.lower() in (".mp4", ".mov", ".mkv"):
-        args += ["-map", "1:v", "-map", "[o]", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k", "-shortest", str(dst)]
+    elif remux:
+        sound = ["-c:a", "libopus", "-b:a", "192k"] if ext == ".webm" else ["-c:a", "aac", "-b:a", "256k"]
+        args += ["-map", "1:v", "-map", "[o]", "-c:v", "copy"] + sound + ["-shortest", str(dst)]
     else:
         args += ["-map", "[o]"] + out_codec(dst) + [str(dst)]
     ffmpeg(args)
-    remuxed = not a.stem and has_video and dst.suffix.lower() in (".mp4", ".mov", ".mkv")
     return {"ok": True, "out": str(dst.resolve()),
-            "returns": "the ducked music alone, at the music's length" if a.stem else ("the video with the ducked mix" if remuxed else "the ducked music mixed with the key"),
-            "duration_s": probe(dst)["duration_s"], "remuxed_video": remuxed,
+            "returns": "the ducked music alone, at the music's length" if a.stem else ("the video with the ducked mix" if remux else "the ducked music mixed with the key"),
+            "duration_s": probe(dst)["duration_s"], "remuxed_video": remux,
             "settings": {"music_gain_db": g, "threshold": a.threshold, "ratio": a.ratio, "attack_ms": a.attack, "release_ms": a.release},
             "next": "run measure on the result and master it to the destination preset"}
 
@@ -824,6 +946,7 @@ def cmd_mix(a):
     pkeys = automation(a.pan_keys, n, "--pan-keys", "PAN", "1:0=-1,8=1")
     if any(abs(p) > 1 for p in pans) or any(abs(v) > 1 for k in pkeys if k for _, v in k):
         raise MwError("--pans and --pan-keys values run from -1 (left) to 1 (right)")
+    dst = out_file(a.out, *files)
     rate = a.rate
     tmpd = Path(tempfile.mkdtemp(prefix="mw_mix_"))
     try:
@@ -874,7 +997,6 @@ def cmd_mix(a):
             scale = ceiling / peak
             mix = array("f", (v * scale for v in mix))
             warn.append(f"the sum peaked at {20 * math.log10(peak):+.1f} dBFS; mix and stems scaled by {20 * math.log10(scale):.1f} dB to peak at -1 dBFS (master it afterwards)")
-        dst = out_file(a.out)
         encode_f32(mix, rate, dst, tmpd)
         stem_files = []
         if a.stems:
@@ -1511,7 +1633,8 @@ def cmd_stemcheck(a):
 
 
 def parse_shape(spec, dur):
-    """'0:-30,50%:-14,end:-24' -> sorted [(seconds, LUFS)]; times in seconds, percent of the take, or 'end'."""
+    """'0:-30,50%:-14,end:-24' -> sorted [(seconds, LUFS)]; times in seconds, percent of the take, or 'end'.
+    A point past the end of the take keeps its time: pulled back to the end it would bend the target before it."""
     pts = []
     for part in spec.split(","):
         t, _, v = part.strip().rpartition(":")
@@ -1519,7 +1642,7 @@ def parse_shape(spec, dur):
             raise MwError(f"--shape point {part!r} needs time:lufs")
         t = t.strip().lower()
         s = dur if t == "end" else dur * float(t[:-1]) / 100 if t.endswith("%") else float(t)
-        pts.append((min(max(s, 0.0), dur), float(v)))
+        pts.append((max(s, 0.0), float(v)))
     if len(pts) < 2:
         raise MwError("--shape needs at least two points")
     return sorted(pts)
@@ -1542,7 +1665,7 @@ def short_term_series(path):
 
 
 def cmd_curve(a):
-    rows = []
+    rows, warn = [], []
     for f in a.files:
         path = need_file(f)
         dur = probe(path)["duration_s"]
@@ -1562,17 +1685,19 @@ def cmd_curve(a):
         spans = []
         for (t0, v0), (t1, v1) in zip(pts, pts[1:]):
             e = [err[i] for i, (t, _) in enumerate(sec) if t0 <= t <= t1]
-            if e and t1 > t0:  # two points at one time are a step, not a span
+            if e and t1 > t0 and t0 < dur:  # two points at one time are a step, not a span
                 spans.append({"from_s": round(t0, 1), "to_s": round(t1, 1), "target_lufs": [v0, v1],
                               "mean_error_lu": round(sum(e) / len(e), 1)})
         worst = max(range(len(err)), key=lambda i: abs(err[i]))
+        if pts[-1][0] > dur + 0.5:
+            warn.append(f"--shape runs to {pts[-1][0]:g} s but {path.name} lasts {dur:g} s: it is compared up to its end only")
         rows.append({"file": str(path), "duration_s": dur, "offset_lu": round(off, 1), "rms_error_lu": round(rms, 2),
                      "correlation": round(sxy / math.sqrt(sxx * syy), 2) if sxx > 0 and syy > 0 else None,
                      "worst_s": sec[worst][0], "worst_error_lu": round(err[worst], 1), "spans": spans})
     rows.sort(key=lambda x: x["rms_error_lu"])
     for i, x in enumerate(rows, 1):
         x["rank"] = i
-    return {"ok": True, "shape": a.shape, "absolute": a.absolute, "takes": rows,
+    return {"ok": True, "shape": a.shape, "absolute": a.absolute, "takes": rows, "warnings": warn,
             "reading": "rank 1 follows the shape best. rms_error_lu is the miss after removing the level offset (--absolute keeps it): "
                        "under about 2 LU follows the curve, over 4 does not. mean_error_lu per span says where: plus is too loud there, "
                        "minus too quiet. correlation near 1 means it rises and falls with the target even when the depth differs. "
@@ -1811,15 +1936,15 @@ def cmd_preview(a):
         random.Random(a.seed).shuffle(order)
     od = Path(a.out)
     od.mkdir(parents=True, exist_ok=True)
-    rows, key = [], {}
+    rows, key, used = [], {}, set()
     for pos, i in enumerate(order):
         f, (li, tp) = files[i], meas[i]
-        name = f"take_{chr(65 + pos)}" if a.blind else f"{slug(f.stem)}_{a.as_}"
-        dst = od / f"{name}.wav"
+        name = f"take_{chr(65 + pos)}" if a.blind else free_name(f"{slug(f.stem)}_{a.as_}", used)
+        dst = out_file(od / f"{name}.wav", *files)
         g = round(target - li + shift, 2)
         ffmpeg(["-nostdin", "-y", "-i", str(f), "-af", (chain + "," if chain else "") + f"volume={g}dB",
                 "-ar", str(MIX_RATE)] + out_codec(dst) + [str(dst)])
-        rows.append({"preview": str(dst.resolve()), "gain_db": g, "source_lufs": li})
+        rows.append({"preview": str(dst.resolve()), "gain_db": g, "source_lufs": li, **({} if a.blind else {"file": str(f)})})
         key[name] = str(f)
     res = {"ok": True, "as": a.as_, "matched_lufs": round(target + shift, 1), "previews": rows,
            "reading": "every copy plays at one loudness, so the louder take no longer wins by being louder; rank on these, never on the raw takes"}
@@ -1836,7 +1961,7 @@ def cmd_preview(a):
 
 def cmd_monobass(a):
     src = need_file(a.input)
-    dst = out_file(a.out)
+    dst = out_file(a.out, src)
     # Linkwitz-Riley crossover (two Butterworth stages each side): high-passed L and R plus the low-passed mid in both.
     # LR4 halves sum flat, so the only change besides the mono lows is one all-pass phase turn. Subtracting a
     # low-passed side instead leaves the filter's phase lag behind and widened the lows on a real render (L-003).
@@ -1886,7 +2011,7 @@ def synth_ir(path, seconds=2.5, power=2.2, seed=7, rate=48000, bright=9000.0, da
 
 def cmd_reverb(a):
     src = need_file(a.input)
-    dst = out_file(a.out)
+    dst = out_file(a.out, src)
     tmpd = Path(tempfile.mkdtemp(prefix="mw_reverb_"))
     try:
         ir = Path(a.ir_out) if a.ir_out else tmpd / "ir.wav"
@@ -1963,11 +2088,13 @@ def cmd_render(a):
         return res
     if not a.out:
         raise MwError("give --out (an audio file), or --check to only read the score")
-    dst = out_file(a.out)
+    dst = out_file(a.out, a.score)
     mid = Path(a.midi) if a.midi else dst.with_suffix(".mid")
     if mid.resolve() == dst.resolve():
         raise MwError("--out is the MIDI file; give an audio file (.wav, .flac, .mp3, .ogg) and --midi for the MIDI")
-    mid.parent.mkdir(parents=True, exist_ok=True)
+    if not a.midi and mid.exists() and os.path.samefile(mid, a.score):  # tune.mid to tune.wav: the score is not ours to rewrite
+        mid = dst.with_name(f"{dst.stem}_render.mid")
+    out_file(mid, a.score)
     notation.write_midi(score, mid)
     bent = [t for t in score.tracks if any(n.bent() for n in t.notes)]
     if bent:
@@ -2082,7 +2209,7 @@ def cmd_arrange(a):
 
 def cmd_notate(a):
     score, kind = load_score(a, a.score)
-    dst = out_file(a.out)
+    dst = out_file(a.out, a.score)
     to = a.to or {".abc": "abc", ".mid": "midi", ".midi": "midi", ".musicxml": "musicxml", ".xml": "musicxml",
                   ".txt": "tab", ".tab": "tab"}.get(dst.suffix.lower())
     if not to:
@@ -2891,16 +3018,21 @@ def gen_comfy(a, r, seeds, caption, lyrics, outdir):
     return {"ok": True, **base, "elapsed_s": round(time.time() - t0), "takes": takes, **({"failed": failed} if failed else {})}
 
 
+def take_file(outdir, name, seed, ext):
+    """<name>_s<seed>.ext, or the same with _2, _3 when it exists: a take somebody may have judged is never overwritten."""
+    dst, n = outdir / f"{slug(name)}_s{seed}{ext}", 1
+    while dst.exists():
+        n += 1
+        dst = outdir / f"{slug(name)}_s{seed}_{n}{ext}"
+    return dst
+
+
 def fetch_comfy_takes(host, entry, outdir, name, seed, prompt_id):
     """Download a finished job's audio as <name>_s<seed>.ext, never overwriting a take."""
     takes = []
     for f in cq.files(entry):
         data = cq.fetch(host, f, timeout=300)
-        dst = outdir / f"{slug(name)}_s{seed}{Path(f['filename']).suffix}"
-        n = 2
-        while dst.exists():
-            dst = outdir / f"{slug(name)}_s{seed}_{n}{Path(f['filename']).suffix}"
-            n += 1
+        dst = take_file(outdir, name, seed, Path(f["filename"]).suffix)
         dst.write_bytes(data)
         takes.append({"seed": seed, "file": dst, "prompt_id": prompt_id})
     score = (entry.get("outputs", {}).get("9") or {}).get("text")  # YuE2's ABC plan, editable
@@ -2998,8 +3130,9 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
             if not fu:
                 continue
             url = fu if fu.startswith("http") else host + fu
-            dst = outdir / f"{slug(a.name)}_s{s}.{payload['audio_format']}"
-            dst.write_bytes(http_get_bytes(url))
+            data = http_get_bytes(url)
+            dst = take_file(outdir, a.name, s, "." + payload["audio_format"])
+            dst.write_bytes(data)
             take = {"seed": s, "file": dst, "task_id": tid, "metas": item.get("metas")}
             if task == "repaint" and a.src:
                 g = outside_gain_db(a.src, dst, a.start or 0.0, a.end)
@@ -3614,8 +3747,16 @@ def cmd_doctor(a):
 
 # ---------------------------------------------------------------- argparse
 
+class Parser(argparse.ArgumentParser):
+    """Takes a list that starts with a minus as an option's value (--pans -0.2,0.25), as Python 3.14 does; older ones refuse it."""
+
+    def __init__(self, *args, **kw):
+        super().__init__(*args, **kw)
+        self._negative_number_matcher = re.compile(r"-\.?\d")
+
+
 def build_parser():
-    ap = argparse.ArgumentParser(prog="mw.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = Parser(prog="mw.py", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -3708,7 +3849,7 @@ def build_parser():
     s.add_argument("--preset", help="loudness preset (default streaming; with only --lufs/--tp the result is named custom)")
     s.add_argument("--lufs", type=float)
     s.add_argument("--tp", type=float)
-    s.add_argument("--lra", type=float, default=11.0)
+    s.add_argument("--lra", type=float, help="squeeze the loudness range to this many LU (loudnorm, 1 to 20; newer ffmpeg to 50); default: keep the source's range")
     s.add_argument("--peak", type=float, help="instead of loudness: gain so the sample peak sits here (-6 for a mastering engineer); no limiter, source rate")
     s.add_argument("--rate", type=int, default=48000)
     s.add_argument("--out")
