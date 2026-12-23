@@ -33,6 +33,24 @@
    ]
   },
   {
+   "id": "trigger-4",
+   "kind": "trigger",
+   "prompt": "My engine replays the intro every time the boss track loops. How do I put loop points into the WAV so only the part after the intro repeats?",
+   "runs": 3,
+   "expectations": [
+    "the musicwright-game skill is invoked"
+   ]
+  },
+  {
+   "id": "trigger-5",
+   "kind": "trigger",
+   "prompt": "I want a chiptune for my NES homebrew game that the real console can play. Which channel plays what?",
+   "runs": 3,
+   "expectations": [
+    "the musicwright-game skill is invoked"
+   ]
+  },
+  {
    "id": "decoy-1",
    "kind": "trigger",
    "decoy": true,
@@ -48,6 +66,8 @@
    "decoy": true,
    "prompt": "How do I make my Unity character jump?",
    "runs": 3,
+   "lexical": false,
+   "why": "a near miss on purpose: it shares Unity, make and my with the description and asks nothing about music, which word overlap cannot tell",
    "expectations": [
     "the musicwright-game skill is not invoked (game code, not music)"
    ]
@@ -69,12 +89,12 @@
   },
   {
    "id": "outcome-1",
-   "kind": "outcome",
+   "kind": "outcome", "holdout": true,
    "prompt": "How do I play an intro once and then loop the rest of a track in Unity?",
    "runs": 3,
    "expectations": [
-    "regex on the answer: (?i)PlayScheduled",
-    "says to ship two clips because Unity cannot loop from file metadata"
+    "regex on the answer: (?i)(smpl|loop points?|--intro-from)",
+    "offers one WAV with loop points (mw.py loop --intro-from) and does not say that Unity cannot loop from file metadata; two clips with PlayScheduled may be named as the second way"
    ],
    "baseline": "not yet run",
    "tools": [

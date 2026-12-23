@@ -7,7 +7,7 @@ Topic: Finishing music: loudness targets, mastering, formats, QC checks, mixing 
 ## Current understanding
 
 - Targets: Spotify -14 LUFS / -1 dBTP (-2 when louder); EBU R128 v5.0 -23 LUFS; console game mixes -24 ±2, handheld -18 or -16 (sources conflict); Netflix -27 dialogue-gated. Game targets are for the whole mix (R-213).
-- loudnorm: set I, TP, LRA explicitly; add -ar 48000; linear two-pass or it falls back to dynamic (verified 2026-10-17, R-227).
+- loudnorm: set I, TP, LRA explicitly; add -ar 48000; it goes dynamic when the peaks leave no room, the range is over the LRA target or the range is 0, and its first pass counts the last 3 s twice, so mw.py measures with ebur128 and applies the gain itself (R-227, R-20261223-1).
 - MP3 padding breaks loops when the gapless tag is ignored: +1,728 samples measured (R-215).
 - AI output is usually dense: master with a limiter and normalisation, no added compression (R-212).
 - Stems: Demucs lives on in the adefossez fork with little maintenance; RoFormer models lead vocal separation (R-030, R-031, R-232).
@@ -16,7 +16,7 @@ Topic: Finishing music: loudness targets, mastering, formats, QC checks, mixing 
 
 - Apple Music and YouTube targets have no primary source.
 - Any Xbox or Steam loudness guidance.
-- Whether to add a true-peak limiter step to mw.py master for loud sources.
+- Whether to add a true-peak limiter step to mw.py master for loud sources. For it: dynamic mode raised one step of a four-step cue by 5 dB (musicwright-score:R-20261223-2), which one gain into a limiter would not.
 
 ## Search plan
 
@@ -47,6 +47,32 @@ Testing:
 Best sources: standards bodies, platform help pages, ffmpeg docs; practitioner books for mixing. Noisy: SEO 'best AI music generator' listicles and scraped directories.
 
 ## Findings log
+
+### R-20261223-3 · 2026-12-23 · Two ways ffmpeg loses the edge of a file: sidechaincompress and -ss before an M4A
+- Finding: `sidechaincompress` passes on the end of either input at once and drops what it still holds of the other (the same code in 9.0.1, 9.1 and the development version). The recipe that stood in ffmpeg.md ended an 8 s piece with its 6.25 s voice. With the key padded, 6.25 s of music (300,017 samples) under an 8 s key lost its end in 11 of 12 runs from a FLAC, 1,009 to 54,257 samples of it, and in 4 of 12 from a WAV, up to 5,105; from an M4A or an OGG in none. Padding both sides and ending on a muted copy of the music (`amix` with `duration=first`) gave every sample in 108 runs, at the same speed and memory with an hour against ten seconds.
+- `-ss` before an M4A starts at the next AAC frame: at 0, 0.5, 1 and 2.3 s the first sample out was 1,024, 478 to 576, 128 to 956 and 192 to 970 samples late (9.0.1, two rates). After `-i`, or before a WAV, it is exact.
+- Track: testing
+- Sources: https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavfilter/af_sidechaincompress.c, https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavfilter/af_amix.c, local runs on 2026-12-23
+- Magnitude: 0.2
+- Applied: C-20261223-1, musicwright:C-20261223-1
+
+### R-20261223-2 · 2026-12-23 · OGG files from ffmpeg: 9.1 copies them longer, its own encoder pads and can abort, short ones are misread
+- Finding: ffmpeg 9.1 writes the last packet of a Vorbis copy whole. Files of four lengths came out of `-c copy` 0, 42, 73 and 80 samples too long when libvorbis had made them (Linux, Windows), and 42, 512, 720 and 841 when ffmpeg's own encoder had (macOS too); 9.0.1 left their length alone. The demuxer no longer shortens the last packet but marks its surplus, and the Ogg muxer does not read the mark. `-bsf:a setts=duration=min(DURATION\,N-PTS)` (ffmpeg 5.1 or later) states the true length N in both. Opus files kept theirs.
+- ffmpeg's own Vorbis encoder pads its last frame to 64 samples before 9.1 and states the padded length: a loop of 475,052 samples came out at 475,072, and its seam ratio rose from 0.36 (libvorbis) to 7.82. With the filter 42 loops at three rates decoded to the sample; 9.1 states the right length by itself. Homebrew's `ffmpeg` 9.1 is built without libvorbis, its `ffmpeg-full` with it. On one 4 s synthetic loop the signal stood 12 dB over the own encoder's error at 101 kb/s, 18 dB with `-q:a 20` at 176 kb/s, and 33 dB for libvorbis q6 at 143 kb/s; not compared by ear.
+- The own encoder aborts on some sounds (`Assertion failed: l != csub` in `floor_encode`; the same line in 9.0.1, 9.1 and the development version). It did so only when it encoded an OGG of its own again: 2 of 10 chip jingles and 1 of 16 generated songs cut to 20 s, and none of the same 26 from WAV, MP3, AAC, Opus or a libvorbis OGG. Bands of exact silence are the likely cause: with 16-bit dither in between it took all of them.
+- ffmpeg 9.0.1 and 9.1 decode an OGG that fits into one page (they write 1 s per page) to a wrong length, from 128 samples too few to 841 too many. Some copies of such files made with 9.0.1 state a length 2^32 samples too long. Pages of 0.2 s (`-page_duration 200000`) avoid both from about 0.3 s up.
+- Track: testing
+- Sources: https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/oggparsevorbis.c, https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavformat/oggenc.c, https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavcodec/vorbisenc.c, https://github.com/FFmpeg/FFmpeg/blob/n5.1/libavcodec/setts_bsf.c, https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/f/ffmpeg.rb, https://github.com/Homebrew/homebrew-core/blob/HEAD/Formula/f/ffmpeg-full.rb, runs with 9.0.1 and 9.1 on 2026-12-23
+- Magnitude: 0.3
+- Applied: C-20261223-1, musicwright:C-20261223-1
+
+### R-20261223-1 · 2026-12-23 · When loudnorm leaves linear mode, and what its first pass measures
+- Finding: read in FFmpeg's source and run with ffmpeg 9.0.1. Linear mode needs three things: `measured_tp` plus the gain at or under the true-peak target, `measured_lra` at or under the LRA target, and `measured_lra` not 0. A pink-noise piece with a range of 18.2 LU went dynamic at LRA=11 with 5.7 dB of headroom to spare (its range came out at 21.1) and stayed linear at LRA=50; a steady tone went dynamic. The first pass feeds its last 3 s to the meter twice: a 24 s cue with the last 6 s 6 dB louder read -31.7 against -32.2 from `ebur128`, and the result landed at -23.5 for a target of -23; with the last 6 s quieter it landed at -22.6. `ebur128` agreed with an own BS.1770-4 calculation within 0.05 LU on five signals.
+- ffmpeg also copies LOOPSTART and LOOPLENGTH unchanged through a cut or a new rate, does not take an OGG's tags to a FLAC, and ignores `-metadata KEY=` for a tag an OGG already has.
+- Track: testing
+- Sources: https://github.com/FFmpeg/FFmpeg/blob/master/libavfilter/af_loudnorm.c, local runs on 2026-12-23
+- Magnitude: 0.3
+- Applied: C-20261223-1, musicwright:C-20261223-1
 
 ### R-20261120-1 · 2026-11-20 · Quiet check
 
@@ -86,7 +112,7 @@ One listener, blind, levels matched overall (LRA 2.5 equal, 8.6 kept), calm, com
 ### R-20261106-1 · 2026-11-06 · Müller's book read; supersedes R-20261103-1 on what to build
 - Summary: the owner's copy of *Fundamentals of Music Processing* 2nd ed. was read for one question, with a local test on real renders. Chord labels as a check: no (best F about 0.74 on one catalogue, a one-triad answer scores 0.551). Harmonic change rate: yes, reported, not flagged, since it needs no correct label. DTW cost as a follows-the-source score: no (no threshold in the book; a shuffled self at 0.083 overlapped unrelated pairs at 0.079). HPSS: no. Local alignment for cover against source stays a spike until a real cover set exists. R-20261103-1 said no copy was on disk and called chords the one to build; both are now out of date.
 - Track: practice
-- Sources: Müller 2nd ed., notes in Ai/books/plugin-learnings/music-round4-muller.md
+- Sources: Müller 2nd ed., reading notes kept outside this repository
 - Magnitude: 1 (new report field)
 - Applied: C-20261106-1
 
@@ -144,3 +170,8 @@ Psychoacoustics: partials inside one critical band read as roughness; equal-loud
 
 ### R-20261215-7 · 2026-12-15 · Lead vocal apart from backing vocals, by subtraction
 OpenSing (github.com/a-streetcoder/OpenSing, MIT, helper/make.py at commit 9ce1762), a karaoke maker: two RoFormer models through python-audio-separator, one taking out every voice (BS-RoFormer, SDR 12.98 per its file name) and one taking out only the lead and leaving backing vocals with the music (Mel-Band RoFormer karaoke, SDR 10.20 per its file name). Four tracks are derived by subtraction: backing = mix minus all voices, backing vocals = all voices minus lead, lead as separated, so they sum to the mix by construction. The separator's output normalisation is switched off (threshold 1.0) because a rescaled stem cannot be subtracted. One shared gain on all tracks avoids clipping and keeps the balance. Overlap 2 instead of the karaoke model's own 4, which the source says takes about twice as long. A duet check: each singer's lines must be at least 6 dB louder in the lead than in the backing vocals, else the karaoke model moved that singer out of the lead. Code read only, nothing run here, and the source publishes no quality numbers. `mw.py stemcheck` reads zero residual on such a set by construction; the separation error moves into the derived tracks instead (the lead model's misses into backing vocals, the all-voices model's misses into the backing), so judge those by ear or by bleed. Paragraph added to references/stems.md.
+
+### R-20261222-1 · 2026-12-22 · UVR 6 has a command line, and most RoFormer weights declare no licence
+Ultimate Vocal Remover 6.0.3 (github.com/Anjok07/ultimatevocalremovergui at d086c9d, 2026-12-18; code MIT, 6.0.0 on 2026-12-11), found through an awesome list of music generators (github.com/ishandutta2007/Awesome-AI-Music-Generators). Read: docs/COMMAND_LINE.md, and `uvr6/cli.py` for the options, the exit codes and `--defaults`; both agree. Not installed and not run, so no speed, quality or stemcheck number. Its Audio Tools (Matchering, Apollo, Audio to MIDI) are in the window only.
+Licences: counted over `model_info` in `uvr6/data/download_checks_uvr6.json` (51 models): none declared 23, MIT 16, CC BY 4.0 4, CC BY-NC-SA 4.0 4, GPL-3.0 2, CC BY-NC 4.0 1, Apache 2.0 1. Checked against `cardData.license` at huggingface.co/api/models/<repo> for 11 of the source repositories: all agree. The 171 older models in UVR's catalogue carry no licence field, so the table does not cover them.
+Applied: references/stems.md (one row, two sections).

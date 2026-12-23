@@ -135,10 +135,14 @@ When the music is played by code (WebAudio oscillators or samples scheduled at r
 - **Wwise**: Music Switch Container (chooses by State or Switch), Music Playlist Container,
   Music Segment with Entry and Exit Cues, Stingers, transition rules synced to Immediate, Entry
   Cue, Next Bar, Next Beat or a custom cue. Free indie tier (check current terms).
-- **FMOD Studio**: timeline with loop regions, destination and transition markers, transition
-  regions that fire on a parameter condition, quantised transitions, tempo markers, transition
-  timelines for crossfades. Free indie tier (check current terms). Feature names come from
-  course listings; the docs did not render for the research fetch.
+- **FMOD Studio** (2.04 manual, read 2026-12-23): timeline with loop regions, destination markers,
+  transition markers, transition regions and magnet regions, each with parameter conditions;
+  transition timelines hold a crossfade or a bridge. Only the transition and magnet *regions* can be
+  quantised to bars and beats, and without a tempo marker they count 120 bpm in 4/4, so set one per
+  cue. Offset "Relative" lands at the same place in the bar when jumping between parallel sections,
+  even at another bpm. A single instrument set to loop uses the loop points inside its audio file.
+  Its Indie licence is free under USD 200,000 revenue a year and a USD 600,000 development budget
+  (fmod.com, 2026-12-23); larger ones pay per game.
 - **Unity alone**: AudioMixer snapshots for layer volumes, `PlayScheduled` for bar-quantised
   switches, two sources per layer for crossfades (unity.md).
 
@@ -147,3 +151,9 @@ When the music is played by code (WebAudio oscillators or samples scheduled at r
 Steam's Content Survey asks about AI content that ships with the game, sound included:
 pre-generated music is described like any content. Keep the model and licence per file in
 `music.json` so the answer is a copy-paste.
+
+Ask the same of music that someone else delivers, and look yourself: `ffprobe -v error -show_format
+-show_streams <file>` prints the tags a generator leaves behind. In November 2026 an update of *The
+Binding of Isaac: Repentance+* shipped 14 music files, some with a music generator's metadata still in
+them and none disclosed. Its creator said they had not known; after negative reviews the publisher
+removed the files (80.lv, 2026-11-23, R-20261223-4). Clean tags prove nothing: an export drops them.

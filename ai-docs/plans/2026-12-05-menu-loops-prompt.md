@@ -25,7 +25,7 @@ Make 8 new versions of musicwright's "Calm menu" demo (README "Hear it" section)
 6. Prove the loop: `mw.py seam OUT.wav --chords` must pass. The first and last 0.5 s must be well above silence (short-term loudness no more than about 10 LU under the track median). True peak must be at or below -1 dBTP. Length must be 150.0 s ± 0.01. Re-cut or replace any that fail.
 7. Optionally `mw.py master --preset game-music` for one even loudness across all 8. Re-run `seam` afterwards.
 8. Choose the final 8 by measured variety. They must differ from each other and from the original, and none may be more repetitive than the original. Record each choice with `mw.py verdict`.
-9. Deliver `menu_loop_01..08.wav` plus OGGs with loop tags. Write a table with route, seed, cover strength, start bar, LUFS, true peak and the seam result. Put the loudness-matched previews on an askwright page so Mark can listen and pick.
+9. Deliver `menu_loop_01..08.wav` plus OGGs with loop tags. Write a table with route, seed, cover strength, start bar, LUFS, true peak and the seam result. Put the loudness-matched previews on an askwright page so the owner can listen and pick.
 10. Log what you did in `ai-docs/log/` (a new dated file).
 
 ## Notes

@@ -13,9 +13,9 @@
   "source": null,
   "topic": "Game music: seamless loops, intro plus loop, layers, Unity import and scheduling, FMOD and Wwise, disclosure",
   "tier": "moderate",
-  "interval_days": 30.0,
-  "last_checked": "2026-11-20",
-  "next_due": "2026-12-24",
+  "interval_days": 16.5,
+  "last_checked": "2026-12-23",
+  "next_due": "2027-01-10",
   "verify_at_use": false,
   "volatile_claims": [],
   "contradiction": null,
@@ -38,13 +38,19 @@
       "m": 0.05,
       "interval_after": 30.0,
       "note": "quiet; Unity PlayScheduled unchanged; cost: searches 5 shared · fetches 0 · tool calls ~10"
+    },
+    {
+      "date": "2026-12-23",
+      "m": 0.6,
+      "interval_after": 16.5,
+      "note": "Unity does loop from a WAV's smpl chunk, so an intro and its loop fit in one file (the unit said the opposite); mw.py loop --intro-from; Godot and FMOD loop points; disclosure case; cost: searches about 8 · fetches about 60 · tool calls about 200"
     }
   ],
   "counts": {
-    "learnings": 1,
-    "changes": 3,
-    "research": 1,
-    "tests": 3
+    "learnings": 2,
+    "changes": 29,
+    "research": 16,
+    "tests": 4
   },
   "consolidate_every": 25,
   "tests": {

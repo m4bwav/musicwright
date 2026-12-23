@@ -27,8 +27,8 @@ Newer entries: [skills/musicwright/CHANGELOG.md](../../skills/musicwright/CHANGE
 - files: scripts/envelopes.py (new), scripts/mw.py (envelopes), references/cli.md (envelopes row)
 - New command; SKILL.md text unchanged, so no eval rerun.
 
-### C-20261110-1 · 2026-11-10 · harvest.json: technique-harvest targets for this unit
-- because: user request 2026-11-10: plugins store their own technique-harvest targets (evergreen 1.1.0 harvest.json)
+### C-20261110-1 · 2026-11-10 · harvest.json: harvest targets for this unit
+- because: user request 2026-11-10: plugins store their own harvest targets (evergreen 1.1.0 harvest.json)
 - files: harvest.json (new)
 - Data file only; no skill text or version changed.
 

@@ -4,6 +4,16 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20261223-2 · 2026-12-23 · Middleware facts, disclosure of delivered music, chiptune as notes
+- because: R-20261223-3, R-20261223-4, R-20261223-5
+- files: references/adaptive.md (Middleware terms, Disclosure), references/interactive.md (Retro and NES chiptune), references/chiptune.md (opening, Commodore 64), SKILL.md (description, Step 5), evals/evals.json (trigger-5)
+- FMOD Studio's terms come from its own manual now, with its licence limits; read the tags of music that others deliver; write chip music as notes. The description names chiptune, which the body had covered since 0.1.64 without saying so.
+
+### C-20261223-1 · 2026-12-23 · Intro and loop in one file; which engine reads which loop points
+- because: R-20261223-1, R-20261223-2, R-20261223-6
+- files: SKILL.md (description, Step 3, Step 4, References), references/loops.md (Checklist, Intro then loop, Layers from one piece, Engines and tags), references/unity.md (import table, Looping, Two clips, Mixer), evals/evals.json (trigger-4, outcome-1), LEARNINGS.md
+- Reverses "Unity cannot play an intro once and then loop from file metadata". `mw.py loop --intro-from` writes such a file; two clips and `PlayScheduled` stay for joins a script must time. Stems take their one gain from `master --shared-gain` over the mix and its stems. Paid evals owed.
+
 ### C-20261220-6 · 2026-12-20 · Chiptune reference, Amiga Paula (0.1.73)
 - because: user request (chip-era series)
 - files: references/chiptune.md (Amiga Paula section); SKILL.md routing.
@@ -65,12 +75,6 @@ Adds arranging rules for music a real NES can play and routes to procwright `sfx
 
 Asymmetric smoothing of the intensity value, two-threshold stance switch, fight-layer gain ramp, fresh gain buses per piece, and a note on a 0.5 s scheduling window. Numbers were read from code, not judged by ear.
 
-### C-20261105-9 · 2026-11-05 · State-change delay before switching music
-- because: R-20261105-4
-- files: references/adaptive.md (Techniques)
-
-State-change delay before switching music, from round-two reading; see the RESEARCH entry for how strong each source is.
-
 ### C-20261122-1 · 2026-11-22 · rest music between songs in long sessions
 - because: harvest: a colony sim's adaptive music, 2026-11-22
 - files: SKILL.md (fatigue rule list)
@@ -93,17 +97,17 @@ State-change delay before switching music, from round-two reading; see the RESEA
 - files: references/interactive.md (Layers, Transitions)
 
 ### C-20261106-90 · 2026-11-06 · seam --chords and loop --bits
-- because: user request (askwright set ask-owner-nov6b)
+- because: user request
 - files: references/loops.md
 
 ### C-20261106-3 · 2026-11-06 · Mastering step names the shared-gain choice
-- because: musicwright-produce R-20261106-8
+- because: musicwright-produce:R-20261106-8
 - files: SKILL.md (loop mastering step)
 
 Offers one gain across cues beside one level.
 
 ### C-20261106-2 · 2026-11-06 · Stingers play at once by default
-- because: user request (askwright ask-owner-nov6), R-20261106-3
+- because: user request, R-20261106-3
 - files: references/adaptive.md (cue table, Techniques), references/unity.md
 
 Reverses "quantised to the beat". Quantising stays as a choice.
@@ -111,8 +115,18 @@ Reverses "quantised to the beat". Quantising stays as a choice.
 ### C-20261106-1 · 2026-11-06 · Phillips and Sweet applied; intro join fixed
 - because: R-20261106-1
 - files: SKILL.md, references/adaptive.md, loops.md, unity.md, interactive.md (new)
-- Added and narrowed as the notes rank. Not applied: Sweet's immediate stingers, which reverse current guidance and wait on the owner. Not built yet: a chord check at the seam, a landmark check, `seam` tested on OGG.
+- Added and narrowed as the notes rank. Not applied: Sweet's immediate stingers, which reverse current guidance (decided in C-20261106-2). Not built yet: a chord check at the seam, a landmark check, `seam` tested on OGG.
 
+### C-20261105-9 · 2026-11-05 · State-change delay before switching music
+- because: R-20261105-4
+- files: references/adaptive.md (Techniques)
+
+State-change delay before switching music, from round-two reading; see the RESEARCH entry for how strong each source is.
+
+### C-20261029-1 · 2026-10-29 · Loops on the web
+- because: R-20261029-1
+- files: references/loops.md (Engines and tags)
+- WebAudio paragraph: decoded sample count check for lossy loops, circular-buffer mixing for loops synthesised in code.
 
 ### C-20261023-3 · 2026-10-23 · Seam ratio wording matches the code
 - because: decisions 2026-10-23-listening-checks (bug list)
@@ -133,6 +147,3 @@ Reverses "quantised to the beat". Quantising stays as a choice.
 - because: user request
 - files: SKILL.md, RESEARCH.md, LEARNINGS.md, evergreen.json (skills: also TESTS.md and evals/evals.json)
 - Initial version. Tier `moderate`, interval 30d. See R-20261017-1 for the research basis; the first test run, for a skill, is logged in TESTS.md.
-
-## 2026-10-29
-- loops.md: WebAudio paragraph (decoded sample count check for lossy loops; circular-buffer mixing for code-synthesised loops), from everscout indie-ai-games scan (R-20261029-1).

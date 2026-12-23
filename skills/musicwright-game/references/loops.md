@@ -15,7 +15,9 @@
    mid-loop are fine, and a fade of a few samples at each end of a sparse hard cut is fine.
 5. Test: `mw.py seam` (ratio 2 or less is clean; a hard cut on a test tone scored 80, the
    crossfaded loop 0.9), on the encoded file you ship as well as the WAV, then have someone listen to
-   it three times through.
+   it three times through. It scores every channel and reports the worst, says `why` (a jump in the
+   waveform, a level step, silence at the join that the music has nowhere else), and scores a file
+   with loop points where those points join.
 
 ## How `mw.py loop` builds it
 
@@ -39,8 +41,24 @@ contains the tail. Equal-power (`qsin`) fades.
 
 ## Intro then loop
 
-Unity cannot play an intro once and then loop from file metadata. Ship two files, `intro.wav` and
-`loop.wav`, and stitch them with `PlayScheduled` (unity.md). Make both from one take, with L the loop
+**One file with loop points**, for Unity, Godot 4, FMOD Studio, RPG Maker and WebAudio ("Engines and
+tags" below). S is where the loop begins in the take, T where the intro begins (often 0):
+
+`mw.py loop <take> --start <S> --intro-from <T> --bars N --bpm B --xfade 1.5 --out theme.wav [--ogg]`
+
+The file runs from T to the end of the loop. It is the untouched take up to the last `--xfade`
+seconds of the loop, which fade into what the take plays just before S, so the jump back to S is
+continuous; S must therefore lie at least `--xfade` into the take, and no tail is needed after the
+loop. The WAV carries a `smpl` chunk, the OGG `LOOPSTART` and `LOOPLENGTH`; `loop_points` in the reply
+gives them in samples and in seconds.
+
+`mw.py master`, `edit` and `monobass` carry the points along, moved for a cut or a new sample rate.
+Other tools often lose them, or keep them when they no longer fit: ffmpeg drops a WAV's and copies an
+OGG's as they are, even to another rate. So run `mw.py seam` on the file you ship: it lists the loop
+points it found and scores that join. Then listen once in the engine that the intro does not return.
+
+**Two files**, when the engine reads no loop points or a script must time the join: `intro.wav` and
+`loop.wav`, stitched with `PlayScheduled` (unity.md). Make both from one take, with L the loop
 length in seconds: `mw.py loop <take> --start <S> --bars N --bpm B --out loop.wav`, then
 `mw.py edit <take> --end <S+L> --out intro.wav`. The loop file opens on the take's own audio at S+L
 crossfading into S, so the join with an intro cut there is continuous and the first pass is the
@@ -51,15 +69,27 @@ one pass of file size.
 
 Vertical layering needs stems that share length and tempo: separate one master take with Demucs
 or RoFormer (musicwright-produce references/stems.md), then cut every stem with the same
-`--start --bars --bpm --xfade`. Check each stem's seam. **Never master stems one by one:** loudness
-normalisation breaks their balance. Master the full mix, take that gain from `mw.py measure` before and
-after, and apply the one gain to every stem. Design rules for layers: interactive.md.
+`--start --bars --bpm --xfade` (and `--intro-from`). Check each stem's seam. **Never master stems one
+by one:** loudness normalisation breaks their balance. Give the full mix and its stems one gain, the
+mix's: `mw.py master full.wav drums.wav bass.wav --shared-gain --preset game-music --out mastered/`.
+Design rules for layers: interactive.md.
 
 ## Engines and tags
 
-OGG `LOOPSTART` / `LOOPLENGTH` Vorbis comments are in samples (`mw.py loop --ogg` writes them).
-RPG Maker reads them; Unity does not; Godot reportedly honours only a custom start. A
-`music.json` deliverable entry carries the same numbers for any engine script.
+| Engine | Where it takes the loop from |
+|---|---|
+| Unity | the first loop in a WAV's `smpl` chunk, with Loop on the AudioSource on. It ignores OGG tags. Web builds: unity.md |
+| Godot 4 | a WAV's `smpl` chunk (import setting Loop Mode, "Detect From WAV" by default). For an OGG set `loop` and `loop_offset`, the loop's start in seconds; it ends with the file, or at `beat_count` beats of `bpm`. It does not read the tags |
+| FMOD Studio | the points inside the asset, when a single instrument is set to loop |
+| RPG Maker | `LOOPSTART` / `LOOPLENGTH` in the OGG, in samples (`--ogg` writes them) |
+| WebAudio | nothing in the file: set `loop`, `loopStart` and `loopEnd` (seconds) on the source node |
+
+Read in manuals and source code (2026-12-23, R-20261223-1 to -3), not played in these engines here. A plain
+loop from `mw.py loop` carries no `smpl` chunk: turn looping on in the engine. A `music.json`
+deliverable entry carries the same numbers for any engine script.
+
+A finished track with no known tempo: [PyMusicLooper](https://github.com/arkrow/PyMusicLooper) (MIT,
+standalone builds) searches it for loop points and can write them into a WAV. Not tried here.
 
 Web (WebAudio): loop with `AudioBufferSourceNode.loop`, not an `<audio loop>` element. Lossy files
 carry encoder padding, so decode the shipped file in the target browser (`decodeAudioData`) and check

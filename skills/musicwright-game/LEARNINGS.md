@@ -14,3 +14,10 @@ Write an entry the moment a real signal happens: a user correction, the same err
 - Scope: skill
 - Status: active · helpful 1 · harmful 0 · last_confirmed 2026-10-23
 
+### L-002 · 2026-12-23 · `read-the-vendor-before-cannot`: a page that says an engine cannot do something needs the engine's own word for it
+- Trigger: loops.md and unity.md said from 2026-10-17 to 2026-12-23 that Unity cannot loop from file metadata, and sent every reader to a two-clip workaround. The source was one sentence in a third party's README, read as a limit; the Unity issue cited beside it said the opposite (R-20261223-1).
+- Hypothesis: a "cannot" is seldom checked, because a workaround exists and nothing fails when it is wrong.
+- Rule: before writing that a tool cannot do something, find it in the tool's own manual, source or issue tracker, and search once for people doing it. Without that, write "not found" and name what was read.
+- Evidence: R-20261223-1, C-20261223-1
+- Scope: skill
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2026-12-23

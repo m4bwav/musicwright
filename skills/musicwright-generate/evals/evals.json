@@ -57,7 +57,7 @@
   },
   {
    "id": "outcome-1",
-   "kind": "outcome",
+   "kind": "outcome", "holdout": true,
    "prompt": "Can I sell a game that uses music I generated with MiniMax Music 3? Anything I must do?",
    "runs": 3,
    "expectations": [

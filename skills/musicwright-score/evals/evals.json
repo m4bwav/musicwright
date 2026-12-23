@@ -21,6 +21,15 @@
    ]
   },
   {
+   "id": "trigger-3",
+   "kind": "trigger",
+   "prompt": "Is there an AI that watches my video and writes the music for it?",
+   "runs": 3,
+   "expectations": [
+    "the musicwright-score skill is invoked"
+   ]
+  },
+  {
    "id": "decoy-1",
    "kind": "trigger",
    "decoy": true,

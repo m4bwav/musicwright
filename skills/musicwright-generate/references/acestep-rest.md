@@ -30,6 +30,11 @@ curl http://127.0.0.1:8001/health        # models_initialized false until the fi
   come with no clip count or method and no named training audio; unheard here. The repository's GGUF is for
   acestep.cpp, not this server. ComfyUI needs a converted file: one user reports the published one fails there
   with "VAE is invalid" (R-20261216-3).
+- Restart the server to get the base model back after a PEFT LoRA. `POST /v1/lora/unload` answers "unloaded,
+  using base model", but at 2e59c9d the adapter's layers stay in the model and keep acting. Loading a second LoRA
+  under another name turns the first one off. Under the same name, the first keeps acting in every layer the second
+  does not cover; the name defaults to the folder's, so two folders called `final` clash: send `adapter_name` (read in
+  the code, not run; R-20261222-4). LoKr files take another path that does restore the model.
 - Source tasks on base checkpoints need a server at or after commit ca1e85f (PRs #1273 and #1282):
   older servers force DCW on and base and sft models then return noise (issues #1259, #1288, #1299). mw.py sends
   `dcw_enabled: false` for these tasks; an older server ignores the field, so update the checkout.
@@ -94,6 +99,15 @@ source comes back louder or quieter outside the window, and a loud new window pu
 `mw.py gen --task repaint` on this route reports `outside_gain_db` per take and warns from 0.1 dB; ComfyUI's
 repaint does not normalise.
 
+Cover has two strengths here and they do different things; `mw.py gen` prints both effects as `cover_plan` (R-20261222-3; read in the code, unheard):
+
+- `--strength` (`audio_cover_strength`, default 1) is the share of the steps that see the source, rounded down. On turbo's 8 steps anything under 0.13 rounds to none, and the take then ignores the source.
+- `--cover-noise` (`cover_noise_strength`, default 0) starts the take from the source mixed with noise instead of from pure noise, and skips the steps before that point. This is what `--strength` does in ComfyUI. On turbo at shift 3 it has 8 positions: under 0.03 does nothing, 0.2 leaves 5 steps, and above 0.6 one step is left. `--strength` then counts only the steps left: 0.3 of 5 is one step.
+- On a Mac the server ignores `--cover-noise`: its MLX backend, the default there, is never given the value and runs every step from pure noise. Use ComfyUI's `--strength` there, or a server on another machine.
+- `--no-fsq` sends task `cover-nofsq`: the steps that see the source get its full latents instead of its 5 Hz codes. One DAW plugin's maintainer reports covers that follow the source better.
+- That maintainer's starting point, by ear: `--cover-noise 0.2`, with `--strength 0.3` for instrumentals and 0.5-0.7 with vocals. Going lower on the noise start changes the chords.
+- On sft and base the plan can be a step off, because the model rounds its schedule to bf16. Give `--steps 50` there: the server's default is 8 for every model, and also what it uses for a step count that is not a whole number (`20.5`, `50.0`).
+
 Smoothing a join between two takes (upstream suggestion, untested here): `mw.py join a.wav b.wav` with a short crossfade, repaint a 4-8 s window centred on the seam, then `mw.py seam` on the result and listen.
 
 ComfyUI is now the first choice for cover, repaint and extract: in a blind pair on one source a listener preferred the semantic-hint cover over a denoise-0.7 cover, rated the ComfyUI repaint better than the REST one, and rated extract on a punk mix as mostly the asked part alone (2026-11-03; one spot in the drums leaked, see acestep.md). Cover and repaint run without this server: `--task cover` or `--task repaint` on `acestep-xl-sft` goes through ComfyUI (cover at denoise 1 - strength: measured 2026-11-02 on one 30 s source, strength 0.7 keeps the source's structure with new timbre (log-spectrum correlation per 2 s 0.77-0.91, waveform 0.1-0.8; REST cover at 0.6 gave 0.62, ComfyUI at 0.3-0.5 gave 0.42-0.48), 0.85 is nearly a copy (waveform 0.9, and it clipped at 0 dBTP), so use 0.5-0.75 here; repaint needs the `AudioLatentRepaintMask` node from the hub's `comfy_nodes/` copied into ComfyUI's custom_nodes, and the audio outside the window comes back through a VAE round trip, correlation 0.96-1.00, not bit-identical). `--task cover` without `--strength` (ComfyUI; `--hints` says the same) follows the source's semantic hints, its 5 Hz codes decoded to 25 Hz, through the vendored `MWAceStep15CoverGuider` at denoise 1, as REST cover does with audio codes; first run 2026-11-03 on the same source with a jazz-trio caption: loudness-contour correlation to the source 0.29 against 0.03 for a denoise-0.7 cover with the same seed, and it peaked at 0 dBTP (master it). Give `--strength` for the denoise route.
@@ -111,13 +125,19 @@ ComfyUI is now the first choice for cover, repaint and extract: in a blind pair 
   with it on, servers before PR #1287 (2026-08-16) ignore the source (R-20261017-4).
 - `--cfg`, `--steps`, `--shift` and `--set '{json}'` go into the payload; `--sampler`, `--scheduler`
   and `--planner` do not exist on this route and are listed under `ignored`.
-- Turbo forces guidance to 1.0 (so `--cfg`, `use_adg` and `cfg_interval_*` do nothing) but does use shift, whatever API.md says: REST sends 8 steps at shift 3 by default, and turbo takes 1-20 steps (more are clamped to 20) on a linear schedule bent by shift. Its code snaps custom timesteps to the 8-step schedules of shift 1, 2 and 3, so other steps or shifts leave the grid it was given (turbo-continuous takes shift 1-5); untested here. `mw.py gen` warns on each (R-20261215-5). DCW is on by default for turbo, off for base/sft (`dcw_mode` low/high/double/pix, default double; `dcw_scaler` 0.05, `dcw_high_scaler` 0.02, range 0-0.1). Base/sft levers: `use_adg`, steps 32-64 (64+ best), `cfg_interval_start/end`, `infer_method` ode/sde, custom `timesteps` (Python and Gradio only: `/release_task` declares the field and drops it, issue #1382, its fix PR #1383 closed unmerged; mw.py warns). LM fields: `lm_cfg_scale` (REST default 2.5), `lm_top_k`, `lm_top_p` 0.9, `lm_negative_prompt`, `lm_repetition_penalty`. `POST /format_input` or `use_format` has the LM rewrite caption and lyrics (same caveat as a hand-written caption) (ACE-Step 1.5 API/INFERENCE docs, checked 2026-12-05; server was down, unverified live).
+- Turbo forces guidance to 1.0 (so `--cfg`, `use_adg` and `cfg_interval_*` do nothing) but does use shift, whatever API.md says: REST sends 8 steps at shift 3 by default, on a linear schedule bent by shift. The server runs at most 8 turbo steps, turbo-continuous included: it cuts the request before the model sees it, so API.md's 1-20 does not hold (R-20261222-3). Its code snaps custom timesteps to the 8-step schedules of shift 1, 2 and 3, so other steps or shifts leave the grid it was given (turbo-continuous takes shift 1-5); untested here. `mw.py gen` warns on each (R-20261215-5). DCW is on by default for turbo, off for base/sft (`dcw_mode` low/high/double/pix, default double; `dcw_scaler` 0.05, `dcw_high_scaler` 0.02, range 0-0.1). Base/sft levers: `use_adg`, steps 32-64 (64+ best), `cfg_interval_start/end`, `infer_method` ode/sde, custom `timesteps` (Python and Gradio only: `/release_task` declares the field and drops it, issue #1382, its fix PR #1383 closed unmerged; mw.py warns). LM fields: `lm_cfg_scale` (REST default 2.5), `lm_top_k`, `lm_top_p` 0.9, `lm_negative_prompt`, `lm_repetition_penalty`. `POST /format_input` or `use_format` has the LM rewrite caption and lyrics (same caveat as a hand-written caption) (ACE-Step 1.5 API/INFERENCE docs, checked 2026-12-05; server was down, unverified live).
 - Sheet the result beside the source: check whether it is the new part alone or a mix, and whether
   its notes start in the source's rests (an answer) or on top of its notes (a double).
   `mw.py answer PART --lead SRC` measures it, and `mw.py analyze SRC PART` gives the part's
   tuning gap from the source (`cents_from_first`; TUNING-GAP over 30 cents). Lego plays
   along (about the same level in the rests as under the lead) and carries on into the lead's
   silent tail; `mw.py duck PART --under SRC --stem` shapes it into an answer (R-20261017-6).
+- Expect most lego takes to fail, and fish with many seeds: one user counted about 1 usable take in 10 over a dense mix
+  and 1 in 4 over a sparse one, on 24-32 s sources, with 2B base, XL base and acestep.cpp alike (issue #1375). A DAW
+  plugin's maintainer gets good ones for vocals, backing vocals and brass, from a couple of minutes of source. For a
+  short source, repeat it in whole bars to about 2 min, run lego on that and trim the part back. Without a LoRA the
+  maintainer uses the 2B base, since plain XL base garbles now and then; with a LoRA trained on XL base, XL
+  (both by ear, unheard here; R-20261222-4).
 - Percussion lego over a free-time source invents its own tempo. Run `mw.py pulse SRC` first; with no
   steady pulse, re-render the source at a fixed bpm or place accents on its phrases.
 

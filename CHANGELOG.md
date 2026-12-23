@@ -2,6 +2,31 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.2.1 (2026-12-23)
+
+- `mw.py render tune.abc --out tune.wav` replaced a `tune.mid` that stood there, also one that you made yourself. It keeps a MIDI file that `render` did not write, calls its own `tune_render.mid` and says so.
+- `mw.py gen` on the ACE-Step server: when a later seed failed, the takes before it were on disk but in no ledger, and the seeds after it were not made. The run goes on, the takes are logged, and `failed` names the seeds that gave nothing. When the server stops answering, the run ends and keeps what it has.
+
+## 0.2.0 (2026-12-23)
+
+- `mw.py loop --intro-from S` writes an intro and its loop into one file with loop points that Unity, Godot 4 and FMOD Studio read. `master`, `edit` and `monobass` keep a file's loop points, and `seam` scores the loop where they join (#229).
+- `mw.py master` applies one gain wherever the peaks allow it, so the dynamics stay. loudnorm squeezed every source with a range over 11 LU. `--lra` has no default any more (#229).
+- `mw.py join` refuses a part that is too short for its slot, because every later hit would come early. `crossfade_starts_s` names the hits; `crossfade_centres_s` stays as the old name (#229).
+- `mw.py seam` reads every channel and finds silence at the seam. `duck` keeps the picture in `.webm` and `.m4v` and the end of the music, of which a FLAC lost up to 1.1 s under a longer voice. `edit` keeps every sample of a plain conversion (#229).
+- `mw.py loop` without `--bars` or `--end` runs to the last sample instead of refusing every other file, and takes M4A files (#229).
+- A cover picture or a film in the source no longer lands in an `.ogg` or stops an `.m4a`; `measure` reads a film's sound (#229).
+- OGG files keep the length of their music, also with ffmpeg 9.1 and with an ffmpeg that has no libvorbis (Homebrew's). `doctor` says when libvorbis is missing (#229).
+- `mw.py` gives ffmpeg no standard input: in a shell loop it lost file names, and a `q` cut a file short without an error. No command writes over one of its inputs. Values such as `--pans -0.2,0.25` work before Python 3.14 (#229).
+- `mw.py gen` on the REST route: `--cover-noise` and `--no-fsq` for covers, and a `cover_plan` in the reply that says how many steps see the source and warns when a strength does nothing. Turbo runs 8 steps there, not 20 (#219).
+- `mw.py gen --task text2music` no longer crashes on ComfyUI recipes (#223).
+- musicwright-generate: what to expect from ACE-Step's lego task, and that a LoRA stays on after an unload until the server restarts (#220). musicwright-produce: Ultimate Vocal Remover 6 from the command line, and which separator weights declare a licence (#224).
+- musicwright-game: loop points per engine, Web builds, disclosure of delivered music. musicwright-score: movements 12 to 15 s longer than their slots, services that score a video (#229).
+
+## 0.1.78 (2026-12-22)
+
+- musicwright-generate, `style-lora.md`: train ACE-Step 1.5 base and sft models with Side-Step's `fixed` mode. The Gradio tab, the REST server and Side-Step's `vanilla` train every model at turbo's 8 noise levels, so use those for turbo only (#221).
+- `style-lora.md` no longer lists a training shift, because no ACE-Step 1.5 trainer reads it. Shift is a generation setting: note it beside the adapter with the model variant and the steps (#221).
+
 ## 0.1.77 (2026-12-22)
 
 - `mw.py lora-check` checks the size of split LoKr and LoHa factors, so a 2B adapter no longer passes on XL. It reads PEFT and ai-toolkit files, refuses incomplete adapters and damaged files, and reports `active_layers`, `zero_count` and `broken` (#215).
