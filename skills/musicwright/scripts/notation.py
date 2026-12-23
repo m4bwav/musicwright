@@ -1635,7 +1635,8 @@ def spread(scores):
     return out
 
 
-def write_midi(score, path, tpq=480):
+def write_midi(score, path, tpq=480, mark=None):
+    """Write a type 1 MIDI file. `mark` goes in as a text event, so that a later run knows its own file."""
     tracks = []
     meta = bytearray()
     evs = [(int(round(b * tpq)), 0, b"\xff\x51\x03" + int(round(60000000 / bpm)).to_bytes(3, "big")) for b, bpm in score.tempos]
@@ -1646,6 +1647,8 @@ def write_midi(score, path, tpq=480):
     if score.title:
         t = score.title.encode("utf-8")[:120]
         evs.append((0, 0, b"\xff\x03" + _vlq(len(t)) + t))
+    if mark:
+        evs.append((0, 0, b"\xff\x01" + _vlq(len(mark)) + mark))
     tracks.append(_track_bytes(evs))
     ch_next = 0
     for tr in score.tracks:

@@ -65,7 +65,7 @@ import comfy_queue as cq  # noqa: E402  (same folder; stdlib only)
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -2280,6 +2280,19 @@ def load_score(a, path):
     return score, kind
 
 
+RENDER_MARK = b"made by mw.py render"
+
+
+def midi_beside(dst, score):
+    """The MIDI file beside a render: <name>.mid, or <name>_render.mid (_render2 ...) where a MIDI file stands that render did
+    not write. Files of 0.2.0 and older carry no mark, so they count as the user's."""
+    n, mid = 0, dst.with_suffix(".mid")
+    while mid.exists() and (os.path.samefile(mid, score) or RENDER_MARK not in mid.read_bytes()[:4000]):
+        n += 1
+        mid = dst.with_name(f"{dst.stem}_render{n if n > 1 else ''}.mid")
+    return mid
+
+
 def cmd_render(a):
     score, kind = load_score(a, a.score)
     res = {"ok": True, "score": str(Path(a.score).resolve()), "read_as": kind, **score.summary(), "warnings": score.warnings}
@@ -2300,10 +2313,12 @@ def cmd_render(a):
     mid = Path(a.midi) if a.midi else dst.with_suffix(".mid")
     if mid.resolve() == dst.resolve():
         raise MwError("--out is the MIDI file; give an audio file (.wav, .flac, .mp3, .ogg) and --midi for the MIDI")
-    if not a.midi and mid.exists() and os.path.samefile(mid, a.score):  # tune.mid to tune.wav: the score is not ours to rewrite
-        mid = dst.with_name(f"{dst.stem}_render.mid")
+    if not a.midi:
+        mid = midi_beside(dst, a.score)
+        if mid.stem != dst.stem:
+            res["warnings"].append(f"{dst.stem}.mid was there and is not from mw.py render, so it stays; the MIDI of this render is {mid.name}")
     out_file(mid, a.score)
-    notation.write_midi(score, mid)
+    notation.write_midi(score, mid, mark=RENDER_MARK)
     bent = [t for t in score.tracks if any(n.bent() for n in t.notes)]
     if bent:
         res["slides"] = {"notes": sum(1 for t in bent for n in t.notes if n.bent()), "bend_range": notation.BEND_RANGE,
@@ -3249,6 +3264,41 @@ def fetch_comfy_takes(host, entry, outdir, name, seed, prompt_id):
     return takes
 
 
+class RestGone(MwError):
+    """The ACE-Step server stopped answering: the seeds that follow would only wait."""
+
+
+def rest_task(host, payload, a):
+    """Send one take to the ACE-Step server and wait for it: (task id, results)."""
+    try:
+        if a.src:
+            resp = http_multipart(host + "/release_task", {"param_obj": json.dumps(payload)}, {"src_audio": a.src}, timeout=900)
+        else:
+            resp = http(host + "/release_task", payload, timeout=900)
+    except urllib.error.HTTPError as e:
+        raise MwError(f"the ACE-Step server refused the take: HTTP {e.code} {e.reason}")
+    except (urllib.error.URLError, OSError) as e:
+        raise RestGone(f"the ACE-Step server at {host} stopped answering ({type(e).__name__})")
+    tid = (resp.get("data") or {}).get("task_id")
+    if not tid:
+        raise MwError(f"no task_id from ACE-Step: {json.dumps(resp)[:400]}")
+    ts = time.time()
+    while True:
+        if time.time() - ts > a.timeout:
+            raise RestGone(f"ACE-Step task {tid} timed out after {a.timeout} s")
+        time.sleep(4)
+        try:
+            q = http(host + "/query_result", {"task_id_list": [tid]}, timeout=30)
+        except (urllib.error.URLError, OSError):
+            continue
+        e = (q.get("data") or [{}])[0]
+        if e.get("status") == 2:
+            raise MwError(f"ACE-Step task failed: {json.dumps(e)[:500]}")
+        if e.get("status") == 1:
+            res = e.get("result") or "[]"
+            return tid, json.loads(res) if isinstance(res, str) else res
+
+
 def gen_rest(a, r, seeds, caption, lyrics, outdir):
     host = rest_host(a.host)
     try:
@@ -3258,8 +3308,8 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
         raise MwError(f"no ACE-Step REST server at {host} ({type(e).__name__}); start it (see musicwright-generate references/acestep-rest.md) or use a comfy recipe")
     p = dict(r["params"])
     task = a.task or "text2music"
-    takes, warns, t0 = [], [], time.time()
-    for s in seeds:
+    takes, failed, warns, t0 = [], [], [], time.time()
+    for i, s in enumerate(seeds):
         payload = {"audio_duration": a.duration, "audio_format": p.get("format", "wav"), "batch_size": 1,
                    "thinking": p.get("thinking", True), "prompt": caption or "", "lyrics": lyrics or "[instrumental]",
                    "use_random_seed": False, "seed": s}
@@ -3310,35 +3360,16 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
         if a.dry_run:
             takes.append({"seed": s, "payload": payload, **({"upload": {"src_audio": str(a.src)}} if a.src else {})})
             continue
-        if a.src:
-            resp = http_multipart(host + "/release_task", {"param_obj": json.dumps(payload)}, {"src_audio": a.src}, timeout=900)
-        else:
-            resp = http(host + "/release_task", payload, timeout=900)
-        tid = (resp.get("data") or {}).get("task_id")
-        if not tid:
-            raise MwError(f"no task_id from ACE-Step: {json.dumps(resp)[:400]}")
-        ts = time.time()
-        while True:
-            if time.time() - ts > a.timeout:
-                raise MwError(f"ACE-Step task {tid} timed out after {a.timeout} s")
-            time.sleep(4)
-            try:
-                q = http(host + "/query_result", {"task_id_list": [tid]}, timeout=30)
-            except (urllib.error.URLError, OSError):
-                continue
-            e = (q.get("data") or [{}])[0]
-            if e.get("status") == 2:
-                raise MwError(f"ACE-Step task failed: {json.dumps(e)[:500]}")
-            if e.get("status") == 1:
-                res = e.get("result") or "[]"
-                res = json.loads(res) if isinstance(res, str) else res
+        try:  # as on the ComfyUI route: a seed that fails does not take the others with it
+            tid, res = rest_task(host, payload, a)
+            files = [(item, http_get_bytes(item["file"] if item["file"].startswith("http") else host + item["file"])) for item in res if item.get("file")]
+        except (MwError, urllib.error.URLError, OSError) as e:
+            failed.append({"seed": s, "error": str(e)})
+            if isinstance(e, RestGone):
+                failed += [{"seed": x, "error": "not sent: the server had stopped answering"} for x in seeds[i + 1:]]
                 break
-        for item in res:
-            fu = item.get("file")
-            if not fu:
-                continue
-            url = fu if fu.startswith("http") else host + fu
-            data = http_get_bytes(url)
+            continue
+        for item, data in files:
             dst = take_file(outdir, a.name, s, "." + payload["audio_format"])
             dst.write_bytes(data)
             take = {"seed": s, "file": dst, "task_id": tid, "metas": item.get("metas")}
@@ -3351,6 +3382,8 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
                                  "#1374). When the rest of the track must keep its level, repaint through a ComfyUI recipe "
                                  "(acestep-xl-sft), which does not normalise")
             takes.append(take)
+    if failed and not takes:
+        raise MwError("; ".join(f"seed {f['seed']}: {f['error']}" for f in failed))
     ignored = [o for o in ("sampler", "scheduler", "planner") if getattr(a, o, None)]
     extra = {"ignored": ignored, "ignored_note": "the REST route has no sampler, scheduler or planner file choice"} if ignored else {}
     if warns:
@@ -3360,7 +3393,7 @@ def gen_rest(a, r, seeds, caption, lyrics, outdir):
     if a.dry_run:
         return {"ok": True, "dry_run": True, "host": host, "task": task, "jobs": takes, **extra}
     return {"ok": True, "host": host, "task": task, "params": {**p, **{k: v for k, v in payload.items() if k not in ("prompt", "lyrics", "seed")}},
-            "elapsed_s": round(time.time() - t0), "takes": takes, **extra}
+            "elapsed_s": round(time.time() - t0), "takes": takes, **({"failed": failed} if failed else {}), **extra}
 
 
 REST_TASKS = ("text2music", "cover", "repaint", "lego", "complete", "extract")

@@ -5,6 +5,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261223-2 · 2026-12-23 · render keeps a MIDI file it did not write; a failed REST take keeps the others (0.2.1)
+- because: two entries of the "not fixed" list of 0.2.0. Rendering `tune.abc` next to somebody's `tune.mid` wrote over it without a word. On the ACE-Step route seeds 1 to 5 with a failure at 2 left one take on disk, no ledger row and no takes 3 to 5; the ComfyUI route has gone on since 0.1.76
+- files: scripts/mw.py (`midi_beside`, `cmd_render`, `rest_task`, `gen_rest`), scripts/notation.py (`write_midi` can sign a file), references/cli.md (render row), tests/test_mw.py
+- MIDI files that `render` wrote before 0.2.1 carry no mark, so the first render next to one makes a `_render.mid`.
+
 ### C-20261223-1 · 2026-12-23 · mw.py keeps hits, samples, dynamics, loop points and the user's files
 - because: musicwright-game:R-20261223-6, musicwright-score:R-20261223-2, musicwright-produce:R-20261223-2, musicwright-produce:R-20261223-3 (every documented command and option run on inputs whose answer is known)
 - files: scripts/mw.py, references/cli.md, ../../tests/test_mw.py
