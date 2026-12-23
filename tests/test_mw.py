@@ -1497,6 +1497,23 @@ class Loop(unittest.TestCase):
                 row((enc, "intro"), run("loop", FX["tone220"], "--start", "3", "--intro-from", "1", *two_bars, "--out", ogg)[1], ogg, 96000, 96000 + 237526)
         self.assertEqual(got, want)
 
+    def test_zz_probe(self):
+        import platform
+        print(platform.system(), subprocess.run(["ffmpeg", "-version"], capture_output=True, text=True).stdout.splitlines()[0], file=sys.stderr)
+        own = ["-c:a", "vorbis", "-strict", "experimental", "-ac", "2"]
+        kinds = {"own": own, "opus": ["-c:a", "libopus"]}
+        if mw.has_encoder("libvorbis"):
+            kinds["lib"] = ["-c:a", "libvorbis", "-q:a", "6"]
+        for kind, codec in kinds.items():
+            ext = ".opus" if kind == "opus" else ".ogg"
+            for n in (237526, 192000, 41143, 30000):
+                for pages in ((), ("-page_duration", "200000")):
+                    a, b, c = (TMP / f"probe_{x}{ext}" for x in "abc")
+                    ff("-f", "lavfi", "-i", f"anoisesrc=r=48000:a=0.1:d=9,atrim=end_sample={n}", *codec, *pages, a)
+                    ff("-i", a, "-map", "0", "-c", "copy", *pages, b)
+                    ff("-i", a, "-map", "0", "-c", "copy", *pages, "-bsf:a", f"setts=duration=min(DURATION\\,{n}-PTS)", c)
+                    print(kind, n, "pages 0.2 s" if pages else "pages 1 s", *(f"{w} {mw.frames(f) - n:+d}/{frames_of(f) - n:+d}" for w, f in (("encode", a), ("copy", b), ("copy+setts", c))), file=sys.stderr)
+
     def test_an_ogg_whose_length_cannot_be_mended_is_named(self):
         ogg, warn, real = TMP / "padded.ogg", [], mw.ffmpeg
         ff("-f", "lavfi", "-i", "sine=220:r=48000", "-af", "atrim=end_sample=237568", *mw.vorbis_codec(), ogg)
