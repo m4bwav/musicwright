@@ -601,6 +601,39 @@ class GenDryRun(unittest.TestCase):
         code, d = self.gen("yue2-3b-int8", "--lyrics", "[Verse] la", "--task", "repaint", "--src", src)
         self.assertFalse(d["ok"])
 
+    def test_stable_audio3_cover_starts_from_the_source(self):
+        src = TMP / "sa3_loop.wav"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=220:d=2.5", str(src)], check=True)
+        code, d = self.gen("stable-audio3-medium", "--task", "cover", "--src", src)
+        self.assertEqual(code, 0, d)
+        g, other = d["jobs"][0]["graph"], d["jobs"][1]["graph"]
+        self.check_links(g)
+        kinds = {n["class_type"] for n in g.values()}
+        self.assertFalse(kinds & {"KSampler", "EmptyLatentAudio"})  # KSampler's denoise is not a noise level
+        sampler = self.node(g, "SamplerCustom")["inputs"]
+        self.assertEqual(g[sampler["latent_image"][0]]["class_type"], "VAEEncodeAudio")
+        self.assertEqual([sampler["noise_seed"], self.node(other, "SamplerCustom")["inputs"]["noise_seed"]], [11, 22])
+        sig = [float(x) for x in self.node(g, "ManualSigmas")["inputs"]["sigmas"].split(",")]
+        self.assertEqual((sig[0], sig[-1], len(sig)), (0.5, 0.0, d["params"]["steps"] + 1))
+        self.assertEqual(sig, sorted(sig, reverse=True))
+        last = g[self.node(g, "SaveAudio")["inputs"]["audio"][0]]
+        self.assertEqual(last["class_type"], "TrimAudioDuration")
+        self.assertAlmostEqual(last["inputs"]["duration"], 2.5, places=2)  # a loop keeps its length
+        first = g[self.node(g, "VAEEncodeAudio")["inputs"]["audio"][0]]
+        self.assertEqual(first["class_type"], "TrimAudioDuration")
+        over = first["inputs"]["duration"] * 44100 % 4096  # not whole frames: the encoder cuts both ends and the take starts early
+        self.assertTrue(4 < over < 16, over)
+        self.assertGreater(first["inputs"]["duration"], 2.5)
+        code, d = self.gen("stable-audio3-medium", "--task", "cover", "--src", src, "--strength", "0.3")
+        self.assertTrue(self.node(d["jobs"][0]["graph"], "ManualSigmas")["inputs"]["sigmas"].startswith("0.70000,"))
+        for extra, said in ((("--strength", "0"), "both ends"), (("--strength", "1"), "both ends"), (("--strength", "nan"), "both ends"),
+                            (("--hints",), "ACE-Step")):
+            code, d = self.gen("stable-audio3-medium", "--task", "cover", "--src", src, *extra)
+            self.assertFalse(d["ok"])
+            self.assertIn(said, d["error"])
+        code, d = self.gen("stable-audio3-medium", "--task", "repaint", "--src", src)
+        self.assertFalse(d["ok"])
+
     def test_yue2_needs_lyrics_and_saves_its_score(self):
         code, d = run("gen", "--recipe", "yue2-3b-int8", "--caption", "x", "--out", TMP / "gen_err", "--dry-run")
         self.assertIn("lyrics", d["error"])
