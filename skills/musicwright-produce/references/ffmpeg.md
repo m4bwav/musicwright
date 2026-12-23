@@ -51,29 +51,30 @@ For 128 kbps MP3, a top roll-off before encoding was favoured on both pieces tri
 slightly on a fiddle tune), one blind pair each; a small test, so listen on the piece in hand:
 `ffmpeg -i in.wav -af "lowpass=f=14000:p=2,lowpass=f=14000:p=2" -c:a libmp3lame -b:a 128k out.mp3`
 
+In a shell loop (`while read -r f; do ffmpeg ...; done`) give ffmpeg `-nostdin`: it takes the list for key presses, so names go
+missing and a `q` ends a file early with exit code 0. `mw.py` does that by itself.
+
 sox equivalents exist
 (`sox in.wav -n stats`, `sox in.wav -n spectrogram`) but were not run here.
 
 ## OGG length
 
-- ffmpeg's own Vorbis encoder (`-c:a vorbis -strict experimental -ac 2`), the only one in Homebrew's `ffmpeg`, fills up
-  blocks of 64 samples: a loop that an engine plays as a whole file clicks. It is also plainer: its error sat 12 dB under
-  the signal of one synthetic loop, libvorbis q6's 33 dB. `ffmpeg-full` has libvorbis (keg-only, so point
-  `MUSICWRIGHT_FFMPEG` at its `bin/ffmpeg`).
-- ffmpeg puts one second into an Ogg page and misreads a file that fits into one: a libvorbis file loses 128 samples at
-  its start, and `seam` finds a click that is not there. Give anything under about a second `-page_duration 200000`.
+A loop that an engine plays as a whole file clicks when the file is a few samples longer than the music. `mw.py` keeps the length; bare ffmpeg changes it in three places (measured with 9.0.1 and 9.1, 2026-12-23):
 
-`mw.py` sets the exact length and writes short pages by itself (ffmpeg 9.0.1, 2026-12-23).
+- Copying. 9.1 writes the last packet whole, so `-c copy`, and with it every new tag, made OGGs longer: by up to 80 samples when libvorbis had made them, up to 841 when ffmpeg's own encoder had. The filter under Tagging keeps the length.
+- Encoding without libvorbis, as in Homebrew's `ffmpeg`. Before 9.1 its own encoder (`-c:a vorbis -strict experimental -ac 2`) rounds the length up to a multiple of 64. It is plainer in every version (its error sat 12 dB under the signal of one synthetic loop, libvorbis q6's 33 dB), and it can abort on an OGG that it wrote itself (`Assertion failed`, `vorbisenc.c`). `ffmpeg-full` has libvorbis (keg-only, so point `MUSICWRIGHT_FFMPEG` at its `bin/ffmpeg`).
+- Short files. ffmpeg puts one second into an Ogg page and misreads a file that fits into one, so `seam` finds a click that is not there. Give anything under about a second `-page_duration 200000`.
 
 ## Tagging
 
 `mw.py gen` writes a take's provenance into FLAC, OGG and Opus takes as Vorbis comments, so a file copied out of its project still names how it was made: `MUSICWRIGHT_TAKE` (the ledger's take id), `MUSICWRIGHT_RECIPE`, `MUSICWRIGHT_MODEL`, `MUSICWRIGHT_SEED`, `COMMENT` (the caption), `LYRICS` and `ENCODED_BY`. WAV and MP3 takes are not tagged; the ledger holds their row. Idea from Plenio Music Production System (Apache-2.0), which stores its release record inside the FLAC.
 
 ```bash
-# add tags without re-encoding; -map_metadata 0 keeps the existing ones (LOOPSTART/LOOPLENGTH too)
-ffmpeg -y -i in.ogg -map 0 -map_metadata 0 -c copy -metadata MUSICWRIGHT_SEED=4102 out.ogg
+# add tags without re-encoding; -map_metadata 0 keeps the existing ones (LOOPSTART/LOOPLENGTH too), the filter an OGG's length
+N=$(ffprobe -v error -show_entries stream=duration_ts -of csv=p=0 in.ogg); KEEP="setts=duration=min(DURATION\,$N-PTS)"   # ffmpeg 5.1 or later
+ffmpeg -y -i in.ogg -map 0 -map_metadata 0 -c copy -bsf:a "$KEEP" -metadata MUSICWRIGHT_SEED=4102 out.ogg
 # change a tag an OGG already has: on the stream, since plain -metadata leaves the old value and says nothing
-ffmpeg -y -i in.ogg -map 0 -map_metadata 0 -c copy -metadata:s:a:0 LOOPSTART=96000 out.ogg
+ffmpeg -y -i in.ogg -map 0 -map_metadata 0 -c copy -bsf:a "$KEEP" -metadata:s:a:0 LOOPSTART=96000 out.ogg
 ffprobe -v error -show_entries format_tags:stream_tags -of json take.flac   # FLAC keeps tags on the format, OGG on the stream
 ```
 

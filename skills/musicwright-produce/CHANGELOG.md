@@ -7,8 +7,8 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 
 ### C-20261223-1 · 2026-12-23 · master applies one gain; when loudnorm goes dynamic; loop tags and OGG length in ffmpeg
 - because: R-20261223-1, R-20261223-2, musicwright:C-20261223-1
-- files: SKILL.md (Step 3), references/loudness.md (loudnorm details), references/ffmpeg.md (two-pass recipe, silence strip, OGG length, Tagging)
-- loudness.md said only missing headroom makes loudnorm dynamic; a range over the LRA target or a range of 0 does too. ffmpeg.md's tag recipe did not change a tag an OGG already had. Description unchanged; evals not re-run.
+- files: SKILL.md (Step 3), references/loudness.md (loudnorm details), references/ffmpeg.md (two-pass recipe, silence strip, shell loops, OGG length, Tagging)
+- loudness.md said only missing headroom makes loudnorm dynamic; a range over the LRA target or a range of 0 does too. ffmpeg.md's tag recipe did not change a tag an OGG already had, and with ffmpeg 9.1 it made the file longer. Description unchanged; evals not re-run.
 
 ### C-20261120-1 · 2026-11-20 · stems.md points to mw.py stemcheck
 - because: user request (technique harvest, arXiv:2610.17821, adopt-partly)
