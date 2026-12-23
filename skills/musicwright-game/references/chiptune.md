@@ -1,6 +1,8 @@
 # Chiptune: writing music a real chip can play
 
-Series (owner, 2026-12-19): one chip at a time, generic only (no game themes, characters or ripped samples). procwright generates seeded, limit-checked material (`pcg.py sfx --chip NES --preset jingle --mp4 j.mp4` writes a fanfare on all four NES channels and proves no register value breaks the chip); sfxwright's references/chip-era.md has the per-voice synthesis detail. This page is the arranging side.
+One section per chip, generic only (no game themes, characters or ripped samples). procwright generates seeded, limit-checked material (`pcg.py sfx --chip NES --preset jingle --mp4 j.mp4` writes a fanfare on all four NES channels and proves no register value breaks the chip); sfxwright's references/chip-era.md has the per-voice synthesis detail. This page is the arranging side.
+
+**Write the notes, do not prompt for the audio.** For NES music, models that write notes (MIDI or the chip's own code) beat a model that writes sound, and the codecs that audio models are built on reproduce chip music worse than other music (arXiv 2611.38394, November 2026). An audio model's "8-bit" take is a colour, not something the chip can play.
 
 ## NES (Ricoh 2A03): four voices, fixed roles
 
@@ -67,6 +69,8 @@ Sources: Plutiedev, YM2612 registers and PSG (https://plutiedev.com/ym2612-regis
 
 Three voices force fast arpeggios for chords and drums stolen from a melodic voice; ring mod and hard sync give bells and growls without extra channels. Generic tunes only.
 
+From notes to a file a C64 plays (one maker's report of 2026-12-22, not tried here): a MIDI file with three single-note tracks → [ChiptuneSAK](https://github.com/c64cryptoboy/ChiptuneSAK) (MIT, installed from source because the pip package lacks the instrument files) → a GoatTracker song → `gt2reloc song.sng song.sid`. Music on all three voices leaves none for sound effects, and a tune timed for PAL runs about 20% fast on NTSC.
+
 Sources: MOS 6581 SID datasheet; Commodore 64 Programmer's Reference Guide, chapter 4; reSID (https://github.com/libsidplayfp/resid). Seeded SID jingle: procwright `sfx --chip SID --preset jingle`.
 
 ## Apple II: one bit, two voices at most
@@ -129,4 +133,4 @@ Hard stereo (0 and 3 left, 1 and 2 right) is part of the sound: lead and drums o
 
 Sources: Commodore-Amiga, Amiga Hardware Reference Manual, 3rd ed. (1991), chapter 5 "Audio Hardware". Seeded jingle: procwright `sfx --chip PAULA --preset jingle`.
 
-Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID|APPLE2|PCSPK|OPL2|SB --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers). Next chips: Sound Blaster, Amiga.
+Sources: NESdev Wiki APU pages (https://www.nesdev.org/wiki/APU); Blargg, NES APU Sound Hardware Reference (2004), https://www.nesdev.org/apu_ref.txt; Pan Docs Audio pages (https://gbdev.io/pandocs/Audio.html , https://gbdev.io/pandocs/Audio_Registers.html). Seeded GB and SNES jingles: procwright `sfx --chip GB|SNES|GEN|SID|APPLE2|PCSPK|OPL2|SB --preset jingle`; SNES sources: fullsnes SNES APU (https://problemkaputt.de/fullsnes.htm), SNESdev wiki S-DSP (https://snes.nesdev.org/wiki/S-DSP_registers).

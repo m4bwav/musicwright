@@ -1,6 +1,6 @@
 ---
 name: musicwright-game
-description: "Use for the game side of music: seamless loops (bar-exact length, tail crossfaded into the head, seam check), intro-then-loop, vertical layers and stems, stingers, cue lists (from a level plan or beat chart), menu, map, combat and boss conventions, fatigue in long sessions, Unity AudioClip import (Streaming, Vorbis, PlayScheduled), OGG loop tags, FMOD and Wwise basics, Steam's AI disclosure. Runs mw.py loop and seam. Use on 'make this loop seamless', 'combat music with layers', 'import music into Unity', 'why does my loop click', 'intro then loop'. A new piece of game music from a brief starts at musicwright; generating audio is musicwright-generate. Also 'refresh musicwright-game'."
+description: "Use for the game side of music: seamless loops (bar-exact length, seam check), intro then loop, WAV and OGG loop points, vertical layers and stems, stingers, cue lists (from a level plan or beat chart), menu, map, combat and boss conventions, fatigue in long sessions, chiptune for a real chip (NES, Game Boy, C64), Unity AudioClip import, PlayScheduled, FMOD and Wwise basics, Steam's AI disclosure. Runs mw.py loop and seam. Use on 'make this loop seamless', 'combat music with layers', 'import music into Unity', 'why does my loop click', 'intro then loop'. A new piece of game music from a brief starts at musicwright; generating audio is musicwright-generate. Also 'refresh musicwright-game'."
 ---
 
 # musicwright-game
@@ -45,8 +45,12 @@ ending", never "epic finale"), WAV or FLAC only.
   spacing of drum stripes gives the beat).
 - The tail after the loop end is crossfaded into the head, so reverb tails carry over instead
   of cutting off. The result is exactly N bars.
-- Read `seam`: ratio 2 or less and level jump under 3 dB is "clean"; "audible seam likely"
-  means another start point, a longer crossfade, or another take.
+- An intro that plays once: add `--intro-from 0` (or the second where the intro begins). The file
+  then holds the intro, the loop and its loop points, which Unity, Godot 4 and FMOD Studio read from
+  a WAV. `--start` must lie at least `--xfade` into the take. `mw.py master` and `edit` keep the points.
+- Read `seam`: "clean" is a ratio of 2 or less, a level jump under 3 dB and no silence at the join;
+  `why` names what is wrong. "audible seam likely" means another start point, a longer crossfade, or
+  another take; "check by ear" on dry drums is often only the rest before the first hit.
 - The loop must also flow musically (the last bar leads back to the first chord). Only a person
   can judge that: ask them to play it three times through and listen at the seams.
 - Master after looping, to the `game-music` preset, so every track sits at one level (or, to keep
@@ -60,15 +64,16 @@ Chiptune that must play on a real chip (NES, Game Boy, SNES, Genesis, C64 SID, A
 ## Step 4: into the engine
 
 Unity: [references/unity.md](references/unity.md) (Streaming + Vorbis for music, Loop on the
-AudioSource, intro then loop with two sources and `PlayScheduled`). Unity ignores OGG loop
-tags; they still document the loop for other engines (RPG Maker reads them). FMOD and Wwise:
-adaptive.md.
+AudioSource). An intro and its loop go in as one WAV with loop points; two sources and
+`PlayScheduled` are for joins a script must time. Unity ignores OGG loop tags, RPG Maker reads them.
+What Godot, FMOD Studio and WebAudio take: loops.md "Engines and tags". FMOD and Wwise: adaptive.md.
 
 ## Step 5: record and disclose
 
 Each deliverable goes into `music.json` with its loop data (bars, bpm, length) and model. Steam's
 Content Survey covers AI-made sound that ships with the game: put the disclosure line from
-musicwright-generate's references/licences.md on the store page.
+musicwright-generate's references/licences.md on the store page. Read the tags of music that other
+people deliver too, before it ships (adaptive.md "Disclosure").
 
 ## Rules
 
@@ -82,8 +87,8 @@ musicwright-generate's references/licences.md on the store page.
 
 ## References
 
-- [references/loops.md](references/loops.md): loop math, crossfade method, seam check, intro plus loop, layers from stems.
-- [references/unity.md](references/unity.md): import settings, looping, PlayScheduled stitching, mixer snapshots.
+- [references/loops.md](references/loops.md): loop math, crossfade method, seam check, intro plus loop, loop points per engine, layers from stems.
+- [references/unity.md](references/unity.md): import settings, looping, loop points, Web builds, PlayScheduled stitching, mixer snapshots.
 - [references/adaptive.md](references/adaptive.md): cue list and lengths, game genres, loop types, cues from a level plan, horizontal and vertical techniques, FMOD and Wwise terms.
 - [references/interactive.md](references/interactive.md): choosing a technique, transitions, stinger kinds, layer design and fades, repetition, an implementation check.
 
