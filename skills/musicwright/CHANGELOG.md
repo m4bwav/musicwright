@@ -45,10 +45,25 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - because: whisper's voice filter cut sung passages, and faster-whisper's own reader fails with PyAV 19. On 14 JamendoLyrics excerpts large-v3 fell from 74.3% to 21.7% pooled word errors once the filter was off (seven held-out songs: 60.4% to 23.9%). Carrying earlier text into the next window did not help (22.5%), so it is off too.
 - files: scripts/mw.py (WHISPER_SNIPPET), references/cli.md, tests/test_mw.py (one test)
 
+### C-20261215-3 · 2026-12-15 · gen: REST repaint level, dropped timesteps, unseeded planner (0.1.57)
+- because: musicwright-generate:R-20261215-4
+- files: scripts/mw.py (rest_warnings, outside_gain_db, gen_rest), references/cli.md (gen row)
+- New warnings, and one measured field: how far the level outside the repainted part moved.
+
+### C-20261215-1 · 2026-12-15 · promptlint --duration and gen: lyric-rate warning (0.1.57)
+- because: musicwright-generate:R-20261215-1
+- files: scripts/promptlint.py (--duration, lyric-rate), scripts/mw.py (gen warnings), references/cli.md (gen row)
+- A warning when the lyric has too many or too few words for the length asked for.
+
 ### C-20261213-1 · 2026-12-13 · references/cli.md: VCSL pointer on the render row (0.1.56)
 - because: R-20261213-1 (harvest note earshot-note-banks)
 - files: references/cli.md (render row), RESEARCH.md
 - A CC0 instrument source for users with no SoundFont; SKILL.md unchanged, so no eval rerun.
+
+### C-20261208-1 · 2026-12-08 · mw.py gen --language, and a lyric language warning (0.1.55)
+- because: musicwright-generate:R-20261208-1 (from a guide to ACE-Step V1 in ComfyUI, ideas only)
+- files: scripts/mw.py (gen: `--language`, `language_warnings`), references/cli.md (gen row)
+- `gen --language CODE` sets `language` on the ACE-Step ComfyUI graphs and `vocal_language` on REST. `gen` warns when the lyrics' script and the code sent disagree, or when lines start with a per-line language code (the ACE-Step V1 form, rare in 1.5's own examples).
 
 ### C-20261128-1 · 2026-11-28 · mw.py slots: sound slots with candidates and a person's pick (0.1.47)
 - because: user request (harvest of a game's sound-slot table with a human pick gate, ideas only)

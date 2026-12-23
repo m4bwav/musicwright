@@ -15,6 +15,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - files: references/stems.md (one row, two sections), RESEARCH.md
 - UVR was not installed or run here. Of the 51 community models it added, 23 declare no licence and 5 are non-commercial.
 
+### C-20261215-5 · 2026-12-15 · stems: the lead vocal apart from the backing vocals (0.1.57)
+- because: R-20261215-7
+- files: references/stems.md
+- Two RoFormer models and a subtraction split them. The page also says why `stemcheck` cannot judge such a set.
+
 ### C-20261120-1 · 2026-11-20 · stems.md points to mw.py stemcheck
 - because: user request (technique harvest, arXiv:2610.17821, adopt-partly)
 - files: references/stems.md (one line after the commands)
