@@ -2499,6 +2499,24 @@ class NotationCommands(unittest.TestCase):
         self.assertEqual(code, 0, d)
         self.assertTrue(d["samey"])
 
+    def test_render_keeps_a_midi_file_it_did_not_write(self):
+        d = TMP / "their_midi"
+        d.mkdir()
+        shutil.copy(FIXTURES / "tune.abc", d / "tune.abc")
+        (d / "tune.mid").write_bytes(b"MThd their own arrangement")
+
+        def render():
+            code, r = run("render", d / "tune.abc", "--synth", "builtin", "--out", d / "tune.wav")
+            self.assertEqual(code, 0, r)
+            return Path(r["midi"]).name, [w for w in r["warnings"] if "so it stays" in w]
+        for _ in range(2):  # the second run takes its own file of the first
+            name, said = render()
+            self.assertEqual((name, len(said)), ("tune_render.mid", 1))
+        self.assertEqual((d / "tune.mid").read_bytes(), b"MThd their own arrangement")
+        (d / "tune.mid").unlink()
+        self.assertEqual([render(), render()], [("tune.mid", []), ("tune.mid", [])])
+        self.assertEqual(sorted(p.name for p in d.glob("*.mid")), ["tune.mid", "tune_render.mid"])
+
     def test_rendering_a_midi_file_leaves_it_alone(self):
         # tune.mid to tune.wav wrote the tool's own MIDI over it: controllers and text were gone
         d = TMP / "own_midi"
@@ -2657,6 +2675,7 @@ class FakeHost:
         host = self
         self.wav = wav_bytes
         self.prompts, self.tasks, self.fail, self.pending, self.lost = [], [], False, set(), set()
+        self.break_seeds, self.refuse = set(), set()  # REST takes that fail, and that the server turns down
         self.nodes = {"AudioLatentRepaintMask", "AceStepSFTGenerate"}
         comfy = [r["params"] for r in mw.recipes().values() if r["route"] == "comfy"]
         unets = sorted({p["unet"] for p in comfy if "unet" in p})
@@ -2726,7 +2745,12 @@ class FakeHost:
                     self.send({"name": "src.wav", "subfolder": "musicwright", "type": "input"})
                 elif self.path == "/release_task":
                     host.tasks.append(body)
+                    if body["seed"] in host.refuse:
+                        self.send_error(500)
+                        return
                     self.send({"data": {"task_id": f"t{len(host.tasks)}"}})
+                elif self.path == "/query_result" and host.tasks[int(body["task_id_list"][0][1:]) - 1]["seed"] in host.break_seeds:
+                    self.send({"data": [{"task_id": body["task_id_list"][0], "status": 2, "result": "out of memory"}]})
                 elif self.path == "/query_result":
                     res = json.dumps([{"file": "/v1/audio?path=take.wav", "metas": {"bpm": 90}}])
                     self.send({"data": [{"task_id": body["task_id_list"][0], "status": 1, "result": res}]})
@@ -2908,6 +2932,36 @@ class GenAgainstFakeHost(unittest.TestCase):
         self.assertEqual((sent["prompt"], sent["seed"], sent["bpm"]), ("quick draft", 9, 100))
         rows = mw.read_jsonl(TMP / "gen_rest" / "ledger.jsonl")
         self.assertEqual(rows[-1]["route"], "rest")
+
+    def test_a_failed_rest_take_does_not_lose_the_others(self):
+        from unittest import mock
+        real, out = mw.http, TMP / "gen_rest_mixed"
+        with mock.patch.dict(os.environ, {"MUSICWRIGHT_ACESTEP": self.fake.url}), mock.patch.object(mw.time, "sleep"):
+            def go(*more):
+                return run("gen", "--recipe", "acestep-rest", "--caption", "x", "--name", "m", "--out", out, *more)
+            self.fake.break_seeds, self.fake.refuse = {2}, {4}
+            try:
+                code, r = go("--seeds", "1,2,3,4,5")
+                self.assertEqual(code, 0, r)
+                self.assertEqual([Path(t["file"]).name for t in r["takes"]], ["m_s1.wav", "m_s3.wav", "m_s5.wav"])
+                self.assertEqual([(f["seed"], f["error"][:30]) for f in r["failed"]], [(2, "ACE-Step task failed: {\"task_i"), (4, "the ACE-Step server refused th")])
+                self.assertEqual([w["seed"] for w in mw.read_jsonl(out / "ledger.jsonl")], [1, 3, 5])
+                code, r = go("--seeds", "2")
+                self.assertEqual(code, 1)
+                self.assertIn("seed 2: ACE-Step task failed", r["error"])
+            finally:
+                self.fake.break_seeds, self.fake.refuse = set(), set()
+            # the server goes away with the second take: the first is kept, nothing waits for the third
+
+            def http(url, payload=None, timeout=30):
+                if url.endswith("/release_task") and payload["seed"] == 7:
+                    raise mw.urllib.error.URLError("connection refused")
+                return real(url, payload, timeout)
+            with mock.patch.object(mw, "http", http):
+                code, r = go("--seeds", "6,7,8")
+            self.assertEqual(code, 0, r)
+            self.assertEqual([t["seed"] for t in r["takes"]], [6])
+            self.assertEqual([(f["seed"], f["error"][:9]) for f in r["failed"]], [(7, "the ACE-S"), (8, "not sent:")])
 
     def test_rest_repaint_reports_the_level_outside_the_window(self):
         # the server's whole-file peak normalisation, imitated: source outside 4-6 s scaled by -3 dB, a louder window

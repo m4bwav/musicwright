@@ -2,6 +2,11 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.2.1 (2026-12-23)
+
+- `mw.py render tune.abc --out tune.wav` replaced a `tune.mid` that stood there, also one that you made yourself. It keeps a MIDI file that `render` did not write, calls its own `tune_render.mid` and says so.
+- `mw.py gen` on the ACE-Step server: when a later seed failed, the takes before it were on disk but in no ledger, and the seeds after it were not made. The run goes on, the takes are logged, and `failed` names the seeds that gave nothing. When the server stops answering, the run ends and keeps what it has.
+
 ## 0.2.0 (2026-12-23)
 
 - `mw.py loop --intro-from S` writes an intro and its loop into one file with loop points that Unity, Godot 4 and FMOD Studio read. `master`, `edit` and `monobass` keep a file's loop points, and `seam` scores the loop where they join (#229).
