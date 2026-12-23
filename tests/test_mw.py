@@ -651,7 +651,7 @@ class GenDryRun(unittest.TestCase):
     def test_stable_audio3_cover_raises_a_quiet_source_and_lowers_the_take_again(self):
         d, g = self.sa3_cover("quiet.wav", [(44100, 0.005)])  # -46 dBFS: without the gain the takes stop following it
         self.check_links(g)
-        up = g[self.node(g, "AudioConcat")["inputs"]["audio1"][0]]
+        up = g[g[self.node(g, "AudioConcat")["inputs"]["audio1"][0]]["inputs"]["audio"][0]]
         self.assertEqual((up["class_type"], up["inputs"]["volume"]), ("AudioAdjustVolume", 40))
         self.assertEqual(g[up["inputs"]["audio"][0]]["class_type"], "LoadAudio")
         down = g[g[self.node(g, "SaveAudio")["inputs"]["audio"][0]]["inputs"]["audio"][0]]
@@ -668,6 +668,11 @@ class GenDryRun(unittest.TestCase):
         self.assertEqual(d["source_raised_db"], 40)
         d, g = self.sa3_cover("late.wav", [(44100, 0.005), (44100, 0.6)])
         self.assertNotIn("source_raised_db", d)
+        for n, extra in ((44100, ("--duration", "1")), (88200, ())):  # what comes after the part is not sent, not even to fill a frame
+            d, g = self.sa3_cover("late.wav", [(44100, 0.005), (44100, 0.6)], 44100, *extra)
+            cut = g[self.node(g, "AudioConcat")["inputs"]["audio1"][0]]
+            self.assertEqual(cut["class_type"], "TrimAudioDuration")
+            self.assertEqual((cut["inputs"]["start_index"], round(cut["inputs"]["duration"] * 44100)), (0, n))
         for name, parts, extra in (("silent.wav", [(44100, 0)], ()), ("silent_start.wav", [(44100, 0), (44100, 0.6)], ("--duration", "1"))):
             d, g = self.sa3_cover(name, parts, 44100, *extra)
             self.assertFalse(d["ok"], name)

@@ -89,7 +89,7 @@ Variations of a loop: `mw.py gen --recipe stable-audio3-medium --task cover --sr
 - At the default `--strength 0.5` chords and hits stay where they were, while timbre and detail change. Towards 0.3 the beat goes first, then the chords; at 0.2 little is left. Fresh seeds of the same caption do not share the chords. A plain, evenly spaced beat at a tempo named in the caption can match by itself; an uneven one does not.
 - It holds the source more closely than an ACE-Step cover, which restyles. For another style over a tune, use ACE-Step or YuE2.
 - The caption matters less than the source: describe the loop you have. An empty caption works too in the model, but `gen` asks for one.
-- A quiet source is not followed: `gen` raises it for the model, lowers the takes again by the same amount and says so (`source_raised_db`). It refuses a silent one.
+- A quiet source is not followed: `gen` raises it for the model, lowers the takes again by the same amount and says so (`source_raised_db`). It refuses a silent one. The level is read from the peak, so one loud click hides a quiet body and the takes do not follow it: take the click out or level the source first.
 - The take has the source's length to the sample (at 44.1 kHz), but a new seam: run `mw.py loop` and `mw.py seam` again.
 - Repaint, continuation and turning a recording into samples need inpainting, which ComfyUI's own nodes do not offer for this model; stable-audio-tools does.
 

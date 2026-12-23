@@ -2881,8 +2881,9 @@ def sa3_from_source(g, audio, a):
     KSampler's denoise is cut from a schedule of int(steps / denoise) steps, so at 8 steps 0.89 and up is pure noise and
     the source is ignored without a word: the noise levels go to the sampler as sigmas instead. The encoder takes stereo
     only, and cuts a length that is not whole frames (4,096 samples) at both ends, so every take would start up to 46 ms
-    early. AudioConcat turns mono into stereo and adds silence, the first trim leaves whole frames (and 8 samples, so that
-    rounding never falls short of one), and the second gives the take the source's length back, which a loop needs.
+    early. The first trim ends the source where the take ends, so that nothing after it fills the last frame (the gain was not
+    read from it). AudioConcat turns mono into stereo and adds silence, the second trim leaves whole frames (and 8 samples, so
+    that rounding never falls short of one), and the third gives the take the source's length back, which a loop needs.
     A quiet source is lost in the noise: check_task sets `src_gain`, which raises it here and lowers the take again.
     """
     k, level = g["6"]["inputs"], 1.0 - a.strength
@@ -2891,11 +2892,12 @@ def sa3_from_source(g, audio, a):
     sigmas = ", ".join(f"{SA3_SHIFT * v / (1 + (SA3_SHIFT - 1) * v):.5f}" for v in ts)
     g["9"] = {"class_type": "LoadAudio", "inputs": {"audio": audio}}
     g["10"] = {"class_type": "EmptyAudio", "inputs": {"duration": 0.2, "sample_rate": 44100, "channels": 2}}
-    g["11"] = {"class_type": "AudioConcat", "inputs": {"audio1": ["9", 0], "audio2": ["10", 0], "direction": "after"}}
+    g["18"] = {"class_type": "TrimAudioDuration", "inputs": {"audio": ["9", 0], "start_index": 0.0, "duration": float(a.duration)}}
+    g["11"] = {"class_type": "AudioConcat", "inputs": {"audio1": ["18", 0], "audio2": ["10", 0], "direction": "after"}}
     if a.src_gain:
         g["16"] = {"class_type": "AudioAdjustVolume", "inputs": {"audio": ["9", 0], "volume": a.src_gain}}
         g["17"] = {"class_type": "AudioAdjustVolume", "inputs": {"audio": ["7", 0], "volume": -a.src_gain}}
-        g["11"]["inputs"]["audio1"] = ["16", 0]
+        g["18"]["inputs"]["audio"] = ["16", 0]
     frames = math.ceil(round(a.duration * 44100) / SA3_FRAME)
     g["15"] = {"class_type": "TrimAudioDuration", "inputs": {
         "audio": ["11", 0], "start_index": 0.0, "duration": round((frames * SA3_FRAME + 8) / 44100, 6)}}
