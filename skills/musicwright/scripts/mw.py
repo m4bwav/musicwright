@@ -443,7 +443,7 @@ def cmd_sheet(a):
         labels.append(f.name)
     rows = "".join(f"[s{i}][w{i}]" for i in range(len(files)))
     fc = ";".join(parts) + f";{rows}vstack=inputs={2 * len(files)}[v]"
-    dst = out_file(a.out)
+    dst = out_file(a.out, *files)
     ffmpeg(["-y"] + inputs + ["-filter_complex", fc, "-map", "[v]", "-frames:v", "1", str(dst)])
     meas = [measure_file(f) for f in files] if a.measure else []
     return {"ok": True, "sheet": str(dst.resolve()), "rows": labels,
@@ -1145,11 +1145,10 @@ def cmd_mix(a):
         stem_files = []
         if a.stems:
             sd = Path(a.stems)
-            sd.mkdir(parents=True, exist_ok=True)
             for i, (f, one) in enumerate(zip(files, aligned), 1):
                 if scale != 1.0:
                     one = array("f", (v * scale for v in one))
-                sf = sd / f"{i:02d}_{slug(f.stem)}.wav"
+                sf = out_file(sd / f"{i:02d}_{slug(f.stem)}.wav", *files)
                 encode_f32(one, rate, sf, tmpd)
                 stem_files.append(str(sf.resolve()))
     finally:
@@ -1582,7 +1581,7 @@ def cmd_envelopes(a):
     res = {"ok": True, "frames": d["frames"], "fps": a.fps, "duration_s": d["duration_s"], "bands": len(d["bands"]),
            "onsets": len(d["onsets"]), "beats": len(d["beats"]), "tempo_bpm": d["tempo_bpm"], "warnings": warnings}
     if a.json:
-        dst = out_file(a.json)
+        dst = out_file(a.json, p)
         dst.write_text(json.dumps(d, separators=(",", ":")), encoding="utf-8")
         res["out"] = str(dst.resolve())
     else:
@@ -1770,7 +1769,7 @@ def cmd_stemcheck(a):
                    "the separator dropped or invented content (generative separators hallucinate). Bleed is envelope correlation, a proxy: "
                    "parts that play in time together correlate a little on their own; listen before blaming the separator"}
     if a.json:
-        dst = out_file(a.json)
+        dst = out_file(a.json, *inputs)
         dst.write_text(json.dumps(res, indent=1), encoding="utf-8")
         res["out"] = str(dst.resolve())
     return res
@@ -2159,7 +2158,7 @@ def cmd_reverb(a):
     dst = out_file(a.out, src)
     tmpd = Path(tempfile.mkdtemp(prefix="mw_reverb_"))
     try:
-        ir = Path(a.ir_out) if a.ir_out else tmpd / "ir.wav"
+        ir = out_file(a.ir_out, src) if a.ir_out else tmpd / "ir.wav"
         rt60 = synth_ir(ir, a.seconds, a.power, a.seed)
         # afir's default IR norm left the wet path about 43 dB under the dry on a test phrase; irnorm=2 keeps it
         # near the dry level, so --wet means what it says. A gentle compressor on the wet bus holds big hits back.
@@ -2227,7 +2226,7 @@ def cmd_render(a):
         res["cadence"] = notation.cadence(score)
         res["bar_lengths"] = {"ok": not score.bar_issues, "bad": score.bar_issues}
         if a.roll:
-            res["roll"] = notation.piano_roll_png(score, out_file(a.roll))
+            res["roll"] = notation.piano_roll_png(score, out_file(a.roll, a.score))
         res["next"] = ("fix the warnings (a bar that is too long or short usually means a wrong note length); melody hints are "
                        "rules of thumb for lines you wrote, not errors; then render with --out")
         return res
@@ -2304,7 +2303,7 @@ def cmd_render(a):
                 res["warnings"].append("two renders of the same score differ: the synth is not deterministic")
     if a.mp4:
         import avclip
-        mp4 = out_file(a.mp4)
+        mp4 = out_file(a.mp4, a.score)
         tmp3 = Path(tempfile.mkdtemp(prefix="mw_clip_"))
         try:
             w16 = tmp3 / "clip.wav"

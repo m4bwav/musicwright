@@ -1463,6 +1463,11 @@ class Loop(unittest.TestCase):
             code, d = run(*args, "--out", take)
             self.assertEqual(code, 1, args)
             self.assertIn("is the input file itself", d["error"], args)
+        for args in (("sheet", take, "--out", take), ("envelopes", take, "--json", take), ("stemcheck", take, FX["tone220"], "--json", take),
+                     ("reverb", take, "--out", TMP / "room.wav", "--ir-out", take)):
+            code, d = run(*args)
+            self.assertEqual(code, 1, args)
+            self.assertIn("is the input file itself", d["error"], args)
         self.assertEqual(take.read_bytes(), before)
         ogg = TMP / "take_to_keep.ogg"  # --ogg writes beside --out under its name: here, onto the take
         run("edit", FX["tone220"], "--out", ogg)
@@ -2379,6 +2384,9 @@ class NotationCommands(unittest.TestCase):
             code, r = run(*args)
             self.assertEqual(code, 1, args)
             self.assertIn("is the input file itself", r["error"])
+        self.assertEqual((d / "tune.mid").read_bytes(), raw)
+        code, r = run("render", d / "tune.mid", "--check", "--roll", d / "tune.mid")
+        self.assertIn("is the input file itself", r.get("error", ""))
         self.assertEqual((d / "tune.mid").read_bytes(), raw)
 
     def test_render_check_and_builtin_render(self):
