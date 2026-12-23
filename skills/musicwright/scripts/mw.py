@@ -138,9 +138,14 @@ def ffmpeg_bin(name="ffmpeg"):
 
 
 def run(cmd, check=True):
-    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    # No stdin for the child: ffmpeg takes what it finds there for key presses. In `while read f; do python mw.py ...` that is the list, so
+    # names went missing, and a q in one of them ended a file early without an error.
+    p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if check and p.returncode != 0:
         tail = "\n".join(p.stderr.strip().splitlines()[-6:])
+        if "vorbisenc.c" in tail:  # an assertion that fails on some sounds; every one found was an OGG by the same encoder
+            tail += ("\nThis ffmpeg has no libvorbis, and its own Vorbis encoder can abort on an OGG that it wrote itself. Start from the WAV or FLAC, "
+                     "or point MUSICWRIGHT_FFMPEG at a build with libvorbis (Homebrew: ffmpeg-full)")
         raise MwError(f"{Path(cmd[0]).name} failed ({p.returncode}): {tail}")
     return p
 
@@ -3828,7 +3833,7 @@ def whisper_text(path, model):
             raise MwError("faster-whisper is not installed: pip install faster-whisper, or install uv, "
                           "or pass --transcript with text from another recogniser")
         cmd = ["uv", "run", "--no-project", "--with", "faster-whisper", "python", "-c", WHISPER_SNIPPET, str(path), model, ffmpeg_bin()]
-    p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    p = subprocess.run(cmd, stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", errors="replace")
     if p.returncode != 0:
         raise MwError("transcript failed: " + (p.stderr or "").strip()[-400:])
     return p.stdout

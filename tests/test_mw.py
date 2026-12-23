@@ -283,6 +283,20 @@ class NegativeValues(unittest.TestCase):
         self.assertEqual(e.exception.code, 2)
 
 
+class ChildPrograms(unittest.TestCase):
+    def test_they_leave_standard_input_alone(self):
+        # `while read f; do python mw.py ...`: ffmpeg took the list for key presses, so rows went missing and a q cut a file short with exit code 0
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import mw; "
+                "print(repr(mw.run([sys.executable, '-c', 'import sys; print(sys.stdin.read())']).stdout.strip()), repr(sys.stdin.read().strip()))")
+        p = subprocess.run([sys.executable, "-c", code, os.path.dirname(mw.__file__)], input="next.wav\n", capture_output=True, text=True)
+        self.assertEqual((p.stdout.strip(), p.returncode), ("'' 'next.wav'", 0), p.stderr)
+
+    def test_the_abort_of_ffmpegs_own_vorbis_encoder_says_what_to_do(self):
+        p = subprocess.CompletedProcess([], -6, "", "Assertion failed: (l != csub), function floor_encode, file vorbisenc.c, line 816.")
+        with mock.patch.object(mw.subprocess, "run", return_value=p), self.assertRaisesRegex(mw.MwError, "Start from the WAV or FLAC"):
+            mw.run(["ffmpeg"])
+
+
 class GenDryRun(unittest.TestCase):
     ACE_NODES = {"UNETLoader", "DualCLIPLoader", "VAELoader", "ModelSamplingAuraFlow", "TextEncodeAceStepAudio1.5",
                  "ConditioningZeroOut", "EmptyAceStep1.5LatentAudio", "KSampler", "VAEDecodeAudio", "SaveAudio"}
@@ -1333,6 +1347,8 @@ class Join(unittest.TestCase):
 
 @NEEDS_FFMPEG
 class Loop(unittest.TestCase):
+    maxDiff = None
+
     def test_bar_exact_loop_with_clean_seam_and_ogg_tags(self):
         dst = TMP / "loop_bars.wav"
         code, d = run("loop", FX["tone220"], "--out", dst, "--bars", "4", "--bpm", "120", "--ogg")
@@ -1469,11 +1485,12 @@ class Loop(unittest.TestCase):
         for enc, has in (("own", lambda name: False), ("best", mw.has_encoder)):
             with mock.patch.object(mw, "has_encoder", has):
                 for n, args in ((237526, two_bars), (41143, ("--start", "1", "--bars", "1", "--beats-per-bar", "2", "--bpm", "140", "--xfade", "0.1"))):
-                    ogg = TMP / f"{enc}_{n}.ogg"
-                    row((enc, n, "loop"), run("loop", FX["tone220"], *args, "--ogg", "--out", ogg.with_suffix(".wav"))[1], ogg, 0, n)
+                    wav, ogg = TMP / f"{enc}_{n}.wav", TMP / f"{enc}_{n}.ogg"
+                    row((enc, n, "loop"), run("loop", FX["tone220"], *args, "--ogg", "--out", wav)[1], ogg, 0, n)
+                    mw.set_loop_points(wav, 0, n)
                     for cmd, extra in (("master", ("--peak", "-6")), ("edit", ()), ("monobass", ())):
                         dst = TMP / f"{enc}_{n}_{cmd}.ogg"
-                        row((enc, n, cmd), run(cmd, ogg, *extra, "--out", dst)[1], dst, 0, n)
+                        row((enc, n, cmd), run(cmd, wav, *extra, "--out", dst)[1], dst, 0, n)
                     tagged = mw.tag_take(ogg, {"recipe": "acestep-xl-sft"}, 7, "take_7")
                     row((enc, n, "gen's tags"), {"warnings": [] if tagged else ["not tagged"]}, ogg, 0, n)
                 ogg = TMP / f"{enc}_intro.ogg"
