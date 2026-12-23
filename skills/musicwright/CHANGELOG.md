@@ -19,6 +19,15 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - No command writes over one of its inputs, REST takes included. A list may start with a minus (`--pans -0.2,0.25`) before Python 3.14 as well.
 - SKILL.md text unchanged, so no eval rerun.
 
+### C-20261222-5 · 2026-12-22 · `gen --task text2music` does the same as leaving the task out (0.2.0)
+- because: naming the default crashed on every ComfyUI recipe, although `--help` lists it as a choice.
+- files: scripts/mw.py (`check_task`), ../../tests/test_mw.py
+
+### C-20261222-4 · 2026-12-22 · REST covers: a noise start, and a plan of what the strengths do (0.2.0)
+- because: musicwright-generate:R-20261222-3. ACE-Step's server has two strengths, both coarse on turbo's 8 steps, and some values do nothing without a word. The warnings said 20 steps; the server cuts every turbo request to 8.
+- files: scripts/mw.py (`--cover-noise`, `--no-fsq`, `cover_plan`), ../musicwright-generate/references/acestep-rest.md, ../../tests/test_mw.py
+- Compared with upstream's own source lines at 2e59c9d. Nothing was generated, so how it sounds is open.
+
 ### C-20261222-3 · 2026-12-22 · chord names in `render --mp4` no longer overlap (0.1.77)
 - because: scripts/avclip.py was one version behind its home in procwright; a 32-chord progression rendered with both shows it
 - files: scripts/avclip.py (0.1.2, now byte for byte the file in procwright and sfxwright)

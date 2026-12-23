@@ -10,6 +10,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - files: SKILL.md (Step 3), references/loudness.md (loudnorm details), references/ffmpeg.md (two-pass recipe, silence strip, cutting an M4A, ducking, shell loops, OGG length, Tagging)
 - loudness.md said only missing headroom makes loudnorm dynamic; a range over the LRA target or a range of 0 does too. ffmpeg.md's tag recipe did not change a tag an OGG already had, and with ffmpeg 9.1 it made the file longer; its ducking recipe ended the music with the voice, so `mw.py duck` stands there now. Description unchanged; evals not re-run.
 
+### C-20261222-1 · 2026-12-22 · UVR 6 from the command line; licences of separator weights (0.2.0)
+- because: R-20261222-1
+- files: references/stems.md (one row, two sections), RESEARCH.md
+- UVR was not installed or run here. Of the 51 community models it added, 23 declare no licence and 5 are non-commercial.
+
 ### C-20261120-1 · 2026-11-20 · stems.md points to mw.py stemcheck
 - because: user request (technique harvest, arXiv:2610.17821, adopt-partly)
 - files: references/stems.md (one line after the commands)
