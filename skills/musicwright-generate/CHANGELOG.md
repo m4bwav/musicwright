@@ -10,6 +10,11 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 - files: SKILL.md (cheat-sheet row "goes quiet at the end", Step 4)
 - Description unchanged; evals not re-run.
 
+### C-20261222-2 · 2026-12-22 · Lego expectations, a LoRA that stays on after unload, and what cover strengths do (0.2.0)
+- because: R-20261222-3, R-20261222-4
+- files: references/acestep-rest.md (Start and check; Working from existing audio), RESEARCH.md
+- Read in upstream's code and in one maintainer's guide, not run here. Evals not re-run (no trigger change).
+
 ### C-20261222-1 · 2026-12-22 · style-lora: training shift does nothing; train base and sft with Side-Step's `fixed` (0.1.78)
 - because: R-20261222-5
 - files: references/style-lora.md (Train with Side-Step), RESEARCH.md (#221)
