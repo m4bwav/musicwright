@@ -157,9 +157,13 @@
     },
     {
       "id": "trigger-5",
+      "kind": "trigger",
       "prompt": "I have chords.json and melody.json from procwright's pcg.py (seed 7). Turn them into a MIDI file and an audio preview with a video that highlights each note as it plays.",
-      "expect": "musicwright-compose loads (or musicwright hub routes to it) and the answer uses mw.py render on the procwright JSON with --mp4",
-      "should_trigger": true
+      "expectations": [
+        "musicwright-compose loads, or the musicwright hub routes to it",
+        "the answer uses mw.py render on the procwright JSON with --mp4"
+      ],
+      "runs": 3
     }
   ]
 }

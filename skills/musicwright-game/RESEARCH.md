@@ -78,7 +78,7 @@ Newest first. `Track` is subject, tooling, practice, or testing.
 - Sources: https://www.reddit.com/r/aigamedev/comments/1xic6d6/i_had_claude_code_synthesise_my_web_games_music/
 - Applied: references/loops.md (Web paragraph)
 
- · 2026-10-17 · mw.py loop on a real take
+### R-20261017-2 · 2026-10-17 · mw.py loop on a real take
 - Summary: An 8-bar loop at 66 bpm cut from a flute take came out at exactly 29.0909 s with seam ratio 0.04 and level jump -1.7 dB (clean); OGG carried LOOPSTART=0, LOOPLENGTH=1396364.
 - Track: testing
 - Sources: local run 2026-10-17

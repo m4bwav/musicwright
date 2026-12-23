@@ -48,7 +48,7 @@ Blind test failed, so the advice to caption cues with texture words is replaced 
 Tempo search for several hits, from round-two reading; see the RESEARCH entry for how strong each source is.
 
 ### C-20261103-9 · 2026-11-03 · Sound tests point at the askwright page
-- because: user request; T-20261103-1 (0/3: the hub-only rule was missed when this skill handled the request)
+- because: user request; musicwright:T-20261103-1 (0/3: the hub-only rule was missed when this skill handled the request)
 - files: SKILL.md
 - One line sends listening tests to an askwright page when `mw.py doctor` reports the script.
 
