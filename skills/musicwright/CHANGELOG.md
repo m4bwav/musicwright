@@ -6,9 +6,12 @@ Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (ID
 
 
 ### C-20261223-1 · 2026-12-23 · mw.py keeps hits, samples, dynamics, loop points and the user's files
-- because: musicwright-game:R-20261223-6, musicwright-score:R-20261223-2, musicwright-produce:R-20261223-2 (every documented command and option run on inputs whose answer is known)
+- because: musicwright-game:R-20261223-6, musicwright-score:R-20261223-2, musicwright-produce:R-20261223-2, musicwright-produce:R-20261223-3 (every documented command and option run on inputs whose answer is known)
 - files: scripts/mw.py, references/cli.md, ../../tests/test_mw.py
 - `loop --intro-from S` writes an intro and its loop into one file with the loop points in it. `master`, `edit` and `monobass` carry a file's loop points along, and `seam` scores the loop where they join.
+- `loop` without `--bars` or `--end` runs to the last sample. It refused every other file, since the length it reads is rounded to 1 ms; also refused were most M4A takes, and a take cut to its bars elsewhere that is one sample short.
+- `duck` keeps the end of the music. Under a longer voice or film a FLAC lost up to 1.1 s of it and a WAV up to 0.2 s, another amount in each run.
+- A cover picture or a film in the source no longer ends up in an .ogg as a second stream (the stb_vorbis decoder refuses such a file) or stops an .m4a. `measure` reads a film's sound, not its picture.
 - An OGG has the length of its music: after `gen`, `master` or `edit` wrote tags into it (ffmpeg 9.1 made it up to 841 samples longer), and without libvorbis (Homebrew's ffmpeg). One under a second is read back whole, so `seam` finds no click that is not there. `doctor` says when libvorbis is missing, and the error says what to do when ffmpeg's own Vorbis encoder aborts.
 - ffmpeg gets no standard input. In a shell's `while read` loop it took names off the list, and a `q` there ended a 900 s file at 716 s with `ok: true`.
 - `master` measures with `ebur128` and applies one gain wherever the peaks allow it. loudnorm, which can re-level a piece, runs only when they do not or when `--lra` asks for a smaller range; `--lra` has no default any more, since the old 11 sent every wider source into dynamic mode.

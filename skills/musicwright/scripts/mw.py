@@ -155,7 +155,7 @@ def ffmpeg(args, check=True):
 
 
 def probe(path):
-    p = run([ffmpeg_bin("ffprobe"), "-v", "error", "-show_entries",
+    p = run([ffmpeg_bin("ffprobe"), "-v", "error", "-select_streams", "a:0", "-show_entries",  # a film's first stream is its picture
              "format=duration:stream=sample_rate,channels,codec_name", "-of", "json", str(path)])
     d = json.loads(p.stdout or "{}")
     st = (d.get("streams") or [{}])[0]
@@ -190,18 +190,20 @@ OGG_PAGES = ["-page_duration", "200000"]
 
 def vorbis_codec():
     if has_encoder("libvorbis"):
-        return ["-c:a", "libvorbis", "-q:a", "6"] + OGG_PAGES
+        return ["-vn", "-c:a", "libvorbis", "-q:a", "6"] + OGG_PAGES
     # ffmpeg's built-in Vorbis encoder: experimental and plainer, but always present; exact_ogg mends the length it leaves
-    return ["-c:a", "vorbis", "-strict", "experimental", "-ac", "2"] + OGG_PAGES
+    return ["-vn", "-c:a", "vorbis", "-strict", "experimental", "-ac", "2"] + OGG_PAGES
 
 
 def out_codec(path):
+    """The encoder for a sound file. -vn where ffmpeg would add a film's picture or a cover as a video stream; the stb_vorbis decoder, for one,
+    refuses such an OGG."""
     ext = Path(path).suffix.lower()
     if ext == ".ogg":
         return vorbis_codec()
     return {".wav": ["-c:a", "pcm_s24le"], ".flac": ["-c:a", "flac"],
             ".mp3": ["-c:a", "libmp3lame", "-q:a", "0"], ".opus": ["-c:a", "libopus", "-b:a", "160k"],
-            ".m4a": ["-c:a", "aac", "-b:a", "256k"]}.get(ext, [])
+            ".m4a": ["-vn", "-c:a", "aac", "-b:a", "256k"]}.get(ext, [])
 
 
 # ---------------------------------------------------------------- loop points
@@ -944,6 +946,7 @@ def cmd_loop(a):
     else:
         end = a.end if a.end is not None else info["duration_s"]
         body = end - start - fold
+    whole = not a.bars and end >= info["duration_s"]  # to the last sample then: the stated length is rounded to 1 ms, and an MP3's holds its padding
     if end > info["duration_s"] + 1e-3:
         raise MwError(f"loop needs {end:.2f} s of source but the file is {info['duration_s']} s; lower --bars or --start")
     if body <= x:
@@ -967,20 +970,27 @@ def cmd_loop(a):
     try:
         raw_in, raw_out = tmpd / "in.f32", tmpd / "out.f32"
         t0 = start if intro is None else min(intro, start - x)
-        ffmpeg(["-y", "-ss", f"{t0:.6f}", "-i", str(src), "-t", f"{end - t0:.6f}", "-ac", str(ch),
-                "-ar", str(rate), "-f", "f32le", "-c:a", "pcm_f32le", str(raw_in)])
+        nx, nbody, nfold = round(x * rate), round(body * rate), round(fold * rate)
+        first, at = (0, 0) if intro is None else (round((intro - t0) * rate), round((start - t0) * rate))  # of the file, of the loop
+        n0, need = round(t0 * rate), at + nbody + nfold
+        # cut by samples after the decoder: with -ss before an M4A ffmpeg starts at its next frame, up to 1,024 samples late
+        ffmpeg(["-y", "-i", str(src), "-af", f"aresample={rate},atrim=start_sample={n0}" + ("" if whole else f":end_sample={n0 + need}"),
+                "-ac", str(ch), "-f", "f32le", "-c:a", "pcm_f32le", str(raw_in)])
         buf = array("f")
         buf.frombytes(raw_in.read_bytes())
         if sys.byteorder == "big":
             buf.byteswap()
-        nx = int(round(x * rate))
-        nbody = int(round(body * rate))
         have = len(buf) // ch
-        first, at = (0, 0) if intro is None else (int(round((intro - t0) * rate)), int(round((start - t0) * rate)))  # of the file, of the loop
+        if whole:
+            nbody += have - need
+            body, end = nbody / rate, t0 + have / rate
+            if nbody <= nx:
+                raise MwError(f"only {max(0, body):.2f} s of sound is left for a loop with a crossfade of {x:g} s; lower --xfade or --start")
+        elif have < need <= have + rate // 1000 + 1:  # a take cut to its bars elsewhere, rounded down: hold its last sample, where the fade-out ends
+            buf.extend(buf[-ch:] * (need - have))
+        elif have < need:
+            raise MwError(f"decoded only {have} frames, need {need}; lower --bars, --end or --start")
         stop = at + nbody
-        need = stop + int(round(fold * rate))
-        if have < need:
-            raise MwError(f"decoded only {have} frames, need {need}; lower --bars or --start")
         out_buf = array("f", buf[first * ch: stop * ch])
         # the crossfade: where it lies in the output, and in the take what fades in and what fades out
         put, fin, fout = (0, 0, stop) if intro is None else (stop - nx - first, at - nx, stop - nx)
@@ -1044,10 +1054,12 @@ def cmd_duck(a):
     if has_video and not a.stem and not remux and ext not in AUDIO_EXT:
         raise MwError(f"cannot copy the picture into {ext or 'a file with no ending'}; use {', '.join(VIDEO_EXT)}, or an audio ending for the sound alone")
     g = a.music_gain
-    # the key is padded with silence so the ducked music keeps its own length when the key is shorter
+    # sidechaincompress stops when either side ends and drops what the other still holds, a second or so of a FLAC. So both sides are
+    # padded with silence, and a muted copy of the music ends the result at the music's last sample
     key = "[1:a]aresample=48000,apad[sc]" if a.stem else "[1:a]aresample=48000,asplit=2[sc0][keep];[sc0]apad[sc]"
-    fc = (f"[0:a]volume={g}dB,aresample=48000[mu];{key};"
-          f"[mu][sc]sidechaincompress=threshold={a.threshold}:ratio={a.ratio}:attack={a.attack}:release={a.release}[d]")
+    fc = (f"[0:a]volume={g}dB,aresample=48000,asplit=2[m0][m1];[m0]apad[mu];[m1]volume=0[len];{key};"
+          f"[mu][sc]sidechaincompress=threshold={a.threshold}:ratio={a.ratio}:attack={a.attack}:release={a.release}[c];"
+          "[len][c]amix=inputs=2:normalize=0:duration=first[d]")
     if not a.stem:
         fc += ";[d][keep]amix=inputs=2:normalize=0:duration=longest[o]"
     dst = out_file(a.out, music, under)

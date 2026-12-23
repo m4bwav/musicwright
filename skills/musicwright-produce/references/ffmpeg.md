@@ -17,6 +17,7 @@ ffmpeg -y -i in.wav -af "silenceremove=start_periods=1:start_threshold=-60dB,are
 
 # formats
 ffmpeg -y -i in.wav -c:a flac out.flac
+ffmpeg -y -i in.m4a -ss 12.5 -t 30 cut.wav              # -ss after -i: before an M4A it starts up to 1,024 samples late
 ffmpeg -y -i in.wav -c:a libvorbis -q:a 6 -metadata LOOPSTART=0 -metadata LOOPLENGTH=480000 out.ogg
 ffmpeg -y -i in.wav -c:a libmp3lame -q:a 2 out.mp3      # distribution only, never loops
 ffprobe -v error -show_entries stream_tags -of compact out.ogg   # read loop tags back
@@ -28,8 +29,9 @@ ffmpeg -hide_banner -nostats -i in.wav -af astats=measure_perchannel=none:measur
 ffmpeg -hide_banner -nostats -i in.wav -af "pan=mono|c0=0.5*c0+0.5*c1,ebur128=framelog=verbose:dualmono=true" -f null - 2>&1 | grep -E "^\s+I:"
 ffmpeg -y -i in.wav -lavfi "showspectrumpic=s=1200x400:legend=0:fscale=log:stop=8000" spec.png
 
-# duck music under a voice
-ffmpeg -i music.wav -i voice.wav -filter_complex "[1]asplit[sc][v];[0][sc]sidechaincompress=threshold=0.05:ratio=8:attack=50:release=500[m];[m][v]amix=inputs=2:normalize=0" mix.wav
+# duck music under a voice: mw.py does it. A plain sidechaincompress stops when either file ends: the music breaks off with a shorter
+# voice, and loses its last second or so under a longer one. mw.py pads both sides and ends with the longer file
+python mw.py duck music.wav --under voice.wav --out mix.wav
 
 # crossfade two parts (8 s + 8 s with a 2 s fade gives 14 s)
 ffmpeg -i a.wav -i b.wav -filter_complex "acrossfade=d=2:c1=qsin:c2=qsin" ab.wav

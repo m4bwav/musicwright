@@ -1290,6 +1290,21 @@ class Edit(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("end must be after start", d["error"])
 
+    def test_a_picture_in_the_source_stays_out_of_an_ogg_and_an_m4a(self):
+        # ffmpeg added a film, or a cover picture, as a Theora or H.264 stream, or stopped at the cover
+        cover = TMP / "audio" / "cover.flac"
+        ff("-i", FX["tone"], "-f", "lavfi", "-i", "color=red:size=64x64:rate=1:duration=1", "-map", "0:a", "-map", "1:v",
+           "-c:a", "flac", "-c:v", "png", "-disposition:v:0", "attached_pic", cover)
+        for cmd, src in (("edit", cover), ("edit", FX["video"]), ("master", cover)):
+            for ext in ("ogg", "m4a"):
+                dst = TMP / f"sound_of_{Path(src).stem}_{cmd}.{ext}"
+                code, d = run(cmd, src, "--out", dst)
+                self.assertEqual((code, d.get("error")), (0, None), dst.name)
+                kinds = mw.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", "-of", "csv=p=0", str(dst)]).stdout.split()
+                self.assertEqual(kinds, ["audio"], dst.name)
+        film = run("measure", FX["video"])[1]["files"][0]
+        self.assertEqual((film["sample_rate"], film["channels"], film["codec"]), (RATE, 1, "aac"))  # it gave the picture's: 0, 0 and mpeg4
+
 
 @NEEDS_FFMPEG
 class Join(unittest.TestCase):
@@ -1562,6 +1577,42 @@ class Loop(unittest.TestCase):
         code, d = run("loop", FX["tone220"], "--out", dst, "--end", "2", "--xfade", "1.5")
         self.assertIn("longer than the crossfade", d["error"])
 
+    def test_a_loop_up_to_the_end_of_the_file_keeps_every_sample(self):
+        # the stated length is rounded to 1 ms, so every other file was refused for samples that it does not have
+        dst = TMP / "loop_whole.wav"
+        for rate, n in ((48000, 100017), (44100, 100003), (44100, 237526)):
+            take = lavfi(f"sine=frequency=220:sample_rate={rate}", TMP / "audio" / f"odd_{n}.wav", af=f"atrim=end_sample={n}")
+            fade = rate // 2
+            for args, want in (((), n - fade), (("--end", mw.probe(take)["duration_s"]), n - fade), (("--start", "1", "--intro-from", "0"), n)):
+                code, d = run("loop", take, "--xfade", "0.5", "--rate", rate, *args, "--out", dst)
+                self.assertEqual((code, d.get("error"), frames_of(dst)), (0, None, want), (rate, n, args))
+                self.assertEqual(d["loop_samples"], want - (rate if "--start" in args else 0))
+                self.assertAlmostEqual(d["source_window_s"][1], n / rate, places=3)
+        code, d = run("loop", take, "--xfade", "2", "--start", "1.5", "--out", dst)
+        self.assertIn("longer than the crossfade", d["error"])
+
+    def test_a_take_that_misses_the_last_sample_of_its_bars_still_loops(self):
+        # 2 bars at 97 bpm and half a second end at sample 261,525.8; a program that rounds down writes one sample less than the loop needs
+        for missing, error in ((1, None), (400, "of source but the file is")):
+            take = lavfi(f"sine=frequency=220:sample_rate={RATE}", TMP / "audio" / f"short_{missing}.wav", af=f"atrim=end_sample={261526 - missing}")
+            code, d = run("loop", take, "--bars", "2", "--bpm", "97", "--xfade", "0.5", "--out", TMP / "loop_short.wav")
+            if error:
+                self.assertIn(error, d["error"])
+            else:
+                self.assertEqual((code, d.get("loop_samples"), frames_of(TMP / "loop_short.wav")), (0, 237526, 237526), d)
+
+    def test_a_loop_from_an_m4a_starts_where_the_take_starts(self):
+        # with -ss before an M4A ffmpeg starts at its next frame: the loop began up to 21 ms late, or was refused for lack of samples
+        wav = lavfi(f"aevalsrc='0.3*sin(2*PI*(200+40*t)*t)':s={RATE}:d=6", TMP / "audio" / "sweep.wav")
+        ff("-i", wav, "-c:a", "aac", "-b:a", "192k", TMP / "audio" / "sweep.m4a")
+        for args in (("--end", "4"), ("--start", "1", "--end", "5.5"), ("--start", "2", "--intro-from", "0", "--end", "5")):
+            loops = []
+            for src in (wav, TMP / "audio" / "sweep.m4a"):
+                loops.append(TMP / f"loop_from_{Path(src).suffix[1:]}.wav")
+                code, d = run("loop", src, *args, "--xfade", "0.5", "--out", loops[-1])
+                self.assertEqual((code, d.get("error")), (0, None), (src, args))
+            self.assertLess(run("diff", *loops, "--raw", "--out", TMP / "loop_from_diff.wav")[1]["residual_db"], -15, args)
+
 
 @NEEDS_FFMPEG
 class Seam(unittest.TestCase):
@@ -1675,6 +1726,16 @@ class Duck(unittest.TestCase):
         self.assertLess(mean_volume(stem, 5, 7, "highpass=f=2000,highpass=f=2000"), -60)  # no key in the stem
         self.assertLess(mean_volume(stem, 5, 7), mean_volume(stem, 1, 3) - 3)  # but the music still ducks
 
+    def test_the_end_of_the_music_is_not_lost(self):
+        # sidechaincompress stops with either side and drops what it holds of the other: a second or so of a FLAC, another amount in each run
+        music, quiet = TMP / "audio" / "bed.flac", lavfi(f"anullsrc=r={RATE}:cl=mono:d=12", TMP / "audio" / "quiet.wav")
+        ff("-i", FX["bed"], "-af", "atrim=end_sample=300017", "-c:a", "flac", music)
+        for i in range(3):
+            for dst, args, want in ((TMP / "duck_end_stem.wav", ("--stem",), 300017), (TMP / "duck_end_mix.wav", (), 12 * RATE)):
+                code, d = run("duck", music, "--under", quiet, "--music-gain", "0", *args, "--out", dst)
+                self.assertEqual((code, frames_of(dst)), (0, want), (i, args, d))
+                self.assertAlmostEqual(mean_volume(dst, 6.2, 6.25), mean_volume(music, 6.2, 6.25), delta=0.2, msg=(i, args))
+
     def test_video_is_remuxed(self):
         dst = TMP / "ducked.mp4"
         code, d = run("duck", FX["bed"], "--under", FX["video"], "--out", dst, "--music-gain", "-6")
@@ -1715,7 +1776,7 @@ class Duck(unittest.TestCase):
         self.assertIn("mute.mp4 has no sound to duck under", d["error"])
         self.assertIn("-map 0:v -map 1:a", d["error"])
         cover = TMP / "cover.m4a"  # the picture in a tagged voice file is a video stream, but no film
-        ff("-i", FX["key"], "-f", "lavfi", "-i", "color=red:size=64x64:duration=0.1:rate=10", "-map", "0:a", "-map", "1:v", "-frames:v", "1",
+        ff("-i", FX["key"], "-f", "lavfi", "-i", "color=red:size=64x64:rate=1:duration=1", "-map", "0:a", "-map", "1:v",
            "-c:a", "aac", "-c:v", "png", "-disposition:v:0", "attached_pic", cover)
         code, d = run("duck", FX["bed"], "--under", cover, "--out", TMP / "voice_cover.wav")
         self.assertEqual((code, d["remuxed_video"]), (0, False), d)

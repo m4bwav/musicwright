@@ -48,6 +48,14 @@ Best sources: standards bodies, platform help pages, ffmpeg docs; practitioner b
 
 ## Findings log
 
+### R-20261223-3 · 2026-12-23 · Two ways ffmpeg loses the edge of a file: sidechaincompress and -ss before an M4A
+- Finding: `sidechaincompress` passes on the end of either input at once and drops what it still holds of the other (the same code in 9.0.1, 9.1 and the development version). The recipe that stood in ffmpeg.md ended an 8 s piece with its 6.25 s voice. With the key padded, 6.25 s of music (300,017 samples) under an 8 s key lost its end in 11 of 12 runs from a FLAC, 1,009 to 54,257 samples of it, and in 4 of 12 from a WAV, up to 5,105; from an M4A or an OGG in none. Padding both sides and ending on a muted copy of the music (`amix` with `duration=first`) gave every sample in 108 runs, at the same speed and memory with an hour against ten seconds.
+- `-ss` before an M4A starts at the next AAC frame: at 0, 0.5, 1 and 2.3 s the first sample out was 1,024, 478 to 576, 128 to 956 and 192 to 970 samples late (9.0.1, two rates). After `-i`, or before a WAV, it is exact.
+- Track: testing
+- Sources: https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavfilter/af_sidechaincompress.c, https://github.com/FFmpeg/FFmpeg/blob/n9.1/libavfilter/af_amix.c, local runs on 2026-12-23
+- Magnitude: 0.2
+- Applied: C-20261223-1, musicwright:C-20261223-1
+
 ### R-20261223-2 · 2026-12-23 · OGG files from ffmpeg: 9.1 copies them longer, its own encoder pads and can abort, short ones are misread
 - Finding: ffmpeg 9.1 writes the last packet of a Vorbis copy whole. Files of four lengths came out of `-c copy` 0, 42, 73 and 80 samples too long when libvorbis had made them (Linux, Windows), and 42, 512, 720 and 841 when ffmpeg's own encoder had (macOS too); 9.0.1 left their length alone. The demuxer no longer shortens the last packet but marks its surplus, and the Ogg muxer does not read the mark. `-bsf:a setts=duration=min(DURATION\,N-PTS)` (ffmpeg 5.1 or later) states the true length N in both. Opus files kept theirs.
 - ffmpeg's own Vorbis encoder pads its last frame to 64 samples before 9.1 and states the padded length: a loop of 475,052 samples came out at 475,072, and its seam ratio rose from 0.36 (libvorbis) to 7.82. With the filter 42 loops at three rates decoded to the sample; 9.1 states the right length by itself. Homebrew's `ffmpeg` 9.1 is built without libvorbis, its `ffmpeg-full` with it. On one 4 s synthetic loop the signal stood 12 dB over the own encoder's error at 101 kb/s, 18 dB with `-q:a 20` at 176 kb/s, and 33 dB for libvorbis q6 at 143 kb/s; not compared by ear.
