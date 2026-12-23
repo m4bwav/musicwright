@@ -7,7 +7,7 @@ tags: [listening, blind, fade, mp3, drop-chorus, lyric-form, under-speech]
 
 # Blind pairs and model tests answered (2026-11-07)
 
-Sets Ai/Music/blind-pairs-nov7/ask and Ai/Music/model-tests-nov7/ask, all 14 answered with no notes. Sides drawn with SystemRandom. Keys checked against the audio: high-band level for the MP3 pairs, fade levels, mute levels, file lengths.
+Sets blind-pairs-nov7/ask and model-tests-nov7/ask, all 14 answered with no notes. Sides drawn with SystemRandom. Keys checked against the audio: high-band level for the MP3 pairs, fade levels, mute levels, file lengths.
 
 | Test | Result | Ruling |
 |---|---|---|

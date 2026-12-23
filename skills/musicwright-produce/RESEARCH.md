@@ -94,7 +94,7 @@ One listener, blind, levels matched overall (LRA 2.5 equal, 8.6 kept), calm, com
 ### R-20261106-1 · 2026-11-06 · Müller's book read; supersedes R-20261103-1 on what to build
 - Summary: the owner's copy of *Fundamentals of Music Processing* 2nd ed. was read for one question, with a local test on real renders. Chord labels as a check: no (best F about 0.74 on one catalogue, a one-triad answer scores 0.551). Harmonic change rate: yes, reported, not flagged, since it needs no correct label. DTW cost as a follows-the-source score: no (no threshold in the book; a shuffled self at 0.083 overlapped unrelated pairs at 0.079). HPSS: no. Local alignment for cover against source stays a spike until a real cover set exists. R-20261103-1 said no copy was on disk and called chords the one to build; both are now out of date.
 - Track: practice
-- Sources: Müller 2nd ed., notes in Ai/books/plugin-learnings/music-round4-muller.md
+- Sources: Müller 2nd ed., reading notes kept outside this repository
 - Magnitude: 1 (new report field)
 - Applied: C-20261106-1
 

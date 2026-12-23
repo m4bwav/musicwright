@@ -93,25 +93,25 @@ Newest first. `Track` is subject, tooling, practice, or testing.
 - Track: subject
 - Sources: https://arxiv.org/abs/2609.30540
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+- Applied: none (note from the institutions backfill)
 
 ### R-20261218-2 · 2026-12-18 · ARRANGE: Agentic Skills for Layering Vocals
 - Summary: Adding vocals to a piano recording is split into agent skills with readable intermediate artifacts (a Score Canvas of notes, syllables, pronunciation) and composer approval checkpoints; deterministic scripts validate and apply edits. Typed local edits reached 0.83-0.98 exact-change correctness versus 0.33-0.69 for whole-plan rewriting across five LLMs. For musicwright: make revisions as typed, script-validated local edits to an inspectable score, not regenerate-the-whole-plan prompts.
 - Track: subject
 - Sources: https://arxiv.org/abs/2611.29283
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b1-keepers.json)
+- Applied: none (note from the institutions backfill)
 
 ### R-20261219-1 · 2026-12-19 · Don't Judge a Song by Its Label: AI Disclosure and the Evaluation of Music
 - Summary: Three German survey experiments: the same music is rated lower when labelled AI-generated. For musicwright: expect a disclosure penalty when releasing AI music; judge takes blind.
 - Track: subject
 - Sources: https://doi.org/10.65864/d4gev0vh93
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b2-keepers.json)
+- Applied: none (note from the institutions backfill)
 
 ### R-20261220-1 · 2026-12-20 · Genre Bias or Aesthetic Perception? Identifying and Mitigating Shortcut Learning in Music Evaluation
 - Summary: SongEval-trained aesthetic scorers learn genre as a shortcut for quality. For musicwright: compare automatic music scores only within a genre.
 - Track: subject
 - Sources: https://arxiv.org/abs/2607.13903
 - Magnitude: minor
-- Applied: none (note from the institutions backfill, technique-harvest candidates/inst-2026-backfill-b3-keepers.json)
+- Applied: none (note from the institutions backfill)

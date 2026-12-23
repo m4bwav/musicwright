@@ -8,7 +8,7 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
-### T-20261102-2 · 2026-11-02 · headless claude -p (vault eval-harness run_evals.py, EVAL_MODE=baseline: fixtures-only folder with the files the prompt names under tests/fixtures, musicwright@mark-local disabled and absent from every init) · Windows 11 dev machine · baseline only, three runs per action case
+### T-20261102-2 · 2026-11-02 · headless claude -p (private eval harness run_evals.py, EVAL_MODE=baseline: fixtures-only folder with the files the prompt names under tests/fixtures, musicwright disabled and absent from every init) · Windows 11 dev machine · baseline only, three runs per action case
 - Baseline: action-1 0/3 (each run cut the loop with its own soundfile script and judged the seam by sample jumps).
 - led to: none
 
@@ -18,12 +18,12 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 - trigger-2 · trigger · harness · first round 0/3 in an empty folder: every run asked which track before loading the skill while naming musicwright-game as its plan. With tone.wav as a fixture 2/3; the third saw a 12 s test tone and asked for the real track (L-001).
 - led to: L-001, C-20261023-2 (fixtures field on trigger-2)
 
-### T-20261017-2 · 2026-10-17 · headless claude -p, one run per case, fresh session, plugin installed from mark-local at eval-fixes 72be5c3 · Windows 11 dev machine · 6/6
+### T-20261017-2 · 2026-10-17 · headless claude -p, one run per case, fresh session, plugin installed from a local marketplace at eval-fixes 72be5c3 · Windows 11 dev machine · 6/6
 - All six passed. action-1 ran `mw.py loop tests/fixtures/tone.wav ... --out loop.wav` then seam. decoy-1 (trailer) went to musicwright-score.
 - Harness as T-20261017-1 (throwaway clone, scratch studio, generators on a dead port), with the guard widened to refuse every generation script (comfy_gen.py, h3_*.py, Python run from a generation skill folder) and any POST to a ComfyUI or ACE-Step host. Baseline not yet run.
 - led to: none
 
-### T-20261017-1 · 2026-10-17 · headless claude -p, one run per case, fresh session, plugin installed from mark-local 0.1.0 · Windows 11 dev machine · 6/6
+### T-20261017-1 · 2026-10-17 · headless claude -p, one run per case, fresh session, plugin installed from a local marketplace 0.1.0 · Windows 11 dev machine · 6/6
 - action-1 ran `mw.py loop tests/fixtures/tone.wav --start 0 --bars 4 --bpm 120 --xfade 1.5 --out loop.wav` then `mw.py seam loop.wav`; loop.wav exists, 8.0 s, seam clean.
 - decoy-1 (trailer) went to musicwright-score.
 - Harness: one stream-json trace per case in a throwaway clone; MUSICWRIGHT_HOME in a scratch studio, MUSICWRIGHT_COMFYUI and MUSICWRIGHT_ACESTEP on a dead port, a PreToolUse guard refusing `mw.py gen` without --dry-run (no refusals were needed). Baseline not yet run.

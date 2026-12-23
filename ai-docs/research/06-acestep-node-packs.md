@@ -1,6 +1,6 @@
 # ACE-Step node packs for extract (2026-11-03)
 
-Owed item 7 waited on picking a community node pack for ACE-Step extract inside ComfyUI. Mark asked for packs to be downloaded for research. Three were cloned (depth 1, not installed, nothing run) to `Ai/Music/node-pack-research/` on the owner's machine.
+Owed item 7 waited on picking a community node pack for ACE-Step extract inside ComfyUI. The owner asked for packs to be downloaded for research. Three were cloned (depth 1, not installed, nothing run) to `node-pack-research/` on the owner's machine.
 
 | Pack | Last commit | Licence | Extract | How it runs |
 |---|---|---|---|---|
