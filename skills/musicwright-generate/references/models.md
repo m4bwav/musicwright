@@ -85,6 +85,15 @@ ComfyUI's template expands short ideas into one sentence in this order: genre an
 
 `TrackType: Music`, `Instrument` or `SFX` selects the output type (Stability's guide); whether the local ComfyUI route honours it is untested. In the same guide, audio-to-audio `init_noise_level` runs from 0.3 (almost no change) to 0.9 (large change), and inpainting works better on a large section first, since a very small one may ignore the prompt.
 
+Variations of a loop: `mw.py gen --recipe stable-audio3-medium --task cover --src loop.wav --caption "..." --seeds 1,2,3,4` noises the source part of the way and denoises it with each seed (Tero Parviainen's recipe, in [Jordi Pons' list](https://artintech.substack.com/p/14-unconventional-uses-of-stable)). Checked by measurement, not by ear (R-20261223-7):
+
+- At the default `--strength 0.5` chords and hits stay where they were, while timbre and detail change. Towards 0.3 the beat goes first, then the chords; at 0.2 little is left. Fresh seeds of the same caption do not share the chords. A plain, evenly spaced beat at a tempo named in the caption can match by itself; an uneven one does not.
+- It holds the source more closely than an ACE-Step cover, which restyles. For another style over a tune, use ACE-Step or YuE2.
+- The caption matters less than the source: describe the loop you have. An empty caption works too in the model, but `gen` asks for one.
+- A quiet source is not followed: `gen` raises it for the model, lowers the takes again by the same amount and says so (`source_raised_db`). It refuses a silent one. The level is read from the peak, so one loud click hides a quiet body and the takes do not follow it: take the click out or level the source first.
+- The take has the source's length to the sample (at 44.1 kHz), but a new seam: run `mw.py loop` and `mw.py seam` again.
+- Repaint, continuation and turning a recording into samples need inpainting, which ComfyUI's own nodes do not offer for this model; stable-audio-tools does.
+
 ## YuE2 prompting
 
 From ComfyUI's YuE2 page. Musical directions go in Style; Lyrics holds only sung words. Long prompts shrink the song budget (25 tokens per second): if audio cuts off, raise Max Duration, or shorten the prompt if the log says the budget was reduced. A notation warning means raising `max_abc_tokens`. For covers, keep line lengths and syllable counts near the original.

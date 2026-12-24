@@ -604,6 +604,93 @@ class GenDryRun(unittest.TestCase):
         code, d = self.gen("yue2-3b-int8", "--lyrics", "[Verse] la", "--task", "repaint", "--src", src)
         self.assertFalse(d["ok"])
 
+    def test_stable_audio3_cover_starts_from_the_source(self):
+        src = TMP / "sa3_loop.wav"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=220:d=2.5", str(src)], check=True)
+        code, d = self.gen("stable-audio3-medium", "--task", "cover", "--src", src)
+        self.assertEqual(code, 0, d)
+        g, other = d["jobs"][0]["graph"], d["jobs"][1]["graph"]
+        self.check_links(g)
+        kinds = {n["class_type"] for n in g.values()}
+        self.assertFalse(kinds & {"KSampler", "EmptyLatentAudio"})  # KSampler's denoise is not a noise level
+        sampler = self.node(g, "SamplerCustom")["inputs"]
+        self.assertEqual(g[sampler["latent_image"][0]]["class_type"], "VAEEncodeAudio")
+        self.assertEqual([sampler["noise_seed"], self.node(other, "SamplerCustom")["inputs"]["noise_seed"]], [11, 22])
+        sig = [float(x) for x in self.node(g, "ManualSigmas")["inputs"]["sigmas"].split(",")]
+        self.assertEqual((sig[0], sig[-1], len(sig)), (0.5, 0.0, d["params"]["steps"] + 1))
+        self.assertEqual(sig, sorted(sig, reverse=True))
+        last = g[self.node(g, "SaveAudio")["inputs"]["audio"][0]]
+        self.assertEqual(last["class_type"], "TrimAudioDuration")
+        self.assertAlmostEqual(last["inputs"]["duration"], 2.5, places=2)  # a loop keeps its length
+        first = g[self.node(g, "VAEEncodeAudio")["inputs"]["audio"][0]]
+        self.assertEqual(first["class_type"], "TrimAudioDuration")
+        over = first["inputs"]["duration"] * 44100 % 4096  # not whole frames: the encoder cuts both ends and the take starts early
+        self.assertTrue(4 < over < 16, over)
+        self.assertGreater(first["inputs"]["duration"], 2.5)
+        code, d = self.gen("stable-audio3-medium", "--task", "cover", "--src", src, "--strength", "0.3")
+        self.assertTrue(self.node(d["jobs"][0]["graph"], "ManualSigmas")["inputs"]["sigmas"].startswith("0.70000,"))
+        for extra, said in ((("--strength", "0"), "both ends"), (("--strength", "1"), "both ends"), (("--strength", "nan"), "both ends"),
+                            (("--hints",), "ACE-Step")):
+            code, d = self.gen("stable-audio3-medium", "--task", "cover", "--src", src, *extra)
+            self.assertFalse(d["ok"])
+            self.assertIn(said, d["error"])
+        code, d = self.gen("stable-audio3-medium", "--task", "repaint", "--src", src)
+        self.assertFalse(d["ok"])
+
+    def sa3_cover(self, name, parts, rate=44100, *extra):
+        """Dry-run a Stable Audio 3 cover of a mono WAV made of (samples, peak) square waves: (reply, its first graph)."""
+        src = TMP / name
+        with wave.open(str(src), "wb") as w:
+            w.setnchannels(1)
+            w.setsampwidth(2)
+            w.setframerate(rate)
+            for n, peak in parts:
+                v = int(peak * 32767)
+                w.writeframes(array("h", [v if i // 100 % 2 else -v for i in range(n)]).tobytes())
+        code, d = run("gen", "--recipe", "stable-audio3-medium", "--caption", "soft bells", "--seeds", "1", "--out", TMP / "gen_out",
+                      "--dry-run", "--task", "cover", "--src", src, *extra)
+        return d, d["jobs"][0]["graph"] if d["ok"] else None
+
+    def test_stable_audio3_cover_raises_a_quiet_source_and_lowers_the_take_again(self):
+        d, g = self.sa3_cover("quiet.wav", [(44100, 0.005)])  # -46 dBFS: without the gain the takes stop following it
+        self.check_links(g)
+        up = g[g[self.node(g, "AudioConcat")["inputs"]["audio1"][0]]["inputs"]["audio"][0]]
+        self.assertEqual((up["class_type"], up["inputs"]["volume"]), ("AudioAdjustVolume", 40))
+        self.assertEqual(g[up["inputs"]["audio"][0]]["class_type"], "LoadAudio")
+        down = g[g[self.node(g, "SaveAudio")["inputs"]["audio"][0]]["inputs"]["audio"][0]]
+        self.assertEqual((down["class_type"], down["inputs"]["volume"]), ("AudioAdjustVolume", -40))
+        self.assertEqual(g[down["inputs"]["audio"][0]]["class_type"], "VAEDecodeAudio")
+        self.assertEqual(d["source_raised_db"], 40)
+        self.assertIn("lowered", d["source_note"])
+        d, g = self.sa3_cover("loud.wav", [(44100, 0.6)])
+        self.assertNotIn("AudioAdjustVolume", {n["class_type"] for n in g.values()})
+        self.assertNotIn("source_raised_db", d)
+
+    def test_stable_audio3_cover_looks_at_the_part_it_sends(self):
+        d, g = self.sa3_cover("late.wav", [(44100, 0.005), (44100, 0.6)], 44100, "--duration", "1")
+        self.assertEqual(d["source_raised_db"], 40)
+        d, g = self.sa3_cover("late.wav", [(44100, 0.005), (44100, 0.6)])
+        self.assertNotIn("source_raised_db", d)
+        for n, extra in ((44100, ("--duration", "1")), (88200, ())):  # what comes after the part is not sent, not even to fill a frame
+            d, g = self.sa3_cover("late.wav", [(44100, 0.005), (44100, 0.6)], 44100, *extra)
+            cut = g[self.node(g, "AudioConcat")["inputs"]["audio1"][0]]
+            self.assertEqual(cut["class_type"], "TrimAudioDuration")
+            self.assertEqual((cut["inputs"]["start_index"], round(cut["inputs"]["duration"] * 44100)), (0, n))
+        for name, parts, extra in (("silent.wav", [(44100, 0)], ()), ("silent_start.wav", [(44100, 0), (44100, 0.6)], ("--duration", "1"))):
+            d, g = self.sa3_cover(name, parts, 44100, *extra)
+            self.assertFalse(d["ok"], name)
+            self.assertIn("silent", d["error"])
+        for parts in ([], [(1, 0.6)]):
+            d, g = self.sa3_cover("short.wav", parts)
+            self.assertFalse(d["ok"], parts)
+
+    def test_stable_audio3_cover_keeps_every_sample_of_a_loop(self):
+        for n, rate in ((100003, 44100), (44101, 44100), (120001, 48000), (4096 * 20, 44100)):  # none is a whole millisecond
+            d, g = self.sa3_cover("exact.wav", [(n, 0.6)], rate)
+            cut = g[self.node(g, "SaveAudio")["inputs"]["audio"][0]]["inputs"]["duration"]
+            self.assertEqual(round(cut * rate), n)
+            self.assertAlmostEqual(cut * rate, n, delta=0.05)
+
     def test_yue2_needs_lyrics_and_saves_its_score(self):
         code, d = run("gen", "--recipe", "yue2-3b-int8", "--caption", "x", "--out", TMP / "gen_err", "--dry-run")
         self.assertIn("lyrics", d["error"])

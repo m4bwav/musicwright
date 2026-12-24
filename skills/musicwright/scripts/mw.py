@@ -164,6 +164,15 @@ def probe(path):
             "codec": st.get("codec_name")}
 
 
+def head_of(path, seconds):
+    """(length in s, peak in dBFS) of the first `seconds` of a file, counted in samples: probe() rounds to 1 ms, up to 24 samples off."""
+    err = ffmpeg(["-t", f"{seconds:.6f}", "-i", str(path), "-map", "0:a:0", "-af", "astats=metadata=0:measure_perchannel=none", "-f", "null", "-"]).stderr
+    n, peak = re.search(r"Number of samples: (\d+)", err), re.search(r"Peak level dB: (-?[\d.]+|-inf)", err)
+    if not n or not peak:
+        return 0.0, float("-inf")
+    return round(int(n.group(1)) / probe(path)["sample_rate"], 6), float(peak.group(1))
+
+
 def need_file(path):
     p = Path(path)
     if not p.is_file():
@@ -2861,6 +2870,49 @@ ACE_GRAPHS = ("acestep15", "acestep-sft-pack")
 COMFY_TASKS = ("cover", "repaint", "extract")
 
 
+SA3_SHIFT = 2.0  # ComfyUI's timestep shift for Stable Audio 3
+SA3_FRAME = 4096  # samples of one latent frame, at 44.1 kHz
+
+
+def sa3_from_source(g, audio, a):
+    """Stable Audio 3 started from the source: it is noised to 1 - strength and denoised with other seeds.
+
+    harvestwright: stable-audio-uses-14 https://artintech.substack.com/p/14-unconventional-uses-of-stable blog - 2026-12-23
+    KSampler's denoise is cut from a schedule of int(steps / denoise) steps, so at 8 steps 0.89 and up is pure noise and
+    the source is ignored without a word: the noise levels go to the sampler as sigmas instead. The encoder takes stereo
+    only, and cuts a length that is not whole frames (4,096 samples) at both ends, so every take would start up to 46 ms
+    early. The first trim ends the source where the take ends, so that nothing after it fills the last frame (the gain was not
+    read from it). AudioConcat turns mono into stereo and adds silence, the second trim leaves whole frames (and 8 samples, so
+    that rounding never falls short of one), and the third gives the take the source's length back, which a loop needs.
+    A quiet source is lost in the noise: check_task sets `src_gain`, which raises it here and lowers the take again.
+    """
+    k, level = g["6"]["inputs"], 1.0 - a.strength
+    t = level / (SA3_SHIFT - (SA3_SHIFT - 1) * level)  # the model's own spacing, from this level down
+    ts = [t * (k["steps"] - i) / k["steps"] for i in range(k["steps"] + 1)]
+    sigmas = ", ".join(f"{SA3_SHIFT * v / (1 + (SA3_SHIFT - 1) * v):.5f}" for v in ts)
+    g["9"] = {"class_type": "LoadAudio", "inputs": {"audio": audio}}
+    g["10"] = {"class_type": "EmptyAudio", "inputs": {"duration": 0.2, "sample_rate": 44100, "channels": 2}}
+    g["18"] = {"class_type": "TrimAudioDuration", "inputs": {"audio": ["9", 0], "start_index": 0.0, "duration": float(a.duration)}}
+    g["11"] = {"class_type": "AudioConcat", "inputs": {"audio1": ["18", 0], "audio2": ["10", 0], "direction": "after"}}
+    if a.src_gain:
+        g["16"] = {"class_type": "AudioAdjustVolume", "inputs": {"audio": ["9", 0], "volume": a.src_gain}}
+        g["17"] = {"class_type": "AudioAdjustVolume", "inputs": {"audio": ["7", 0], "volume": -a.src_gain}}
+        g["18"]["inputs"]["audio"] = ["16", 0]
+    frames = math.ceil(round(a.duration * 44100) / SA3_FRAME)
+    g["15"] = {"class_type": "TrimAudioDuration", "inputs": {
+        "audio": ["11", 0], "start_index": 0.0, "duration": round((frames * SA3_FRAME + 8) / 44100, 6)}}
+    g["5"] = {"class_type": "VAEEncodeAudio", "inputs": {"audio": ["15", 0], "vae": ["1", 2]}}
+    g["12"] = {"class_type": "KSamplerSelect", "inputs": {"sampler_name": k["sampler_name"]}}
+    g["13"] = {"class_type": "ManualSigmas", "inputs": {"sigmas": sigmas}}
+    g["6"] = {"class_type": "SamplerCustom", "inputs": {
+        "model": k["model"], "add_noise": True, "noise_seed": k["seed"], "cfg": k["cfg"], "positive": k["positive"],
+        "negative": k["negative"], "sampler": ["12", 0], "sigmas": ["13", 0], "latent_image": ["5", 0]}}
+    g["14"] = {"class_type": "TrimAudioDuration", "inputs": {
+        "audio": ["17" if a.src_gain else "7", 0], "start_index": 0.0, "duration": float(a.duration)}}
+    g["8"]["inputs"]["audio"] = ["14", 0]
+    return g
+
+
 def source_graph(g, task, audio, a):
     """Turn an ACE-Step text2music graph into cover or repaint of an uploaded source (log 2026-11-02).
 
@@ -3204,7 +3256,7 @@ def gen_comfy(a, r, seeds, caption, lyrics, outdir):
         g = add_loras(g, parse_loras(getattr(a, "lora", None)))
         if a.task:
             a.recipe_params = recipe_used if r.get("graph") == "yue2" else {}
-            g = source_graph(g, a.task, audio, a)
+            g = sa3_from_source(g, audio, a) if r.get("graph") == "stableaudio3" else source_graph(g, a.task, audio, a)
         if a.dry_run:
             jobs.append({"seed": s, "graph": g})
             continue
@@ -3221,6 +3273,10 @@ def gen_comfy(a, r, seeds, caption, lyrics, outdir):
         if ignored:
             notes["ignored"] = ignored
             notes["ignored_note"] = "this model has no tempo, key or language input; put tempo and key in the caption"
+    if getattr(a, "src_gain", 0):
+        notes["source_raised_db"] = a.src_gain
+        notes["source_note"] = ("the model does not follow a quiet source, so it gets a raised copy; the takes are lowered by the same amount "
+                                "and come back about as quiet as the source (mw.py master makes them louder)")
     if a.dry_run:
         return {"ok": True, "dry_run": True, "host": host, "jobs": jobs, "params": recipe_used, **notes}
     base = {"host": host, "queue_before": q, "jobs": jobs, "params": recipe_used, **notes}
@@ -3561,10 +3617,27 @@ def check_task(a, r):
             raise MwError("--task cover needs --src, the audio to work from")
         a.src = need_file(a.src)
         return
+    if r.get("graph") == "stableaudio3" and task == "cover":
+        a.strength = 0.5 if a.strength is None else a.strength
+        if getattr(a, "hints", False) or a.track:
+            raise MwError("--hints and --track are for ACE-Step; a Stable Audio 3 cover takes --src and --strength")
+        if not 0 < a.strength < 1:  # also refuses NaN
+            raise MwError(f"--strength goes from 0 to 1, both ends excluded, got {a.strength}: 0.5 keeps chords and beat, 0.2 little")
+        if not a.src:
+            raise MwError("--task cover needs --src, the audio to work from")
+        a.src = need_file(a.src)
+        want = a.duration or 381.0  # a second over the limit is enough to see that a file is too long
+        a.duration, peak = head_of(a.src, min(want, 381.0)) if want > 0 else (0.0, None)
+        if not 0.1 <= a.duration <= 380:
+            raise MwError("Stable Audio 3 starts from 0.1 to 380 s of sound: cut the source first, or pass --duration to use its start")
+        if peak < -80:
+            raise MwError(f"{a.src} is silent" + (f" in its first {a.duration:g} s" if want < 381 else "") + ": there is nothing to follow")
+        a.src_gain = max(0, int(-6 - peak))
+        return
     if r.get("graph") == "acestep-sft-pack":
         raise MwError(f"{a.recipe} does text to music only; for --task {task} use --recipe acestep-xl-sft in ComfyUI or acestep-rest")
     if r["route"] != "rest" and not (r.get("graph") == "acestep15" and task in COMFY_TASKS):
-        raise MwError(f"--task {task} runs on the ACE-Step REST server; use --recipe acestep-rest (in ComfyUI the ACE-Step recipes do cover and repaint, acestep-xl-base does extract)")
+        raise MwError(f"--task {task} runs on the ACE-Step REST server; use --recipe acestep-rest (in ComfyUI the ACE-Step recipes do cover and repaint, acestep-xl-base does extract, stable-audio3-medium does cover)")
     if r["route"] != "rest" and task == "extract" and "extract" not in r.get("tasks", ()):
         raise MwError("--task extract in ComfyUI needs the base checkpoint: use --recipe acestep-xl-base (or acestep-rest)")
     if getattr(a, "hints", False) and (task != "cover" or r["route"] == "rest"):
@@ -4037,13 +4110,13 @@ def build_parser():
     s.add_argument("--shift", type=float)
     s.add_argument("--planner", help="ACE-Step planner LM file (clip_name2)")
     s.add_argument("--set", help="JSON object of recipe param overrides")
-    s.add_argument("--task", choices=REST_TASKS, help="work from --src: cover and repaint on REST or the ACE-Step ComfyUI recipes; extract on acestep-xl-base in ComfyUI; lego, complete, extract on REST with a base model")
+    s.add_argument("--task", choices=REST_TASKS, help="work from --src: cover and repaint on REST or the ACE-Step ComfyUI recipes; cover on stable-audio3-medium (variations of an instrumental loop); extract on acestep-xl-base in ComfyUI; lego, complete, extract on REST with a base model")
     s.add_argument("--src", help="source audio for --task (uploaded to the server)")
     s.add_argument("--track", help="lego/extract: the part, e.g. woodwinds or percussion; complete: comma list")
     s.add_argument("--start", type=float, help="repaint/lego window start, seconds")
     s.add_argument("--end", type=float, help="repaint/lego window end, seconds (-1 = end)")
     s.add_argument("--hints", action="store_true", help="cover in ComfyUI, the default unless --strength is given: follow the source's semantic hints (its audio codes) through MWAceStep15CoverGuider instead of a partial denoise")
-    s.add_argument("--strength", type=float, help="cover: how closely to follow the source, 0-1 (REST: the share of steps steered by the source; ComfyUI: denoise = 1 - strength, in place of semantic hints)")
+    s.add_argument("--strength", type=float, help="cover: how closely to follow the source, 0-1 (REST: the share of steps steered by the source; ComfyUI: denoise = 1 - strength, in place of semantic hints; Stable Audio 3: 0.5 when not given)")
     s.add_argument("--cover-noise", type=float, metavar="0-1", help="REST cover: start from the source mixed with noise instead of pure noise; higher stays closer (cover_noise_strength); a server on a Mac ignores it")
     s.add_argument("--no-fsq", action="store_true", help="REST cover: steer by the source's full latents instead of its 5 Hz codes (task cover-nofsq)")
     s.add_argument("--model", help="REST route: DiT the server should use, e.g. acestep-v15-base")

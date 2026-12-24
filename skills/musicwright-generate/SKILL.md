@@ -25,7 +25,7 @@ Check what can run here first: `mw.py doctor` lists `recipes_runnable`. Then:
 | Song with sung lyrics | `acestep-xl-sft` with lyrics, then `minimax-music3` as a second opinion | MiniMax needs product attribution and disclosure |
 | New style and lyrics over a recording's tune | `mw.py gen --recipe yue2-3b-int8 --task cover --src` | one listener: tune carried, sounded good, vocal faint; 2026-11-06; non-commercial (melody reader) |
 | Lyrics-led song with an editable score | `yue2-3b-int8` (ComfyUI native) | about 8.5 GB; saves the ABC score; companies need a licence |
-| Loops and SFX, licensed training data, very fast drafts | `stable-audio3-medium` (ComfyUI native) | 60 s in 9 s on 16 GB; free under USD 1M revenue; no vocals |
+| Loops and SFX, licensed training data, very fast drafts | `stable-audio3-medium` (ComfyUI native) | 60 s in 9 s on 16 GB; free under USD 1M revenue; no vocals; `--task cover --src loop.wav` makes variations on the same chords and beat |
 | Hosted, paid | Lyria 4 (`lyria-4`, USD 0.10 a request incl. each edit turn, up to 5 min, 48 kHz, SynthID + C2PA; Lyria 3.5 still served), ElevenLabs Music (USD 0.15 a minute) | check plan terms for film and games |
 | Suno, Udio | manual only, never automated | no public API; Udio downloads are off |
 
