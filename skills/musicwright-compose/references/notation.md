@@ -104,7 +104,7 @@ mw.py transcribe band.wav --engine basic-pitch --out notes/band.mid --to musicxm
   needs NumPy below 2 and setuptools below 81 (tested 2026-10-18):
   `uv tool install --python 3.11 basic-pitch --with "numpy<2" --with "setuptools<81"`. It is a few
   hundred MB with TensorFlow. `MUSICWRIGHT_BASIC_PITCH` can name a wrapper.
-- For a full mix, split stems first (Demucs 4.1.0 from adefossez/demucs, MIT; the original
+- For a full mix, split stems first (Demucs 4.1.0 from adefossez/demucs, MIT code but no clear licence on the weights; the original
   facebookresearch repository is archived), or ACE-Step `extract` on a base checkpoint, then
   transcribe each stem.
 - Both engines read hiss and hum in the rests as notes, and pyin jumps octaves on breathy

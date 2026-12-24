@@ -16,11 +16,22 @@
 | ACE-Step 1.5 (MIT) | yes | README warns about stylistic similarity; check originality, disclose AI use. Users ask about a "proof of human creation" output clause (discussions #1256, #1364, no maintainer answer by 2026-11-05); the repository, model cards and Space licence read that day are plain MIT without it. Check again before a commercial release |
 | MiniMax Music 3 | yes under USD 20M revenue | show "MiniMax-Music3" in the product UI; disclose AI content |
 | YuE2 | individuals yes, companies need a licence | CC BY-NC 4.0 weights with a creator permission |
-| Stable Audio 3 | yes under USD 1M revenue | Stability Community Licence; Enterprise above |
+| YuE2 cover of a recording (`--task cover`) | not cleared by that permission | the melody reader, SheetSage2, is plain CC BY-NC 4.0 and the permission does not name it. ACE Music v1 Flash covers use the same reader. For work that may be sold, cover with ACE-Step 1.5 (MIT) or ask the authors |
+| HeartMuLa-oss-3B | yes | Apache 2.0 weights and codec |
+| MuLaCover | no | CC BY-NC 4.0 weights, and its model licence extends that to the outputs; the Apache 2.0 on its repository covers the code only |
+| Stable Audio 3 | yes under USD 1M revenue | Stability Community Licence; Enterprise above; the Gemma Terms of Use bind its text encoder |
+| DiffRhythm 1.2 and 2 | no | Apache 2.0 weights, but both load the CC BY-NC 4.0 MuQ-MuLan style encoder |
+| Demucs stems | unclear | MIT code; no clear licence on the weights. ACE-Step `extract` is MIT |
 | MusicGen | no | CC BY-NC 4.0 |
 | Lyria | per Gemini API terms | SynthID watermark stays in the audio |
 | ElevenLabs | paid plans | not film, TV or studio games without Enterprise |
 | Suno | paid tiers, within the download cap | remixes non-commercial; free tier personal only |
+
+A route is as free as its strictest weight. Before anything that may be sold, list every weight file the route
+loads (codec or VAE, text or style encoder, melody or lyric reader, stem separator, LoRA) and read the licence on
+each one's own card. Take the list from the loader code, since a card rarely names its helpers: a
+model family, and the repository's licence badge, can say Apache 2.0 while one member is non-commercial
+(R-20261222-6).
 
 ## Platform rules
 

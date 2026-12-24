@@ -142,6 +142,7 @@
    "route": "comfy",
    "graph": "yue2",
    "model": "YuE2-3B int8 (CC BY-NC 4.0 weights plus creator permission: individuals may sell outputs, companies need a licence)",
+   "cover_licence": "a cover also loads SheetSage2 to read the melody, and its weights are CC BY-NC 4.0 with no creator permission: do not use this take in anything that may be sold (musicwright-generate references/licences.md)",
    "use": "lyrics-led songs; plans an ABC score, saved beside the take as .abc. Needs --lyrics, --lyrics-file or --sections; the caption is the style",
    "params": {
     "checkpoint": "yue2_3b_int8_convrot.safetensors",
