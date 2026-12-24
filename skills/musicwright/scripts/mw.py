@@ -3775,6 +3775,10 @@ def cmd_gen(a):
     fn = gen_comfy if r["route"] == "comfy" else gen_rest
     res = fn(a, r, seeds, caption, lyrics, outdir)
     warns = tag_conflicts(caption, lyrics)
+    model = r.get("model")
+    if a.task == "cover" and r.get("cover_licence"):  # a helper model stricter than the recipe's own (R-20261222-6)
+        warns.append(r["cover_licence"])
+        model = f"{model}; {r['cover_licence']}"  # the ledger row and the file's tags say it too
     if r["route"] == "rest" or r.get("graph") in ACE_GRAPHS:
         warns += language_warnings(lyrics, sent_language(r, res))
         # lyrics sung faster than upstream's example songs (R-20261215-1 in musicwright-generate)
@@ -3784,7 +3788,7 @@ def cmd_gen(a):
     if res.get("dry_run"):
         return res
     led = find_ledger(outdir) or (outdir / "ledger.jsonl")
-    meta = {"route": r["route"], "recipe": a.recipe, "model": r.get("model"), "caption": caption, "lyrics": lyrics,
+    meta = {"route": r["route"], "recipe": a.recipe, "model": model, "caption": caption, "lyrics": lyrics,
             "duration_s": a.duration, "bpm": a.bpm, "key": a.key, "params": res.get("params"), "host": res.get("host"),
             **({"task": a.task, "src": str(Path(a.src).resolve()), "track": a.track} if a.task else {})}
     if res.get("queued"):

@@ -23,7 +23,7 @@ Check what can run here first: `mw.py doctor` lists `recipes_runnable`. Then:
 | Cover, repaint a time range, one part out of a mix | ComfyUI first: `mw.py gen --task cover` or `repaint` on acestep-xl-sft, `--task extract` on acestep-xl-base | each preferred or rated mostly clean by one listener on one source, 2026-11-03, one slight leak in the extract drums; needs the plugin's comfy_nodes |
 | Extend, lego, complete | ACE-Step REST tasks | REST only ([references/acestep-rest.md](references/acestep-rest.md)) |
 | Song with sung lyrics | `acestep-xl-sft` with lyrics, then `minimax-music3` as a second opinion | MiniMax needs product attribution and disclosure |
-| New style and lyrics over a recording's tune | `mw.py gen --recipe yue2-3b-int8 --task cover --src` | one listener: tune carried, sounded good, vocal faint; one source, 2026-11-06; companies need a licence |
+| New style and lyrics over a recording's tune | `mw.py gen --recipe yue2-3b-int8 --task cover --src` | one listener: tune carried, sounded good, vocal faint; 2026-11-06; non-commercial (melody reader) |
 | Lyrics-led song with an editable score | `yue2-3b-int8` (ComfyUI native) | about 8.5 GB; saves the ABC score; companies need a licence |
 | Loops and SFX, licensed training data, very fast drafts | `stable-audio3-medium` (ComfyUI native) | 60 s in 9 s on 16 GB; free under USD 1M revenue; no vocals; `--task cover --src loop.wav` makes variations on the same chords and beat |
 | Hosted, paid | Lyria 4 (`lyria-4`, USD 0.10 a request incl. each edit turn, up to 5 min, 48 kHz, SynthID + C2PA; Lyria 3.5 still served), ElevenLabs Music (USD 0.15 a minute) | check plan terms for film and games |
