@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.3.0 (2026-12-25)
+
+- The ComfyUI nodes bring three ready-made workflows: "Cover a song", "Redo a part of a song" and "Take one instrument out", under Browse Templates > musicwright_nodes. Load a song, describe it, Run; its length is read from the file. Copy `comfy_nodes/musicwright_nodes` into `custom_nodes` again and restart ComfyUI to get them.
+
 ## 0.2.1 (2026-12-23)
 
 - `mw.py render tune.abc --out tune.wav` replaced a `tune.mid` that stood there, also one that you made yourself. It keeps a MIDI file that `render` did not write, calls its own `tune_render.mid` and says so.

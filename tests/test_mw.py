@@ -3718,5 +3718,29 @@ class GrooveMaths(unittest.TestCase):
         self.assertIsNone(groove.fit_grid([0.1, 0.6], 0.5, 0.1))
 
 
+@NEEDS_FFMPEG
+class ComfyTemplates(unittest.TestCase):
+    """The ready-made ComfyUI workflows hold what `gen` sends today."""
+
+    def test_each_template_matches_the_command_line(self):
+        sys.path.insert(0, os.path.join(ROOT, "scripts"))
+        import comfy_templates as ct
+        self.assertEqual(sorted(p.stem for p in ct.OUT.glob("*.json")), sorted(ct.TEMPLATES))
+        for name, (args, _) in ct.TEMPLATES.items():
+            raw = (ct.OUT / f"{name}.json").read_text(encoding="utf-8")
+            self.assertNotRegex(raw, r"[A-Za-z]:[\\\\/]|/home/|/Users/")
+            nodes = {str(n["id"]): n for n in json.loads(raw)["nodes"] if n["type"] != "MarkdownNote"}
+            links = {x[0]: [str(x[1]), x[2]] for x in json.loads(raw)["links"]}
+            graph = ct.graph(args)
+            self.assertEqual(set(nodes), set(graph), name)
+            for k, n in graph.items():
+                self.assertEqual(nodes[k]["type"], n["class_type"])
+                linked = {i["name"]: links[i["link"]] for i in nodes[k]["inputs"] if i.get("link")}
+                self.assertEqual(linked, {i: v for i, v in n["inputs"].items() if isinstance(v, list)}, (name, k))
+                for i, v in n["inputs"].items():
+                    if not isinstance(v, list):
+                        self.assertIn(v, nodes[k]["widgets_values"], f"{name}: node {k} {i}; run scripts/comfy_templates.py")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)

@@ -5,6 +5,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261225-1 · 2026-12-25 · Cover, repaint and extract as ComfyUI templates (0.3.0)
+- because: harvest of treehog2/ComfyUI-kukkiri, whose node pack brings its own workflow under Browse Templates; ours had nodes nobody could use without wiring 14 to 17 of them
+- files: references/acestep.md (Cover, repaint, extend, extract), ../musicwright/comfy_nodes/musicwright_nodes/example_workflows/ (new), ../../scripts/comfy_templates.py (new), ../../tests/test_mw.py
+- The workflows are made from what `mw.py gen --dry-run` sends, so both routes render the same; a test fails when a recipe moves on without them.
+
 ### C-20261223-1 · 2026-12-23 · Movements and trimmed takes: 10 to 15 s spare, not 5 to 10
 - because: musicwright-score:L-score-tail-pad (parts 4 s over their slot went quiet 7.5 to 9.8 s before their end)
 - files: SKILL.md (cheat-sheet row "goes quiet at the end", Step 4)
