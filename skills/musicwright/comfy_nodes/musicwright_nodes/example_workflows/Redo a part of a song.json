@@ -1040,10 +1040,10 @@
    "outputs": [],
    "title": "Redo a part of a song",
    "widgets_values": [
-    "Makes one stretch of a song new and keeps the rest.\n\n1. Load it in **YOUR SONG**.\n2. Set start and end in seconds in **WHICH PART**.\n3. Describe the whole song in **WHAT IT SHOULD SOUND LIKE**, with its tempo and key.\n4. Run."
+    "Makes one stretch of a song new and keeps the rest.\n\n1. Load it in **YOUR SONG**.\n2. Set start and end in seconds in **WHICH PART**. Both must lie inside the song: past its end the song comes back unchanged, with no message.\n3. Describe the whole song in **WHAT IT SHOULD SOUND LIKE**, with its tempo and key.\n4. Run."
    ],
    "widgets_values_named": {
-    "text": "Makes one stretch of a song new and keeps the rest.\n\n1. Load it in **YOUR SONG**.\n2. Set start and end in seconds in **WHICH PART**.\n3. Describe the whole song in **WHAT IT SHOULD SOUND LIKE**, with its tempo and key.\n4. Run."
+    "text": "Makes one stretch of a song new and keeps the rest.\n\n1. Load it in **YOUR SONG**.\n2. Set start and end in seconds in **WHICH PART**. Both must lie inside the song: past its end the song comes back unchanged, with no message.\n3. Describe the whole song in **WHAT IT SHOULD SOUND LIKE**, with its tempo and key.\n4. Run."
    },
    "color": "#432",
    "bgcolor": "#653"

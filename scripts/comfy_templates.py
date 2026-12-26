@@ -30,10 +30,11 @@ TEMPLATES = {
                      "LIKE**, set tempo and key to those of the song, paste the lyrics (or leave [Instrumental]).\n3. Run. Another seed gives another take."),
     "Redo a part of a song": (["--task", "repaint", "--start", "10", "--end", "20", "--caption", CAPTION],
                               "Makes one stretch of a song new and keeps the rest.\n\n1. Load it in **YOUR SONG**.\n2. Set start and end in seconds in "
-                              "**WHICH PART**.\n3. Describe the whole song in **WHAT IT SHOULD SOUND LIKE**, with its tempo and key.\n4. Run."),
+                              "**WHICH PART**. Both must lie inside the song: past its end the song comes back unchanged, with no message.\n3. Describe the whole song in **WHAT IT SHOULD SOUND LIKE**, with its tempo and key.\n4. Run."),
     "Take one instrument out": (["--task", "extract", "--track", "vocals", "--recipe", "acestep-xl-base", "--caption", ""],
-                                "Gives one part of a song alone.\n\n1. Load it in **YOUR SONG**.\n2. Pick the part (vocals, drums, bass, ...) in **both** "
-                                "nodes that have a track_name.\n3. Set tempo and key to those of the song. Run.\n\nThe part is played anew by the model, not cut out: "
+                                "Gives one part of a song alone.\n\n1. Load it in **YOUR SONG**.\n2. Pick the part (vocals, drums, bass, ...) as the "
+                                "track_name in **WHAT IT SHOULD SOUND LIKE**; the track_name in the guider changes nothing. Pick a part that the song has: "
+                                "vocals from an instrumental come out nearly silent.\n3. Set tempo and key to those of the song. Run.\n\nThe part is played anew by the model, not cut out: "
                                 "for an exact stem use a separator such as Demucs."),
 }
 PAGE = """async ({graph, titles, note, name}) => {
