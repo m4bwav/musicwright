@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.3.1 (2026-12-26)
+
+- The notes in two of the ComfyUI workflows were wrong or silent on a trap. "Take one instrument out": only the track_name in the text node counts, and a part that the song lacks comes out nearly silent. "Redo a part of a song": a start or end past the end of the song gives the song back unchanged, with no message. Copy `comfy_nodes/musicwright_nodes` again to get them.
+
 ## 0.3.0 (2026-12-25)
 
 - The ComfyUI nodes bring three ready-made workflows: "Cover a song", "Redo a part of a song" and "Take one instrument out", under Browse Templates > musicwright_nodes. Load a song, describe it, Run; its length is read from the file. Copy `comfy_nodes/musicwright_nodes` into `custom_nodes` again and restart ComfyUI to get them.

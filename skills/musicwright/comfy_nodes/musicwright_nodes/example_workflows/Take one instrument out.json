@@ -1098,10 +1098,10 @@
    "outputs": [],
    "title": "Take one instrument out",
    "widgets_values": [
-    "Gives one part of a song alone.\n\n1. Load it in **YOUR SONG**.\n2. Pick the part (vocals, drums, bass, ...) in **both** nodes that have a track_name.\n3. Set tempo and key to those of the song. Run.\n\nThe part is played anew by the model, not cut out: for an exact stem use a separator such as Demucs."
+    "Gives one part of a song alone.\n\n1. Load it in **YOUR SONG**.\n2. Pick the part (vocals, drums, bass, ...) as the track_name in **WHAT IT SHOULD SOUND LIKE**; the track_name in the guider changes nothing. Pick a part that the song has: vocals from an instrumental come out nearly silent.\n3. Set tempo and key to those of the song. Run.\n\nThe part is played anew by the model, not cut out: for an exact stem use a separator such as Demucs."
    ],
    "widgets_values_named": {
-    "text": "Gives one part of a song alone.\n\n1. Load it in **YOUR SONG**.\n2. Pick the part (vocals, drums, bass, ...) in **both** nodes that have a track_name.\n3. Set tempo and key to those of the song. Run.\n\nThe part is played anew by the model, not cut out: for an exact stem use a separator such as Demucs."
+    "text": "Gives one part of a song alone.\n\n1. Load it in **YOUR SONG**.\n2. Pick the part (vocals, drums, bass, ...) as the track_name in **WHAT IT SHOULD SOUND LIKE**; the track_name in the guider changes nothing. Pick a part that the song has: vocals from an instrumental come out nearly silent.\n3. Set tempo and key to those of the song. Run.\n\nThe part is played anew by the model, not cut out: for an exact stem use a separator such as Demucs."
    },
    "color": "#432",
    "bgcolor": "#653"
