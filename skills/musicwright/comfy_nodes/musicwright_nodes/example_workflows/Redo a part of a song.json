@@ -1,0 +1,1194 @@
+{
+ "id": "dc6853de-8958-4cbc-996e-e226c565c3fd",
+ "revision": 0,
+ "last_node_id": 22,
+ "last_link_id": 16,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "UNETLoader",
+   "pos": [
+    80,
+    110
+   ],
+   "size": [
+    270,
+    82
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "UNETLoader"
+   },
+   "inputs": [
+    {
+     "localized_name": "unet_name",
+     "name": "unet_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "unet_name"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "weight_dtype",
+     "name": "weight_dtype",
+     "type": "COMBO",
+     "widget": {
+      "name": "weight_dtype"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      1
+     ]
+    }
+   ],
+   "title": "Model",
+   "widgets_values": [
+    "acestep_v1.5_xl_sft_bf16.safetensors",
+    "default"
+   ],
+   "widgets_values_named": {
+    "unet_name": "acestep_v1.5_xl_sft_bf16.safetensors",
+    "weight_dtype": "default"
+   }
+  },
+  {
+   "id": 2,
+   "type": "DualCLIPLoader",
+   "pos": [
+    80,
+    302
+   ],
+   "size": [
+    270,
+    130
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "DualCLIPLoader"
+   },
+   "inputs": [
+    {
+     "localized_name": "clip_name1",
+     "name": "clip_name1",
+     "type": "COMBO",
+     "widget": {
+      "name": "clip_name1"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "clip_name2",
+     "name": "clip_name2",
+     "type": "COMBO",
+     "widget": {
+      "name": "clip_name2"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "type",
+     "name": "type",
+     "type": "COMBO",
+     "widget": {
+      "name": "type"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "device",
+     "name": "device",
+     "shape": 7,
+     "type": "COMBO",
+     "widget": {
+      "name": "device"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CLIP",
+     "name": "CLIP",
+     "type": "CLIP",
+     "links": [
+      2
+     ]
+    }
+   ],
+   "title": "Text encoders",
+   "widgets_values": [
+    "qwen_0.6b_ace15.safetensors",
+    "qwen_1.7b_ace15.safetensors",
+    "ace",
+    "default"
+   ],
+   "widgets_values_named": {
+    "clip_name1": "qwen_0.6b_ace15.safetensors",
+    "clip_name2": "qwen_1.7b_ace15.safetensors",
+    "type": "ace",
+    "device": "default"
+   }
+  },
+  {
+   "id": 3,
+   "type": "VAELoader",
+   "pos": [
+    80,
+    542
+   ],
+   "size": [
+    270,
+    58
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "VAELoader"
+   },
+   "inputs": [
+    {
+     "localized_name": "vae_name",
+     "name": "vae_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "vae_name"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "VAE",
+     "name": "VAE",
+     "type": "VAE",
+     "links": [
+      11,
+      14
+     ]
+    }
+   ],
+   "title": "Audio VAE",
+   "widgets_values": [
+    "ace_1.5_vae.safetensors"
+   ],
+   "widgets_values_named": {
+    "vae_name": "ace_1.5_vae.safetensors"
+   }
+  },
+  {
+   "id": 4,
+   "type": "ModelSamplingAuraFlow",
+   "pos": [
+    430,
+    110
+   ],
+   "size": [
+    270,
+    82
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "ModelSamplingAuraFlow"
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 1
+    },
+    {
+     "localized_name": "shift",
+     "name": "shift",
+     "type": "FLOAT",
+     "widget": {
+      "name": "shift"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "sampling",
+     "name": "sampling",
+     "shape": 7,
+     "type": "COMBO",
+     "widget": {
+      "name": "sampling"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "MODEL",
+     "name": "MODEL",
+     "type": "MODEL",
+     "links": [
+      6
+     ]
+    }
+   ],
+   "widgets_values": [
+    3,
+    "flow"
+   ],
+   "widgets_values_named": {
+    "shift": 3,
+    "sampling": "flow"
+   }
+  },
+  {
+   "id": 5,
+   "type": "TextEncodeAceStepAudio1.5",
+   "pos": [
+    1616.6021484375,
+    110
+   ],
+   "size": [
+    400,
+    454
+   ],
+   "flags": {},
+   "order": 10,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "TextEncodeAceStepAudio1.5"
+   },
+   "inputs": [
+    {
+     "localized_name": "clip",
+     "name": "clip",
+     "type": "CLIP",
+     "link": 2
+    },
+    {
+     "localized_name": "tags",
+     "name": "tags",
+     "type": "STRING",
+     "widget": {
+      "name": "tags"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "lyrics",
+     "name": "lyrics",
+     "type": "STRING",
+     "widget": {
+      "name": "lyrics"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "bpm",
+     "name": "bpm",
+     "type": "INT",
+     "widget": {
+      "name": "bpm"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "duration",
+     "name": "duration",
+     "type": "FLOAT",
+     "widget": {
+      "name": "duration"
+     },
+     "link": 3
+    },
+    {
+     "localized_name": "timesignature",
+     "name": "timesignature",
+     "type": "COMBO",
+     "widget": {
+      "name": "timesignature"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "language",
+     "name": "language",
+     "type": "COMBO",
+     "widget": {
+      "name": "language"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "keyscale",
+     "name": "keyscale",
+     "type": "COMBO",
+     "widget": {
+      "name": "keyscale"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "generate_audio_codes",
+     "name": "generate_audio_codes",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "generate_audio_codes"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "cfg_scale",
+     "name": "cfg_scale",
+     "type": "FLOAT",
+     "widget": {
+      "name": "cfg_scale"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "temperature",
+     "name": "temperature",
+     "type": "FLOAT",
+     "widget": {
+      "name": "temperature"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "top_p",
+     "name": "top_p",
+     "type": "FLOAT",
+     "widget": {
+      "name": "top_p"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "top_k",
+     "name": "top_k",
+     "type": "INT",
+     "widget": {
+      "name": "top_k"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "min_p",
+     "name": "min_p",
+     "type": "FLOAT",
+     "widget": {
+      "name": "min_p"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      4,
+      7
+     ]
+    }
+   ],
+   "title": "WHAT IT SHOULD SOUND LIKE",
+   "widgets_values": [
+    "warm jazz trio, upright bass, brushed drums, piano",
+    "[Instrumental]",
+    1,
+    "randomize",
+    90,
+    120,
+    "4",
+    "en",
+    "C major",
+    false,
+    2,
+    0.85,
+    0.9,
+    0,
+    0
+   ],
+   "widgets_values_named": {
+    "tags": "warm jazz trio, upright bass, brushed drums, piano",
+    "lyrics": "[Instrumental]",
+    "seed": 1,
+    "control_after_generate": "randomize",
+    "bpm": 90,
+    "duration": 120,
+    "timesignature": "4",
+    "language": "en",
+    "keyscale": "C major",
+    "generate_audio_codes": false,
+    "cfg_scale": 2,
+    "temperature": 0.85,
+    "top_p": 0.9,
+    "top_k": 0,
+    "min_p": 0
+   }
+  },
+  {
+   "id": 6,
+   "type": "ConditioningZeroOut",
+   "pos": [
+    2096.6021484375,
+    110
+   ],
+   "size": [
+    204.134765625,
+    26
+   ],
+   "flags": {},
+   "order": 11,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "ConditioningZeroOut"
+   },
+   "inputs": [
+    {
+     "localized_name": "conditioning",
+     "name": "conditioning",
+     "type": "CONDITIONING",
+     "link": 4
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "CONDITIONING",
+     "name": "CONDITIONING",
+     "type": "CONDITIONING",
+     "links": [
+      8
+     ]
+    }
+   ]
+  },
+  {
+   "id": 7,
+   "type": "AudioLatentRepaintMask",
+   "pos": [
+    780,
+    110
+   ],
+   "size": [
+    276.6021484375,
+    130
+   ],
+   "flags": {},
+   "order": 7,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "AudioLatentRepaintMask"
+   },
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 5
+    },
+    {
+     "localized_name": "start_s",
+     "name": "start_s",
+     "type": "FLOAT",
+     "widget": {
+      "name": "start_s"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "end_s",
+     "name": "end_s",
+     "type": "FLOAT",
+     "widget": {
+      "name": "end_s"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "fade_s",
+     "name": "fade_s",
+     "type": "FLOAT",
+     "widget": {
+      "name": "fade_s"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "frames_per_s",
+     "name": "frames_per_s",
+     "type": "FLOAT",
+     "widget": {
+      "name": "frames_per_s"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      9
+     ]
+    }
+   ],
+   "title": "WHICH PART",
+   "widgets_values": [
+    10,
+    20,
+    0,
+    25
+   ],
+   "widgets_values_named": {
+    "start_s": 10,
+    "end_s": 20,
+    "fade_s": 0,
+    "frames_per_s": 25
+   }
+  },
+  {
+   "id": 8,
+   "type": "KSampler",
+   "pos": [
+    2380.7369140625,
+    110
+   ],
+   "size": [
+    270,
+    262
+   ],
+   "flags": {},
+   "order": 12,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "KSampler"
+   },
+   "inputs": [
+    {
+     "localized_name": "model",
+     "name": "model",
+     "type": "MODEL",
+     "link": 6
+    },
+    {
+     "localized_name": "seed",
+     "name": "seed",
+     "type": "INT",
+     "widget": {
+      "name": "seed"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "steps",
+     "name": "steps",
+     "type": "INT",
+     "widget": {
+      "name": "steps"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "cfg",
+     "name": "cfg",
+     "type": "FLOAT",
+     "widget": {
+      "name": "cfg"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "sampler_name",
+     "name": "sampler_name",
+     "type": "COMBO",
+     "widget": {
+      "name": "sampler_name"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "scheduler",
+     "name": "scheduler",
+     "type": "COMBO",
+     "widget": {
+      "name": "scheduler"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "positive",
+     "name": "positive",
+     "type": "CONDITIONING",
+     "link": 7
+    },
+    {
+     "localized_name": "negative",
+     "name": "negative",
+     "type": "CONDITIONING",
+     "link": 8
+    },
+    {
+     "localized_name": "latent_image",
+     "name": "latent_image",
+     "type": "LATENT",
+     "link": 9
+    },
+    {
+     "localized_name": "denoise",
+     "name": "denoise",
+     "type": "FLOAT",
+     "widget": {
+      "name": "denoise"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      10
+     ]
+    }
+   ],
+   "widgets_values": [
+    1,
+    "randomize",
+    50,
+    4.5,
+    "er_sde",
+    "linear_quadratic",
+    1
+   ],
+   "widgets_values_named": {
+    "seed": 1,
+    "control_after_generate": "randomize",
+    "steps": 50,
+    "cfg": 4.5,
+    "sampler_name": "er_sde",
+    "scheduler": "linear_quadratic",
+    "denoise": 1
+   }
+  },
+  {
+   "id": 9,
+   "type": "VAEDecodeAudio",
+   "pos": [
+    2730.7369140625,
+    110
+   ],
+   "size": [
+    164.2388671875,
+    46
+   ],
+   "flags": {},
+   "order": 13,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "VAEDecodeAudio"
+   },
+   "inputs": [
+    {
+     "localized_name": "samples",
+     "name": "samples",
+     "type": "LATENT",
+     "link": 10
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 11
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "AUDIO",
+     "name": "AUDIO",
+     "type": "AUDIO",
+     "links": [
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "id": 10,
+   "type": "SaveAudio",
+   "pos": [
+    2974.97578125,
+    110
+   ],
+   "size": [
+    329.2798828125,
+    112
+   ],
+   "flags": {},
+   "order": 14,
+   "mode": 0,
+   "properties": {},
+   "inputs": [
+    {
+     "localized_name": "audio",
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 12
+    },
+    {
+     "localized_name": "filename_prefix",
+     "name": "filename_prefix",
+     "type": "STRING",
+     "widget": {
+      "name": "filename_prefix"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "audioUI",
+     "name": "audioUI",
+     "type": "AUDIO_UI",
+     "widget": {
+      "name": "audioUI"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "audio",
+     "name": "audio",
+     "type": "AUDIO",
+     "links": null
+    }
+   ],
+   "title": "Result",
+   "widgets_values": [
+    "musicwright/repaint"
+   ],
+   "widgets_values_named": {
+    "filename_prefix": "musicwright/repaint"
+   }
+  },
+  {
+   "id": 11,
+   "type": "LoadAudio",
+   "pos": [
+    80,
+    710
+   ],
+   "size": [
+    270,
+    136
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "LoadAudio"
+   },
+   "inputs": [
+    {
+     "localized_name": "audio",
+     "name": "audio",
+     "type": "COMBO",
+     "widget": {
+      "name": "audio"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "audioUI",
+     "name": "audioUI",
+     "type": "AUDIO_UI",
+     "widget": {
+      "name": "audioUI"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "AUDIO",
+     "name": "AUDIO",
+     "type": "AUDIO",
+     "links": [
+      13
+     ]
+    }
+   ],
+   "title": "YOUR SONG",
+   "widgets_values": [
+    "your-song.wav",
+    ""
+   ],
+   "widgets_values_named": {
+    "audio": "your-song.wav",
+    "upload": ""
+   }
+  },
+  {
+   "id": 12,
+   "type": "VAEEncodeAudio",
+   "pos": [
+    430,
+    302
+   ],
+   "size": [
+    162.659765625,
+    46
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "VAEEncodeAudio"
+   },
+   "inputs": [
+    {
+     "localized_name": "audio",
+     "name": "audio",
+     "type": "AUDIO",
+     "link": 13
+    },
+    {
+     "localized_name": "vae",
+     "name": "vae",
+     "type": "VAE",
+     "link": 14
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "LATENT",
+     "name": "LATENT",
+     "type": "LATENT",
+     "links": [
+      5,
+      15
+     ]
+    }
+   ]
+  },
+  {
+   "id": 20,
+   "type": "GetAudioLatentSize",
+   "pos": [
+    780,
+    350
+   ],
+   "size": [
+    182.4908203125,
+    66
+   ],
+   "flags": {},
+   "order": 8,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "GetAudioLatentSize"
+   },
+   "inputs": [
+    {
+     "localized_name": "latent",
+     "name": "latent",
+     "type": "LATENT",
+     "link": 15
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "length",
+     "name": "length",
+     "type": "INT",
+     "links": [
+      16
+     ]
+    },
+    {
+     "localized_name": "audio_channels",
+     "name": "audio_channels",
+     "type": "INT",
+     "links": null
+    },
+    {
+     "localized_name": "batch_size",
+     "name": "batch_size",
+     "type": "INT",
+     "links": null
+    }
+   ],
+   "title": "Length of the song (frames)"
+  },
+  {
+   "id": 21,
+   "type": "ComfyMathExpression",
+   "pos": [
+    1136.6021484375,
+    110
+   ],
+   "size": [
+    400,
+    200
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "properties": {
+    "Node name for S&R": "ComfyMathExpression"
+   },
+   "inputs": [
+    {
+     "localized_name": "expression",
+     "name": "expression",
+     "type": "STRING",
+     "widget": {
+      "name": "expression"
+     },
+     "link": null
+    },
+    {
+     "name": "values",
+     "type": "COMFY_AUTOGROW_V3",
+     "link": null
+    },
+    {
+     "localized_name": "a",
+     "name": "values.a",
+     "shape": 7,
+     "type": "FLOAT,INT,BOOLEAN",
+     "link": 16
+    },
+    {
+     "localized_name": "b",
+     "name": "values.b",
+     "shape": 7,
+     "type": "FLOAT,INT,BOOLEAN",
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "FLOAT",
+     "name": "FLOAT",
+     "type": "FLOAT",
+     "links": [
+      3
+     ]
+    },
+    {
+     "localized_name": "INT",
+     "name": "INT",
+     "type": "INT",
+     "links": null
+    },
+    {
+     "localized_name": "BOOL",
+     "name": "BOOL",
+     "type": "BOOLEAN",
+     "links": null
+    }
+   ],
+   "title": "Length in seconds",
+   "widgets_values": [
+    "a / 25"
+   ],
+   "widgets_values_named": {
+    "expression": "a / 25"
+   }
+  },
+  {
+   "id": 22,
+   "type": "MarkdownNote",
+   "pos": [
+    -420,
+    40
+   ],
+   "size": [
+    380,
+    320
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "properties": {},
+   "inputs": [],
+   "outputs": [],
+   "title": "Redo a part of a song",
+   "widgets_values": [
+    "Makes one stretch of a song new and keeps the rest.\n\n1. Load it in **YOUR SONG**.\n2. Set start and end in seconds in **WHICH PART**.\n3. Describe the whole song in **WHAT IT SHOULD SOUND LIKE**, with its tempo and key.\n4. Run."
+   ],
+   "widgets_values_named": {
+    "text": "Makes one stretch of a song new and keeps the rest.\n\n1. Load it in **YOUR SONG**.\n2. Set start and end in seconds in **WHICH PART**.\n3. Describe the whole song in **WHAT IT SHOULD SOUND LIKE**, with its tempo and key.\n4. Run."
+   },
+   "color": "#432",
+   "bgcolor": "#653"
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   4,
+   0,
+   "MODEL"
+  ],
+  [
+   2,
+   2,
+   0,
+   5,
+   0,
+   "CLIP"
+  ],
+  [
+   3,
+   21,
+   0,
+   5,
+   5,
+   "FLOAT"
+  ],
+  [
+   4,
+   5,
+   0,
+   6,
+   0,
+   "CONDITIONING"
+  ],
+  [
+   5,
+   12,
+   0,
+   7,
+   0,
+   "LATENT"
+  ],
+  [
+   6,
+   4,
+   0,
+   8,
+   0,
+   "MODEL"
+  ],
+  [
+   7,
+   5,
+   0,
+   8,
+   6,
+   "CONDITIONING"
+  ],
+  [
+   8,
+   6,
+   0,
+   8,
+   7,
+   "CONDITIONING"
+  ],
+  [
+   9,
+   7,
+   0,
+   8,
+   8,
+   "LATENT"
+  ],
+  [
+   10,
+   8,
+   0,
+   9,
+   0,
+   "LATENT"
+  ],
+  [
+   11,
+   3,
+   0,
+   9,
+   1,
+   "VAE"
+  ],
+  [
+   12,
+   9,
+   0,
+   10,
+   0,
+   "AUDIO"
+  ],
+  [
+   13,
+   11,
+   0,
+   12,
+   0,
+   "AUDIO"
+  ],
+  [
+   14,
+   3,
+   0,
+   12,
+   1,
+   "VAE"
+  ],
+  [
+   15,
+   12,
+   0,
+   20,
+   0,
+   "LATENT"
+  ],
+  [
+   16,
+   20,
+   0,
+   21,
+   2,
+   "INT"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 0.9,
+   "offset": [
+    416,
+    110
+   ]
+  }
+ },
+ "version": 0.4
+}
