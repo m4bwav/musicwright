@@ -116,6 +116,8 @@ In Claude Code:
     /plugin marketplace add m4bwav/musicwright
     /plugin install musicwright@musicwright
 
+Google Antigravity: `agy plugin install https://github.com/m4bwav/musicwright`.
+
 As plain skills for any agent that reads Agent Skills, clone the repository and link every folder under `skills/`
 into the agent's skills directory. Keep all seven together, because the siblings use the hub's `scripts/`.
 
