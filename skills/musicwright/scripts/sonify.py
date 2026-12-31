@@ -11,8 +11,8 @@ cutoff by how close the blobs are; written fresh)
         blobs drifting in a box: height is pitch, crowding is brightness, a collision plucks
 
 Rows are evenly spaced unless --time names a column. All pitch columns share one range (so that voices compare)
-unless --each. The result is checked: every note in the key, pitch follows its column (rank correlation), no clipping,
-not more note changes than an ear can follow. Whether it sounds good is for a listener to say.
+unless --each. The result is checked: every note in the key, the note within a step of the value at each row, no
+clipping, not more note changes than an ear can follow. Whether it sounds good is for a listener to say.
 """
 import argparse, array, csv, json, math, os, sys, wave
 
@@ -45,12 +45,15 @@ def ladder(key, low, octaves):
     return [n for n in range(low, low + 12 * octaves + 12) if (n - root) % 12 in MODES[mode]][:len(MODES[mode]) * octaves + 1]
 
 
-def read_csv(path, time=None):
-    """{column: [numbers]}; rows are resampled to even steps when `time` names a column."""
+def read_csv(path, time=None, counters=()):
+    """{column: [numbers]}; rows are resampled to even steps when `time` names a column. A counter jumps at its row
+    instead of sloping up to it, so that one event stays one event."""
     with open(path, newline="", encoding="utf-8-sig") as f:
         rows = list(csv.DictReader(f))
     if len(rows) < 2:
         raise ValueError("need a header and at least 2 rows")
+    if any(None in r for r in rows):
+        raise ValueError("a row has more cells than the header (a decimal comma? write 1.5, not 1,5)")
     out = {}
     for name in rows[0]:
         try:
@@ -65,7 +68,7 @@ def read_csv(path, time=None):
             raise ValueError("--time column %r must rise from row to row" % time)
         n = max(2, min(20000, 1 + int(round((ts[-1] - ts[0]) / min(b - a for a, b in zip(ts, ts[1:]))))))
         grid = [ts[0] + (ts[-1] - ts[0]) * i / (n - 1) for i in range(n)]
-        out = {k: [at_time(ts, v, t) for t in grid] for k, v in out.items() if k != time}
+        out = {k: [(held if k in counters else at_time)(ts, v, t) for t in grid] for k, v in out.items() if k != time}
     return out
 
 
@@ -84,9 +87,23 @@ def at_time(ts, vs, t):
     return vs[lo] + (vs[hi] - vs[lo]) * min(1.0, max(0.0, u))
 
 
+def held(ts, vs, t):
+    """The value of the last row at or before t."""
+    lo, hi = 0, len(ts)
+    while hi - lo > 1:
+        mid = (lo + hi) // 2
+        lo, hi = (mid, hi) if ts[mid] <= t + 1e-9 * (ts[-1] - ts[0]) else (lo, mid)
+    return vs[lo]
+
+
 def stretch(col, n):
-    """A column as n control steps, straight lines between rows."""
+    """A column as n control steps: straight lines between rows, or the mean of the rows in a step when there are more."""
     out = []
+    if len(col) > n:
+        for i in range(n):
+            part = col[i * len(col) // n:(i + 1) * len(col) // n]
+            out.append(sum(part) / len(part))
+        return out
     for i in range(n):
         p = i * (len(col) - 1) / max(1, n - 1)
         j = min(int(p), len(col) - 2)
@@ -146,7 +163,8 @@ def table(freq, cutoff):
 
 
 def voice(notes, bright, gain, phase=0.0):
-    """Mono samples of one voice: notes glide in 40 ms, the filter follows `bright` (0..1), level is even over the keyboard."""
+    """Mono samples of one voice: notes glide in 40 ms, the filter follows `bright` (0..1). A dull filter makes high
+    notes quieter, as on a real synth (24 dB over three octaves at the lowest setting, 3 dB at the default)."""
     hop, out, pitch, bri = RATE // CTRL, array.array("f"), float(notes[0]), bright[0]
     freq = 440.0 * 2 ** ((pitch - 69) / 12)
     last = table(freq, 250 * 32 ** bri)
@@ -186,6 +204,7 @@ def play(pitch, bright=None, hits=None, key="A minor pentatonic", low=45, octave
     notes = ladder(key, low, octaves)
     lo, hi = span or (min(min(v) for _, v in pitch), max(max(v) for _, v in pitch))
     gain, voices, tracks = 0.5 / math.sqrt(len(pitch)), [], []
+    astray = []
     b = unit(stretch(bright, n), min(bright), max(bright)) if bright else [0.45] * n
     total = n * (RATE // CTRL)
     left, right = array.array("f", bytes(4 * total)), array.array("f", bytes(4 * total))
@@ -194,7 +213,10 @@ def play(pitch, bright=None, hits=None, key="A minor pentatonic", low=45, octave
         track = [notes[i] for i in to_steps(u, len(notes))]
         tracks.append(track)
         changes = sum(x != y for x, y in zip(track, track[1:]))
-        rho = rank_corr(u, track)
+        rows = unit(col, *((min(col), max(col)) if each else (lo, hi)))
+        then = [track[i * (n - 1) // (len(col) - 1)] for i in range(len(col))]     # the note that sounds at each row
+        astray.append(sum(abs(v * (len(notes) - 1) - notes.index(t)) > 1.25 for v, t in zip(rows, then)) / len(rows))
+        rho = rank_corr(rows, then) if len(col) > n else rank_corr(u, track)
         voices.append({"column": name, "notes": len(set(track)), "changes_per_s": round(changes / seconds, 2),
                        "follows": None if rho is None else round(rho, 3)})
         pan = 0.5 if len(pitch) == 1 else 0.2 + 0.6 * k / (len(pitch) - 1)
@@ -202,12 +224,14 @@ def play(pitch, bright=None, hits=None, key="A minor pentatonic", low=45, octave
         for i, s in enumerate(voice(track, b, gain, phase=(k * 397) % 1024)):
             left[i] += s * gl
             right[i] += s * gr
-    plucks = 0
+    plucks = dropped = 0
     if hits:
         prev, wait = hits[0], -1
         for i, v in enumerate(hits[1:], 1):
             at = int(i * (n - 1) / (len(hits) - 1))
-            if v > prev and at > wait:
+            if v > prev and at <= wait:
+                dropped += 1
+            elif v > prev:
                 extra = array.array("f", bytes(4 * total))[:min(total - at * (RATE // CTRL), RATE)]
                 pluck(extra, 0, tracks[plucks % len(tracks)][at] + 12, 0.35)
                 for j, s in enumerate(extra):
@@ -227,12 +251,15 @@ def play(pitch, bright=None, hits=None, key="A minor pentatonic", low=45, octave
                 ch[i] *= TOP / top
     root, mode = parse_key(key)
     bad = ["%s: a note outside the key" % v["column"] for v, t in zip(voices, tracks) if any((x - root) % 12 not in MODES[mode] for x in t)]
-    bad += ["%s: pitch does not follow the column (%.2f)" % (v["column"], v["follows"]) for v in voices if v["follows"] is not None and v["follows"] < 0.9]
-    bad += ["%s: never changes note" % v["column"] for v in voices if v["follows"] is None]
+    bad += ["%s: pitch does not follow the column, %d%% of its rows are off by more than a step" % (v["column"], round(100 * o))
+            for v, o in zip(voices, astray) if o > 0.1]
+    notes_ = ["%s: never changes note" % v["column"] for v in voices if v["follows"] is None]
+    notes_ += ["%s: %d rows a second, averaged to %d" % (name, len(col) / seconds, CTRL) for name, col in pitch if len(col) > n]
+    notes_ += ["%d events closer than 50 ms to the one before have no pluck of their own" % dropped] if dropped else []
     bad += ["%s: %.1f note changes a second, a blur; smooth the column or raise --seconds" % (v["column"], v["changes_per_s"])
             for v in voices if v["changes_per_s"] > BUSY]
     return left, right, {"key": key, "from_note": notes[0], "to_note": notes[-1], "range": [lo, hi], "voices": voices,
-                         "plucks": plucks, "seconds": round(total / RATE, 2), "peak": round(min(top, TOP), 3), "problems": bad}
+                         "plucks": plucks, "seconds": round(total / RATE, 2), "peak": round(min(top, TOP), 3), "problems": bad, "remarks": notes_}
 
 
 def write_wav(path, left, right):
@@ -241,7 +268,7 @@ def write_wav(path, left, right):
     pcm[1::2] = array.array("h", (int(max(-1, min(1, v)) * 32767) for v in right))
     if sys.byteorder == "big":
         pcm.byteswap()
-    with wave.open(path, "wb") as w:
+    with open(path, "wb") as f, wave.open(f, "wb") as w:
         w.setnchannels(2)
         w.setsampwidth(2)
         w.setframerate(RATE)
@@ -290,7 +317,7 @@ def main(argv=None):
             s.add_argument("file")
             s.add_argument("--pitch", required=True, help="columns, one voice each, comma-separated")
             s.add_argument("--bright", help="column that opens the filter")
-            s.add_argument("--hit", help="column that plucks a note when it goes up")
+            s.add_argument("--hit", help="column that plucks a note when it goes up, 20 a second at most")
             s.add_argument("--time", help="column with the time of each row")
             s.add_argument("--each", action="store_true", help="scale each pitch column by its own range")
             s.add_argument("--range", help="lowest,highest value for the pitch columns, to compare runs")
@@ -307,6 +334,9 @@ def main(argv=None):
     try:
         if not 1 <= a.seconds <= 600 or not 1 <= a.octaves <= 6 or not 21 <= a.low <= 108 - 12 * a.octaves:
             raise ValueError("--seconds 1 to 600, --octaves 1 to 6, --low from 21, top note at most 108")
+        used = os.path.realpath(a.file if a.cmd == "map" else a.csv or "")
+        if os.path.normcase(used) == os.path.normcase(os.path.realpath(a.out)):
+            raise ValueError("--out would overwrite the numbers in %s" % a.out)
         span = None
         if a.cmd == "demo":
             if not 1 <= a.voices <= 16:
@@ -320,7 +350,7 @@ def main(argv=None):
                     w.writerow(data)
                     w.writerows(zip(*data.values()))
         else:
-            data = read_csv(a.file, a.time)
+            data = read_csv(a.file, a.time, (a.hit,))
             names = [c.strip() for c in a.pitch.split(",") if c.strip()]
             if not 1 <= len(names) <= 16:
                 raise ValueError("--pitch takes 1 to 16 columns")
@@ -329,8 +359,10 @@ def main(argv=None):
             if a.range:
                 lo, _, hi = a.range.partition(",")
                 span = (float(lo), float(hi))
-                if not span[0] < span[1]:
+                if not -math.inf < span[0] < span[1] < math.inf:
                     raise ValueError("--range is lowest,highest")
+                if each:
+                    raise ValueError("--each and --range exclude each other")
         left, right, report = play(pitch, bright, hits, a.key, a.low, a.octaves, a.seconds, each, span)
         write_wav(a.out, left, right)
     except (ValueError, OSError, csv.Error) as e:

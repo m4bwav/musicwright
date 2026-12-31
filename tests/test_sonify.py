@@ -1,4 +1,5 @@
 """Tests for sonify.py. Run: python tests/test_sonify.py (standard library, no ffmpeg)."""
+# harvestwright: bsky-sim-synth https://bsky.app/profile/badpantssituation.bsky.social/post/3mekodhqfr22v tier - 2026-12-31
 import array, io, json, math, os, pathlib, sys, tempfile, unittest, wave
 from contextlib import redirect_stdout
 
@@ -69,8 +70,41 @@ class Sonify(unittest.TestCase):
         self.assertEqual(so.to_steps([0, 0.5, 1], 11), [0, 5, 10])
 
     def test_problems_are_named(self):
-        rep = so.play([("still", [3, 3, 3]), ("wild", [0, 1] * 60)], seconds=2)[2]["problems"]
-        self.assertTrue(any("never changes" in p for p in rep) and any("a blur" in p for p in rep), rep)
+        rep = so.play([("still", [3, 3, 3]), ("wild", [0, 1] * 60)], seconds=2)[2]
+        self.assertTrue(any("never changes" in p for p in rep["remarks"]) and any("a blur" in p for p in rep["problems"]), rep)
+
+    def test_more_rows_than_control_steps(self):
+        fast = so.play([("alt", [i % 2 for i in range(2001)])], seconds=3)[2]
+        self.assertTrue(any("does not follow" in p for p in fast["problems"]), fast)
+        self.assertLess(fast["voices"][0]["follows"] or 0, 0.5)
+        smooth = so.play([("s", [math.sin(i / 600.0) for i in range(2001)])], octaves=1, seconds=3)[2]
+        self.assertEqual(smooth["problems"], [])
+        self.assertTrue(any("averaged" in p for p in smooth["remarks"]), smooth)
+
+    def test_a_voice_that_hardly_moves_is_no_problem(self):
+        for seed in (3, 11):
+            data = so.blobs(6, seed, 20)
+            rep = so.play([(k, v) for k, v in data.items() if k[0] == "y"], seconds=20, span=(0.0, 1.0))[2]
+            self.assertEqual(rep["problems"], [])
+
+    def test_one_event_one_pluck(self):
+        with tempfile.TemporaryDirectory() as d:
+            p, wav = os.path.join(d, "t.csv"), os.path.join(d, "t.wav")
+            pathlib.Path(p).write_text("t,v,h\n0,0,0\n1,4,0\n1.5,2,0\n6,9,1\n7,3,1\n7.5,4,1\n9,5,1\n", encoding="utf-8")
+            code, rep = self.run_cli("map", p, "--pitch", "v", "--hit", "h", "--time", "t", "--seconds", "3", "--out", wav)
+            self.assertEqual((code, rep["plucks"]), (0, 1))
+        rep = so.play([("x", [0, 1, 2])], hits=list(range(200)), seconds=2)[2]
+        self.assertTrue(rep["plucks"] < 199 and rep["plucks"] + int(rep["remarks"][-1].split()[0]) == 199, rep)
+
+    def test_input_is_never_overwritten(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = os.path.join(d, "k.csv")
+            pathlib.Path(p).write_text("v\n1\n2\n", encoding="utf-8")
+            self.assertEqual(self.run_cli("map", p, "--pitch", "v", "--out", p)[0], 1)
+            self.assertEqual(pathlib.Path(p).read_text(encoding="utf-8"), "v\n1\n2\n")
+            pathlib.Path(p).write_text("v\n1,5\n2,5\n", encoding="utf-8")
+            code, rep = self.run_cli("map", p, "--pitch", "v", "--out", os.path.join(d, "k.wav"))
+            self.assertIn("decimal comma", rep["error"])
 
     def test_cli(self):
         with tempfile.TemporaryDirectory() as d:
@@ -83,7 +117,8 @@ class Sonify(unittest.TestCase):
                                        "--range", "0,1", "--seconds", "2", "--out", wav)
             self.assertEqual((code, again["voices"]), (0, rep["voices"]))
             for args in (["map", data, "--pitch", "nope"], ["map", "no.csv", "--pitch", "y1"], ["demo", "--voices", "0"],
-                         ["demo", "--seconds", "nan"], ["map", data, "--pitch", "y1", "--range", "1,1"], ["demo", "--key", "Q"]):
+                         ["demo", "--seconds", "nan"], ["map", data, "--pitch", "y1", "--range", "1,1"], ["map", data, "--pitch", "y1", "--range", "0,inf"],
+                         ["map", data, "--pitch", "y1", "--range", "0,1", "--each"], ["demo", "--key", "Q"]):
                 code, rep = self.run_cli(*args, "--out", wav)
                 self.assertEqual((code, rep["ok"]), (1, False), args)
             code, rep = self.run_cli("demo", "--seconds", "1", "--out", os.path.join(d, "no", "a.wav"))
