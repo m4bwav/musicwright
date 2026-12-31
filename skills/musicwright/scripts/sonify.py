@@ -66,7 +66,10 @@ def read_csv(path, time=None, counters=()):
         ts = pick(out, time)
         if any(b <= a for a, b in zip(ts, ts[1:])):
             raise ValueError("--time column %r must rise from row to row" % time)
-        n = max(2, min(20000, 1 + int(round((ts[-1] - ts[0]) / min(b - a for a, b in zip(ts, ts[1:]))))))
+        n = max(2, 1 + int(round((ts[-1] - ts[0]) / min(b - a for a, b in zip(ts, ts[1:])))))
+        if n > 1000000:
+            raise ValueError("--time column %r has rows %d times closer together than the whole is long; cut the file into parts "
+                             "or leave --time out for evenly spaced rows" % (time, n - 1))
         grid = [ts[0] + (ts[-1] - ts[0]) * i / (n - 1) for i in range(n)]
         out = {k: [(held if k in counters else at_time)(ts, v, t) for t in grid] for k, v in out.items() if k != time}
     return out
@@ -254,7 +257,7 @@ def play(pitch, bright=None, hits=None, key="A minor pentatonic", low=45, octave
     bad += ["%s: pitch does not follow the column, %d%% of its rows are off by more than a step" % (v["column"], round(100 * o))
             for v, o in zip(voices, astray) if o > 0.1]
     notes_ = ["%s: never changes note" % v["column"] for v in voices if v["follows"] is None]
-    notes_ += ["%s: %d rows a second, averaged to %d" % (name, len(col) / seconds, CTRL) for name, col in pitch if len(col) > n]
+    notes_ += ["%s: %d steps a second, averaged to %d" % (name, len(col) / seconds, CTRL) for name, col in pitch if len(col) > n]
     notes_ += ["%d events closer than 50 ms to the one before have no pluck of their own" % dropped] if dropped else []
     bad += ["%s: %.1f note changes a second, a blur; smooth the column or raise --seconds" % (v["column"], v["changes_per_s"])
             for v in voices if v["changes_per_s"] > BUSY]
@@ -334,8 +337,9 @@ def main(argv=None):
     try:
         if not 1 <= a.seconds <= 600 or not 1 <= a.octaves <= 6 or not 21 <= a.low <= 108 - 12 * a.octaves:
             raise ValueError("--seconds 1 to 600, --octaves 1 to 6, --low from 21, top note at most 108")
-        used = os.path.realpath(a.file if a.cmd == "map" else a.csv or "")
-        if os.path.normcase(used) == os.path.normcase(os.path.realpath(a.out)):
+        used = a.file if a.cmd == "map" else a.csv or ""
+        if os.path.normcase(os.path.realpath(used)) == os.path.normcase(os.path.realpath(a.out)) or (
+                os.path.exists(used) and os.path.exists(a.out) and os.path.samefile(used, a.out)):
             raise ValueError("--out would overwrite the numbers in %s" % a.out)
         span = None
         if a.cmd == "demo":

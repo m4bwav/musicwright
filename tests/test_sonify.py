@@ -96,6 +96,17 @@ class Sonify(unittest.TestCase):
         rep = so.play([("x", [0, 1, 2])], hits=list(range(200)), seconds=2)[2]
         self.assertTrue(rep["plucks"] < 199 and rep["plucks"] + int(rep["remarks"][-1].split()[0]) == 199, rep)
 
+    def test_a_burst_in_a_long_span_is_kept(self):
+        with tempfile.TemporaryDirectory() as d:
+            p, wav = os.path.join(d, "s.csv"), os.path.join(d, "s.wav")
+            pathlib.Path(p).write_text("t,v,h\n0,0,0\n1,0,0\n1.001,9,1\n1.002,0,0\n100,1,0\n", encoding="utf-8")
+            code, rep = self.run_cli("map", p, "--pitch", "v", "--hit", "h", "--time", "t", "--seconds", "3", "--out", wav)
+            self.assertEqual((code, rep["plucks"], rep["range"]), (0, 1, [0.0, 9.0]))
+            pathlib.Path(p).write_text("t,v\n0,0\n0.0001,1\n1000,2\n", encoding="utf-8")
+            code, rep = self.run_cli("map", p, "--pitch", "v", "--time", "t", "--out", wav)
+            self.assertEqual((code, rep["ok"]), (1, False))
+            self.assertIn("closer together", rep["error"])
+
     def test_input_is_never_overwritten(self):
         with tempfile.TemporaryDirectory() as d:
             p = os.path.join(d, "k.csv")
