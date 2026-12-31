@@ -87,6 +87,7 @@ python mw.py join m1.flac m2.flac m3.flac --lengths 24,10,12 --xfade 2 --out sco
 python mw.py duck score.wav --under cut.mp4 --out cut_scored.mp4
 python mw.py render riff.txt --bpm 100 --out riff.wav        # ASCII tab, ABC, MusicXML or MIDI to audio
 python mw.py render song.json --mp4 song.mp4 --twice       # procwright chords/melody JSON; MP4 lights each part
+python sonify.py map run.csv --pitch a,b --bright c --hit d --out run.wav   # numbers play a synth, in one key
 python mw.py transcribe solo.flac --out solo.mid --to abc,musicxml --lowest C4 --highest A5
 python mw.py pulse solo.flac                                 # is there a beat to put percussion on?
 ```

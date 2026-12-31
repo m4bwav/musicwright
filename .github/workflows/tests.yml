@@ -54,6 +54,8 @@ jobs:
         run: python tests/test_promptlint.py
       - name: ComfyUI round trip
         run: python tests/test_comfy_queue.py
+      - name: data as music
+        run: python tests/test_sonify.py
       - name: mw.py tests
         env:
           MUSICWRIGHT_REQUIRE_FFMPEG: "1"

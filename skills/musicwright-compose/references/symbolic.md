@@ -97,3 +97,23 @@ timeouts. Anthropic's own Ableton connector only answers from documentation; it 
 3. musictheory.net, Open Music Theory, MIT OCW 21M.051 for depth.
 4. Cambridge-MT free multitracks for mixing practice.
 5. Wwise and FMOD free courses when a game outgrows the engine's own mixer.
+
+## Numbers as music
+
+`python <musicwright>/scripts/sonify.py map run.csv --pitch y1,y2 --bright crowding --hit collisions --out run.wav`
+turns columns that change over time into a chord of voices; `sonify.py demo --out demo.wav --csv blobs.csv` does it
+with a small simulation of its own. The idea is
+[@badpantssituation's](https://bsky.app/profile/badpantssituation.bsky.social/post/3mekodhqfr22v): drifting blobs
+play 14 voices tuned to one harmony, position sets the pitch, how close they are opens the filter.
+
+- **Pitch from the value that matters most**, low value low note, on the steps of one key. Mapped straight to
+  frequency, voices drift through every note between and clash; a pentatonic key lets any of them sound together.
+- **Hold a note until the value has clearly left it.** Without that, a value resting on a border trills.
+- **Brightness from a second value** (density, danger, speed). It is heard at once and does not disturb the harmony.
+- **Events as plucks**, an octave above a voice, so that they stay in the chord.
+- **One range for all voices** (the default), so that higher means more across columns; `--each` when units differ,
+  `--range 0,100` to compare two runs by ear.
+- Above about 8 note changes a second a voice blurs; the report says so. Smooth the column or raise `--seconds`.
+
+In a live game do the same with the engine's own synth or with stems: state to a step of the key every beat, one
+number to a low-pass filter, events to short notes from the current chord ([musicwright-game](../../musicwright-game/SKILL.md)).

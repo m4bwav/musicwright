@@ -1,6 +1,6 @@
 ---
 name: musicwright-compose
-description: "Use for the notes and the musical thinking behind a piece: keys, modes and scales by mood, chord progressions, tempo by genre, song form, motifs, instrument ranges, the vocabulary music models respond to, describing a reference without naming the artist; and notation: write MIDI, ABC, MusicXML or tabs, play notation, a tab or procwright JSON as audio or MP4 (mw.py render), convert between them (notate), transcribe a recording to notes or tab (transcribe). Use on 'what key sounds heroic', 'chords for a sad cue', 'play this tab', 'turn this ABC into audio', 'write down the melody in this recording'. Captions to audio are musicwright-generate. Also 'refresh musicwright-compose'."
+description: "Use for the notes and the musical thinking behind a piece: keys, modes and scales by mood, chord progressions, tempo by genre, song form, motifs, instrument ranges, the vocabulary music models respond to, describing a reference without naming the artist; and notation: write MIDI, ABC, MusicXML or tabs, play notation, a tab or procwright JSON as audio or MP4 (mw.py render), convert between them (notate), transcribe a recording to notes or tab (transcribe). Use on 'what key sounds heroic', 'chords for a sad cue', 'make this data sing', 'turn this ABC into audio', 'write down the melody in this recording'. Captions to audio are musicwright-generate. Also 'refresh musicwright-compose'."
 ---
 
 # musicwright-compose
@@ -48,6 +48,7 @@ Choose the lightest format that does the job ([references/symbolic.md](reference
 | a MIDI file for a DAW or game | ABC rendered to MIDI by mw.py, or mido | `mw.py render` writes the .mid beside the audio |
 | a printable score | MusicXML (`mw.py notate tune.abc --out tune.musicxml`) or LilyPond | MuseScore or LilyPond to PDF/PNG, then look at the page |
 | seeded chords, melody or drums from procwright | its `pcg.py chords\|melody\|rhythm` JSON | `mw.py render song.json --mp4 song.mp4 --twice`; `mw.py spread` over several seeds |
+| data, a simulation or a game's state as sound | CSV, one column a voice | `sonify.py map run.csv --pitch a,b --bright c --hit d --key "D dorian" --out run.wav`: value to a step of the key, a second value to the filter, a rising count to plucks ([references/symbolic.md](references/symbolic.md#numbers-as-music)) |
 | a looping pattern | Strudel or Sonic Pi code | a strudel.cc share link; the user presses play |
 | the user's own DAW | a DAW MCP server (Ableton, REAPER, Logic) | read back the project after every write |
 

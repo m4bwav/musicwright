@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.4.0 (2026-12-31)
+
+- New `sonify.py`: columns of numbers play a synth. `map run.csv --pitch a,b --bright c --hit d` gives one voice per column on the steps of a key, a filter that follows a second value and a plucked note for each event; `demo` does it with a small simulation of drifting blobs. The report checks that every note is in the key and that pitch follows the data.
+
 ## 0.3.1 (2026-12-26)
 
 - The notes in two of the ComfyUI workflows were wrong or silent on a trap. "Take one instrument out": only the track_name in the text node counts, and a part that the song lacks comes out nearly silent. "Redo a part of a song": a start or end past the end of the song gives the song back unchanged, with no message. Copy `comfy_nodes/musicwright_nodes` again to get them.
