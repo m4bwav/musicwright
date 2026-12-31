@@ -5,6 +5,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20261231-1 · 2026-12-31 · Numbers as music: `sonify.py` (0.4.0)
+- because: nothing here turned data, a simulation or a game's state into sound. Method: https://bsky.app/profile/badpantssituation.bsky.social/post/3mekodhqfr22v (one sentence, no code), written fresh.
+- files: SKILL.md (description, Step 3 table), references/symbolic.md (Numbers as music), ../musicwright/scripts/sonify.py, ../../tests/test_sonify.py
+- The test tracks the pitch in the rendered sound and compares it with the data. No listener has judged how it sounds.
+
 ### C-20261221-1 · 2026-12-21 · FluidSynth floor, two licences corrected, Strudel's AI policy
 because: R-20261221-1, R-20261221-2, R-20261221-3
 files: references/notation.md (Play notation or tabs, Transcribe a recording), references/symbolic.md (Formats and libraries, Models that write notes, DAW and notation bridges), RESEARCH.md (Open questions, Search plan; one duplicate entry ID renumbered to R-20261120-2), and references/tools.md of the musicwright skill
