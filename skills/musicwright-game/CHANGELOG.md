@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20270101-1 · 2027-01-01 · A tune the player performs grows into a song: `mw.py carry` (0.5.0)
+- because: user request, R-20270101-1
+- files: SKILL.md (description, Step 1, References), references/played-melody.md (new), evals/evals.json (trigger-6)
+- New technique and command. In the description 'played notes become a song' took the place of the quoted 'intro then loop', 'why does my loop click' moved to the front, and "basics" and "Game Boy" went to make room. A draft without "or beat chart" failed trigger-3, so that stayed (T-20270101-1, L-003).
+
 ### C-20261223-2 · 2026-12-23 · Middleware facts, disclosure of delivered music, chiptune as notes
 - because: R-20261223-3, R-20261223-4, R-20261223-5
 - files: references/adaptive.md (Middleware terms, Disclosure), references/interactive.md (Retro and NES chiptune), references/chiptune.md (opening, Commodore 64), SKILL.md (description, Step 5), evals/evals.json (trigger-5)

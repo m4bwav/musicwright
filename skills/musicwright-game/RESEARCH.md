@@ -12,6 +12,7 @@ Topic: Game music: seamless loops, intro plus loop, layers, Unity import and sch
 - Adaptive music: horizontal re-sequencing, vertical layering, stingers, one intensity parameter (R-219); FMOD's Indie licence is free for small developers (R-20261223-3).
 - Long-session games fight fatigue: 2-4 min loops with variation, room for SFX, silence between fights (R-220).
 - Steam's Content Survey covers AI-made sound that ships with a game (R-094); check what others deliver (R-20261223-4).
+- A tune the player performs keeps to a few notes; the answer and the song that follow do not (R-20270101-1).
 - Music for a real chip is written as notes, not generated as sound (R-20261223-5).
 
 ## Open questions
@@ -50,6 +51,11 @@ Best sources: Unity manual and issue tracker, middleware docs and courses, Steam
 ## Findings log
 
 Newest first. `Track` is subject, tooling, practice, or testing.
+
+### R-20270101-1 · 2027-01-01 · Practice: player-performed tunes that set off an effect and become a song
+- Finding: in the best-known example the player has five notes (a minor sixth chord and its octave). Tunes are 5 to 8 notes long; six of the twelve are a three-note cell played twice. The five-note limit holds only for the part the player performs. The game then answers with a free phrase, and the song is either orchestrated at once or heard elsewhere as background music. Rising openings get falling answers and the reverse. Pieces that loop end on an open chord; pieces that mark an event stop on a major chord. One of them brings the tune back at half speed in the strings. Two song guides agree note for note on the twelve tunes, and one reports that a player's own tune is refused when it holds one of them, which is the clash sfxwright's `melody --check` looks for.
+- Sources: https://danbruno.net/writing/ocarina/ ; https://zeldauniverse.net/features/the-brilliance-of-koji-kondos-sound-design-in-ocarina-of-time/ ; https://playocarina.com/songs/ocarina-of-time/ ; https://gamertagmythras.com/blog/zelda-ocarina-of-time/ocarina-of-time-songs-guide
+- Not found: how the original times the hand-over from tune to orchestra, or how its effects are tuned. The timing in `carry` is ours.
 
 ### R-20261223-7 · 2026-12-23 · Tooling: nothing to adopt
 - Finding: the MCP registry (music, soundtrack), new game-audio skills on GitHub and Hacker News since 2026-11-20: nothing that does more than this unit. Unity 6.6 and 6.7 add an AudioClip that a script can generate, seekable generators and scriptable effects; none concerns loop points. The models this search turned up are in musicwright-generate's pages already. Reddit's feeds answered 404, so forum practice there was not read.

@@ -1,5 +1,9 @@
 # Handoff
 
+## `mw.py carry`, 0.5.0 (2027-01-01)
+
+[Log](log/2027-01-01-120000-carry.md). Waiting on a listener: six demos, 3 to 12 notes on six instruments. Next: fix what the listener hears first (the effect, the hand-over or the arrangement), then a wiki page with players; the triggers for a clicking loop and for NES channels fire about half the time or less (T-20270101-1 in musicwright-game).
+
 Listening sets and check folders named on this page (`hw-checks`, `menu-loops`, `blind-pairs-nov7` and so on) are folders of the owner's music work folder, outside this repository.
 
 ## Game and score units refreshed (2026-12-23)

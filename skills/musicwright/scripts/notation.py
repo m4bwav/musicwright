@@ -407,7 +407,7 @@ def parse_mws(text):
     num, den = 4, 4
     default_prog = 0
     for line_no, raw in enumerate(text.splitlines(), 1):
-        line = raw.split("#", 1)[0].strip()
+        line = re.split(r"(?:^|\s)#", raw, maxsplit=1)[0].strip()  # a comment starts a word; the # of F#4 does not
         if not line:
             continue
         m = MWS_KEY.match(line)
