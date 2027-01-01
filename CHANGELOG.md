@@ -2,6 +2,11 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.5.0 (2027-01-01)
+
+- New `mw.py carry`: a tune of 3 to 16 notes that a player performs in a game becomes the piece it opens. It harmonises the tune, answers it with a free phrase, and writes a first pass, a loop, a lead-in that swells under the sound effect, a score to edit and the times for the engine. Reads the `.melody.json` of sfxwright 0.37.0, or takes the notes with `--play`.
+- Fixed: a sharp in a `.mws` score (`F#4`) was read as the start of a comment, so `mw.py arrange --chords "F#m D"` failed with "cannot read pitch 'F'". A `#` now starts a comment only at the start of a word.
+
 ## 0.4.0 (2026-12-31)
 
 - New `sonify.py`: columns of numbers play a synth. `map run.csv --pitch a,b --bright c --hit d` gives one voice per column on the steps of a key, a filter that follows a second value and a plucked note for each event; `demo` does it with a small simulation of drifting blobs. The report checks that every note is in the key and that pitch follows the data.

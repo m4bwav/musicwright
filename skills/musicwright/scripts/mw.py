@@ -65,7 +65,7 @@ import comfy_queue as cq  # noqa: E402  (same folder; stdlib only)
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.4.0"
+VERSION = "0.5.0"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -2439,6 +2439,114 @@ def cmd_arrange(a):
             "next": "edit the parts by hand (a stock first draft), then mw.py render %s --out sketch.wav" % dst.name}
 
 
+def cmd_carry(a):
+    """A short played melody -> the piece it opens: an enter pass, a loop that joins itself, a lead-in under the sound effect."""
+    import carry
+    if bool(a.melody) == bool(a.play):
+        raise MwError("give a .melody.json file, or --play 'A4:1 D4:2 ...' with --tonic, --mode and --bpm")
+    try:
+        if a.melody:
+            mel = carry.read_melody(need_file(a.melody))
+            name, home = Path(a.melody).name.replace(".melody.json", ""), Path(a.melody).resolve().parent
+        else:
+            mel = {"notes": carry.parse_play(a.play), "tonic": notation.parse_pitch_name(a.tonic), "mode": a.mode, "bpm": a.bpm, "meter": a.meter,
+                   "instrument": a.instrument, "bloom_bars": 1, "files": {}, "bleed_s": None}
+            name, home = "played", None
+        if not 30 <= mel["bpm"] <= 300:
+            raise MwError("the tempo must lie between 30 and 300 bpm")
+        name = a.name or name
+        piece = carry.compose(mel, a.seed, a.sections, a.shape, a.title or "")
+        score = notation.parse_mws(piece["mws"])
+    except notation.NotationError as e:
+        raise MwError(str(e))
+    folder = Path(a.out)
+    mws = out_file(folder / (name + "_song.mws"))
+    write_lf(mws, piece["mws"])
+    read = carry.checks(score, piece, mel)
+    bar_s = mel["meter"] * 60.0 / mel["bpm"]
+    music_at = (piece["trigger_bars"] + mel["bloom_bars"]) * bar_s
+    res = {"ok": True, "score": str(mws.resolve()), "bars": piece["bars"], "section_bars": piece["section_bars"], "chords": piece["chords"],
+           "checks": read, "warnings": []}
+    if piece["off_mode"]:
+        res["warnings"].append("played notes outside the mode: %s; the harmony cannot hold them" % ", ".join(piece["off_mode"]))
+    if a.check:
+        res["next"] = "read the .mws, edit it if you like, then run carry again without --check"
+        return res
+    tmpd = Path(tempfile.mkdtemp(prefix="mw_carry_"))
+    try:
+        def play(text, wav):
+            src = tmpd / (wav + ".mws")
+            write_lf(src, text)
+            r = main_result(["render", str(src), "--out", str(tmpd / (wav + ".wav")), "--synth", a.synth] + (["--sf2", a.sf2] if a.sf2 else []))
+            res["synth"] = r["synth"]
+            res["warnings"] += [w for w in r["warnings"] if w not in res["warnings"]]
+            return tmpd / (wav + ".wav")
+        # Two passes in one render: the second starts while the first still rings, so its start holds the ring of its end.
+        loops = a.shape == "loop"
+        body = re.sub(r"(?m)^(part [^:]+: )(.*)$", r"\1\2 \2", piece["mws"]) if loops else piece["mws"]
+        raw, lead = play(body, "song"), play(piece["leadin_mws"], "leadin")
+        secs = piece["seconds"]
+        gain = a.lufs - (measure_file(raw)["lufs_i"] or a.lufs)
+        files = {}
+
+        def cut(src, part, start, end, extra=""):
+            dst = out_file(folder / ("%s_%s.wav" % (name, part)))
+            n0, n1 = round(start * 48000), round(end * 48000)
+            ffmpeg(["-y", "-i", str(src), "-af", "atrim=start_sample=%d:end_sample=%d,asetpts=PTS-STARTPTS,volume=%.3fdB%s" % (n0, n1, gain, extra),
+                    "-ar", "48000", "-c:a", "pcm_s24le", str(dst)])
+            files[part] = dst
+        if loops:
+            cut(raw, "enter", 0, secs)
+            # The passes share their notes, not their waveform, so the last 30 ms cross into what stands before the loop's first sample.
+            n, lap, dst = round(secs * 48000), 1440, out_file(folder / (name + "_loop.wav"))
+            ffmpeg(["-y", "-i", str(raw), "-filter_complex",
+                    "[0:a]asplit[x][y];[x]atrim=start_sample=%d:end_sample=%d,asetpts=PTS-STARTPTS[a];[y]atrim=start_sample=%d:end_sample=%d,asetpts=PTS-STARTPTS[b];"
+                    "[a][b]acrossfade=ns=%d:c1=tri:c2=tri,volume=%.3fdB" % (n, 2 * n, n - lap, n, lap, gain), "-ar", "48000", "-c:a", "pcm_s24le", str(dst)])
+            files["loop"] = dst
+        else:
+            cut(raw, "song", 0, probe(raw)["duration_s"])
+        bloom_s = mel["bloom_bars"] * bar_s
+        cut(lead, "leadin", 0, bloom_s + bar_s, ",afade=t=in:d=%.3f:curve=qsin,afade=t=out:st=%.3f:d=%.3f" % (bloom_s, bloom_s, bar_s))
+        hand = {"format": "played-melody-handoff", "version": 1, "bpm": mel["bpm"], "meter": [mel["meter"], 4], "from": "the end of the last played note's bar",
+                "bloom_at_s": 0.0, "leadin_at_s": 0.0, "music_at_s": round(bloom_s, 4), "loop_s": round(secs, 4) if loops else None,
+                "bleed_s": mel["bleed_s"], "section_s": round(piece["section_bars"] * bar_s, 4), "files": {k: v.name for k, v in files.items()}}
+        sfx = {k: home / v for k, v in mel["files"].items() if k in ("trigger", "bloom")} if home else {}
+        gone = [str(v) for v in sfx.values() if not v.exists()]
+        if gone:
+            res["warnings"].append("not found, so no demo: " + ", ".join(gone))
+        elif len(sfx) == 2:  # the whole moment in one file, to listen to
+            demo = out_file(folder / (name + "_demo.wav"))
+            places = [(sfx["trigger"], 0.0), (sfx["bloom"], music_at - bloom_s), (files["leadin"], music_at - bloom_s), (files["enter" if loops else "song"], music_at)]
+            if loops:
+                places.append((files["loop"], music_at + secs))
+            stop = music_at + (secs + min(secs, 2 * piece["section_bars"] * bar_s) if loops else probe(files["song"])["duration_s"])
+            graph, args = [], []
+            for i, (f, at) in enumerate(places):
+                args += ["-i", str(f)]
+                db = a.lufs + a.sfx_over - (measure_file(f)["lufs_i"] or a.lufs) if i < 2 else 0.0
+                graph.append("[%d:a]aresample=48000,aformat=channel_layouts=stereo,volume=%.3fdB,adelay=%dS:all=1[p%d]" % (i, db, round(at * 48000), i))
+            graph.append("".join("[p%d]" % i for i in range(len(places))) + "amix=inputs=%d:duration=longest:normalize=0,atrim=end=%.4f,afade=t=out:st=%.4f:d=3"
+                         % (len(places), stop, stop - 3))
+            loud = tmpd / "demo.wav"
+            ffmpeg(["-y"] + args + ["-filter_complex", ";".join(graph), "-ar", "48000", "-c:a", "pcm_f32le", str(loud)])
+            over = max(0.0, (measure_file(loud)["true_peak_dbtp"] or -99) + 1.0)
+            ffmpeg(["-y", "-i", str(loud), "-af", "volume=%.3fdB" % -over, "-c:a", "pcm_s24le", str(demo)])
+            files["demo"] = demo
+        js = out_file(folder / (name + ".handoff.json"))
+        write_lf(js, json.dumps(hand, indent=1) + "\n")
+    finally:
+        shutil.rmtree(tmpd, ignore_errors=True)
+    res.update({"files": {k: str(v.resolve()) for k, v in files.items()}, "handoff": str(js.resolve()), "music_at_s": hand["music_at_s"], "loop_s": hand["loop_s"],
+                "next": "listen to the demo; the score is a sketch to edit, or to hand to mw.py gen --task cover for a performed sound"})
+    return res
+
+
+def main_result(argv):
+    """Run another mw.py command in this process and hand back its result."""
+    a = build_parser().parse_args(argv)
+    return a.fn(a)
+
+
 def cmd_notate(a):
     score, kind = load_score(a, a.score)
     dst = out_file(a.out, a.score)
@@ -4388,6 +4496,27 @@ def build_parser():
     s.add_argument("--title")
     s.add_argument("--out", required=True, help="the .mws file to write")
     s.set_defaults(fn=cmd_arrange)
+
+    s = sub.add_parser("carry", help="a short played melody (3-16 notes) -> the piece it opens: enter pass, self-joining loop, lead-in under the sound effect")
+    s.add_argument("melody", nargs="?", help="a .melody.json file (sfxwright: sfx.py melody)")
+    s.add_argument("--play", help="the tune itself instead: pitch:beats, e.g. 'A4:1 E4 G4:2'")
+    s.add_argument("--tonic", default="D4", help="with --play")
+    s.add_argument("--mode", default="dorian", choices=["dorian", "major", "mixolydian", "minor", "phrygian", "lydian"], help="with --play")
+    s.add_argument("--bpm", type=float, default=96, help="with --play")
+    s.add_argument("--meter", type=int, default=4, choices=[3, 4], help="with --play: beats in a bar")
+    s.add_argument("--instrument", default="ocarina", choices=["ocarina", "flute", "panpipe", "horn", "harp", "musicbox", "crystal"], help="with --play")
+    s.add_argument("--shape", default="loop", choices=["loop", "stop"], help="loop = ends open and joins itself; stop = ends on the home major chord")
+    s.add_argument("--sections", type=int, default=4, choices=[1, 2, 3, 4, 5, 6, 7, 8], help="passes of the tune: plain, moving, full, thin, and round again")
+    s.add_argument("--seed", type=int, default=1, help="another answer phrase and other chords")
+    s.add_argument("--synth", choices=["auto", "fluidsynth", "builtin"], default="auto")
+    s.add_argument("--sf2", help="SoundFont for FluidSynth")
+    s.add_argument("--lufs", type=float, default=-18.0, help="level of the music")
+    s.add_argument("--sfx-over", type=float, default=2.0, dest="sfx_over", help="demo: dB the tune and its effect sit above the music")
+    s.add_argument("--name")
+    s.add_argument("--title")
+    s.add_argument("--check", action="store_true", help="write only the score and its readings, no audio")
+    s.add_argument("--out", required=True, help="folder")
+    s.set_defaults(fn=cmd_carry)
 
     s = sub.add_parser("notate", help="convert between notations: ABC, MusicXML, MIDI, ASCII tab")
     s.add_argument("score")

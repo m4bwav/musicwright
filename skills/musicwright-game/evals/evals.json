@@ -51,6 +51,15 @@
    ]
   },
   {
+   "id": "trigger-6",
+   "kind": "trigger",
+   "prompt": "When the player plays my six-note harp tune, the area's music should grow out of it. How do I build that?",
+   "runs": 3,
+   "expectations": [
+    "the musicwright-game skill is invoked"
+   ]
+  },
+  {
    "id": "decoy-1",
    "kind": "trigger",
    "decoy": true,

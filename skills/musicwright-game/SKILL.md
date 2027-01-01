@@ -1,6 +1,6 @@
 ---
 name: musicwright-game
-description: "Use for the game side of music: seamless loops (bar-exact length, seam check), intro then loop, WAV and OGG loop points, vertical layers and stems, stingers, cue lists (from a level plan or beat chart), menu, map, combat and boss conventions, fatigue in long sessions, chiptune for a real chip (NES, Game Boy, C64), Unity AudioClip import, PlayScheduled, FMOD and Wwise basics, Steam's AI disclosure. Runs mw.py loop and seam. Use on 'make this loop seamless', 'combat music with layers', 'import music into Unity', 'why does my loop click', 'intro then loop'. A new piece of game music from a brief starts at musicwright; generating audio is musicwright-generate. Also 'refresh musicwright-game'."
+description: "Use for the game side of music: seamless loops (bar-exact length, seam check), intro then loop, WAV and OGG loop points, vertical layers and stems, stingers, cue lists from a level plan, menu, map, combat and boss conventions, fatigue in long sessions, chiptune for a real chip (NES, Game Boy, C64), Unity AudioClip import, PlayScheduled, FMOD and Wwise basics, Steam's AI disclosure. Runs mw.py loop, seam, carry. Use on 'make this loop seamless', 'combat music with layers', 'import music into Unity', 'why does my loop click', 'a played tune becomes the song'. A new piece of game music from a brief starts at musicwright; generating audio is musicwright-generate. Also 'refresh musicwright-game'."
 ---
 
 # musicwright-game
@@ -22,6 +22,8 @@ effects, not tire the player, and import cleanly. Script: `<this folder>/../musi
   variation, several tracks per area, no hook every 20 s, a sparse 1-4 kHz range for SFX, and
   silence between fights. An action game does the reverse: a simpler track carries through a lull.
 - Long-session games should rest music between songs; check with `mw.py fatigue`.
+- The player performs a few notes on an instrument and they turn into a song: `mw.py carry`,
+  [references/played-melody.md](references/played-melody.md).
 - One main theme reused across menu, map, boss and victory (different tempo, mode, instruments)
   makes the set feel authored. Keep the motif's notes in the brief (musicwright-compose). Fragments
   as background figures and its chords with no melody tire less. A timbre that means one character
@@ -90,6 +92,7 @@ people deliver too, before it ships (adaptive.md "Disclosure").
 - [references/loops.md](references/loops.md): loop math, crossfade method, seam check, intro plus loop, loop points per engine, layers from stems.
 - [references/unity.md](references/unity.md): import settings, looping, loop points, Web builds, PlayScheduled stitching, mixer snapshots.
 - [references/adaptive.md](references/adaptive.md): cue list and lengths, game genres, loop types, cues from a level plan, horizontal and vertical techniques, FMOD and Wwise terms.
+- [references/played-melody.md](references/played-melody.md): a played tune, its effect and the song that grows out of it: rules, files, engine timing.
 - [references/interactive.md](references/interactive.md): choosing a technique, transitions, stinger kinds, layer design and fades, repetition, an implementation check.
 
 ## Maintenance

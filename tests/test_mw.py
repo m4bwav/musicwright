@@ -3742,5 +3742,78 @@ class ComfyTemplates(unittest.TestCase):
                         self.assertIn(v, nodes[k]["widgets_values"], f"{name}: node {k} {i}; run scripts/comfy_templates.py")
 
 
+class Carry(unittest.TestCase):
+    """A short played melody becomes the piece it opens."""
+    TUNES = {3: "B4:1 A4:1 D5:2", 4: "B4:1.5 A4:0.5 D5:1 F4:1", 6: "A4:1.5 F4:0.5 B4:2 A4:1.5 F4:0.5 B4:2",
+             8: "D5:1 D4:1 A4:1 B4:1 D5:1 D4:1 A4:1 D4:1", 12: "D4:1 B4:1 F4:2 D4:1 B4:1 F4:2 F4:1 B4:1 D4:2 D4:1 B4:1 F4:2"}
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="mw_carry_test_"))
+
+    def melody(self, **over):
+        notes = [{"midi": p, "beats": 1.0} for p in (69, 62, 65, 71)]
+        d = dict({"format": "played-melody", "version": 1, "tonic": "D4", "mode": "dorian", "bpm": 240, "meter": [4, 4], "notes": notes,
+                  "instrument": "harp", "bloom_bars": 1, "timing_s": {"bleed": 0.5}, "files": {"trigger": "t.wav", "bloom": "b.wav"}}, **over)
+        (self.dir / "a.melody.json").write_text(json.dumps(d), encoding="utf-8")
+        return self.dir / "a.melody.json"
+
+    def test_every_length_keeps_the_tune_and_stays_in_the_mode(self):
+        for count, tune in self.TUNES.items():
+            code, d = run("carry", "--play", tune, "--check", "--name", "n%d" % count, "--out", self.dir)
+            self.assertEqual(code, 0, d)
+            self.assertEqual(d["checks"]["notes_outside_mode"], [], count)
+            self.assertEqual(d["checks"]["too_long"], [], count)
+            self.assertTrue(d["checks"]["ends_open"], count)
+            self.assertEqual((d["bars"], len(d["chords"])), (d["section_bars"] * 4,) * 2)
+            lead = next(x for x in Path(d["score"]).read_text(encoding="utf-8").splitlines() if x.startswith("part lead"))
+            body = lead.split(": ", 1)[1].split()
+            want = [(p, float(b)) for p, b in (x.split(":") for x in tune.split())]
+            got = [(p, float(b)) for p, b in (x.split(":") for x in body)]
+            self.assertEqual(got[:count], want)
+            self.assertNotEqual(got[count][0], "-")  # the answer follows at once
+
+    def test_sharps_survive_the_score(self):
+        s = mw.notation.parse_mws("# a comment\nmelody: F#4:1 C#5:1 # the end\n")
+        self.assertEqual([n.pitch for n in s.tracks[0].notes], [66, 73])
+        code, d = run("arrange", "--parts", "pad", "--chords", "F#m D", "--bars", "2", "--out", self.dir / "s.mws")
+        self.assertEqual(code, 0, d)
+        code, d = run("carry", "--play", "F#4:1 D4:1 A4:1", "--mode", "lydian", "--meter", "3", "--check", "--out", self.dir)
+        self.assertEqual((code, d["checks"]["notes_outside_mode"]), (0, []), d)
+
+    def test_audio_handoff_and_demo(self):
+        src = self.melody()
+        lavfi("sine=frequency=440:duration=1", self.dir / "t.wav")
+        lavfi("sine=frequency=587:duration=1.5", self.dir / "b.wav")
+        code, d = run("carry", src, "--sections", "1", "--synth", "builtin", "--out", self.dir / "out")
+        self.assertEqual(code, 0, d)
+        h = json.loads(Path(d["handoff"]).read_text(encoding="utf-8"))
+        self.assertEqual((h["music_at_s"], h["loop_s"], h["bleed_s"]), (1.0, 4.0, 0.5))
+        for part in ("enter", "loop"):
+            self.assertAlmostEqual(wav_seconds(d["files"][part]), 4.0, places=3)
+        self.assertAlmostEqual(wav_seconds(d["files"]["demo"]), 1 + 1 + 4 + 4, places=2)  # tune, effect, first pass, one loop
+
+        def ends(path):
+            with wave.open(str(path), "rb") as w:
+                raw, size = w.readframes(w.getnframes()), w.getsampwidth()
+            return [int.from_bytes(x, "little", signed=True) / 2.0 ** (8 * size - 1) for x in (raw[:size], raw[-2 * size:-size])]
+        first, last = ends(d["files"]["loop"])
+        _, before = ends(d["files"]["enter"])  # the sample that stands before the loop's first one in the unbroken render
+        self.assertAlmostEqual(last, before, delta=0.002)
+
+    def test_a_missing_sound_is_said_and_stop_ends_at_home(self):
+        code, d = run("carry", self.melody(), "--sections", "1", "--shape", "stop", "--synth", "builtin", "--out", self.dir / "out")
+        self.assertEqual(code, 0, d)
+        self.assertIn("no demo", d["warnings"][-1])
+        self.assertEqual((d["chords"][-2:], d["loop_s"], sorted(d["files"])), (["D", "D"], None, ["leadin", "song"]))
+
+    def test_refusals(self):
+        self.assertFalse(run("carry", "--out", self.dir)[1]["ok"])
+        self.assertFalse(run("carry", "--play", "A4 B4", "--out", self.dir)[1]["ok"])
+        self.assertIn("version 1", run("carry", self.melody(version=2), "--out", self.dir)[1]["error"])
+        self.assertIn("field", run("carry", self.melody(bpm=None), "--out", self.dir)[1]["error"])
+        code, d = run("carry", "--play", "C#4 F4 A4", "--check", "--out", self.dir)
+        self.assertIn("C#4", d["warnings"][0])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=1)
