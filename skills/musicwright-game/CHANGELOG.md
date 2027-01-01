@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20270101-2 · 2027-01-01 · A seam's level jump is compared with the other bar lines: `seam --bars` (0.5.1)
+- because: musicwright:L-loop-fold-tail, missed once
+- files: SKILL.md (Step 3)
+- The comparison was a lesson to remember; now it is an option. Triggers unchanged.
+
 ### C-20270101-1 · 2027-01-01 · A tune the player performs grows into a song: `mw.py carry` (0.5.0)
 - because: user request, R-20270101-1
 - files: SKILL.md (description, Step 1, References), references/played-melody.md (new), evals/evals.json (trigger-6)

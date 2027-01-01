@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.5.1 (2027-01-01)
+
+- `mw.py seam --bars N` also reads the level change at every bar line inside the loop (`bar_lines`). A seam that changes no more than the others do is the piece's own downbeat, not a bad cut. The verdict itself is unchanged.
+
 ## 0.5.0 (2027-01-01)
 
 - New `mw.py carry`: a tune of 3 to 16 notes that a player performs in a game becomes the piece it opens. It harmonises the tune, answers it with a free phrase, and writes a first pass, a loop, a lead-in that swells under the sound effect, a score to edit and the times for the engine. Reads the `.melody.json` of sfxwright 0.37.0, or takes the notes with `--play`.

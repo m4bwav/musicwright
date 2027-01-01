@@ -52,7 +52,8 @@ ending", never "epic finale"), WAV or FLAC only.
   a WAV. `--start` must lie at least `--xfade` into the take. `mw.py master` and `edit` keep the points.
 - Read `seam`: "clean" is a ratio of 2 or less, a level jump under 3 dB and no silence at the join;
   `why` names what is wrong. "audible seam likely" means another start point, a longer crossfade, or
-  another take; "check by ear" on dry drums is often only the rest before the first hit.
+  another take; "check by ear" on dry drums is often only the rest before the first hit. For a level
+  jump alone, `seam --bars N` says whether the bar lines inside change as much.
 - The loop must also flow musically (the last bar leads back to the first chord). Only a person
   can judge that: ask them to play it three times through and listen at the seams.
 - Master after looping, to the `game-music` preset, so every track sits at one level (or, to keep
