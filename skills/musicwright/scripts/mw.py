@@ -65,7 +65,7 @@ import comfy_queue as cq  # noqa: E402  (same folder; stdlib only)
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.5.0"
+VERSION = "0.5.1"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -760,17 +760,8 @@ def silent_runs(L, rate, thr):
     return head * 1000 / rate, tail * 1000 / rate, float(inner)
 
 
-def seam_channel(L, rate):
-    """One channel's loop seam: the jump against the file's own sample-to-sample motion (~1 is inaudible, >5 clicks), the
-    level across the seam, and a silence at the seam that the music has nowhere else."""
-    steps = sorted(abs(L[i + 1] - L[i]) for i in range(0, len(L) - 1, max(1, len(L) // 200000)))
-    p99 = steps[int(len(steps) * 0.99)] or 1
-    jump = abs(L[0] - L[-1])
-    # 50 ms window levels over the half second each side, a robust line through each (Theil-Sen) read at the seam:
-    # a hit on the first beat is one outlier, and a swell running through the seam is music, not a jump
-    win = min(len(L) // 40, rate // 20) or 1
-    span = min(len(L) // 4, rate // 2)
-
+def level_change(before, after, win):
+    """dB from the end of `before` to the start of `after`, a robust line through the 50 ms window levels each side, and those levels."""
     def levels(seg):
         return [20 * math.log10(max(1.0, math.sqrt(sum(v * v for v in seg[i:i + win]) / win)))
                 for i in range(0, max(1, len(seg) - win + 1), win)]
@@ -781,8 +772,21 @@ def seam_channel(L, rate):
         b = slopes[len(slopes) // 2]
         a = sorted(db[i] - b * i for i in range(n))[n // 2]
         return min(max(a + b * x, min(db)), max(db))
-    head, tail = levels(L[:span]), levels(L[-span:])
-    level_jump_db = round(at(head, -0.5) - at(tail, len(tail) - 0.5), 2)
+    head, tail = levels(after), levels(before)
+    return round(at(head, -0.5) - at(tail, len(tail) - 0.5), 2), head, tail
+
+
+def seam_channel(L, rate):
+    """One channel's loop seam: the jump against the file's own sample-to-sample motion (~1 is inaudible, >5 clicks), the
+    level across the seam, and a silence at the seam that the music has nowhere else."""
+    steps = sorted(abs(L[i + 1] - L[i]) for i in range(0, len(L) - 1, max(1, len(L) // 200000)))
+    p99 = steps[int(len(steps) * 0.99)] or 1
+    jump = abs(L[0] - L[-1])
+    # 50 ms window levels over the half second each side, a robust line through each (Theil-Sen) read at the seam:
+    # a hit on the first beat is one outlier, and a swell running through the seam is music, not a jump
+    win = min(len(L) // 40, rate // 20) or 1
+    span = min(len(L) // 4, rate // 2)
+    level_jump_db, head, tail = level_change(L[-span:], L[:span], win)
     ratio = round(jump / p99, 2)
     grade = 0 if ratio <= 2 and abs(level_jump_db) < 3 else 1 if ratio <= 5 and abs(level_jump_db) < 6 else 2
     why = []
@@ -804,7 +808,7 @@ def seam_channel(L, rate):
             "gap_ms": round(gap, 1), "verdict": SEAM_VERDICTS[grade], "why": why, "sounds": beside > 6}
 
 
-def seam_score(path):
+def seam_score(path, bars=None):
     """The worst channel's seam (a jump on one side of a stereo loop is as audible as one on both). A channel with nothing in the
     half second either side counts only when every channel is silent there. A file with loop points is scored where its loop joins."""
     p = need_file(path)
@@ -840,6 +844,15 @@ def seam_score(path):
     worst = max(rows, key=lambda r: (SEAM_VERDICTS.index(r["verdict"]), r["ratio"], abs(r["level_jump_db"])))
     del worst["sounds"]
     res = {"file": str(p), **worst, "samples": len(chans[0]), "rate": rate}
+    if bars:  # the same reading at every bar line inside: a composed downbeat after a held note changes level too
+        L, n = chans[worst["channel"] - 1], len(chans[0])
+        span, win = min(n // bars // 2, rate // 2), min(n // 40, rate // 20) or 1
+        if span < 2 * win:
+            raise MwError(f"{bars} bars do not fit this file: a bar would last {n / bars / rate:.2f} s")
+        here = abs(level_change(L[-span:], L[:span], win)[0])
+        inside = sorted(abs(level_change(L[i - span:i], L[i:i + span], win)[0]) for i in (round(n * k / bars) for k in range(1, bars)))
+        res["bar_lines"] = {"seam_db": here, "inside": len(inside), "as_large_inside": sum(1 for v in inside if v >= here),
+                            "median_db": inside[len(inside) // 2], "largest_db": inside[-1]}
     if pts and pts != (0, n):
         res["loop_points"] = point_row(*pts, rate)
     if codec in ("mp3", "aac"):
@@ -888,7 +901,9 @@ def seam_chords(path, seconds=1.0):
 
 
 def cmd_seam(a):
-    rows = [seam_score(f) for f in a.files]
+    if a.bars is not None and a.bars < 2:
+        raise MwError("--bars takes 2 or more")
+    rows = [seam_score(f, a.bars) for f in a.files]
     if a.chords:
         for r in rows:
             r["chords"] = seam_chords(r["file"])
@@ -4315,6 +4330,7 @@ def build_parser():
     s = sub.add_parser("seam", help="score a loop seam")
     s.add_argument("files", nargs="+")
     s.add_argument("--chords", action="store_true", help="also compare the notes in the last and first second (uncalibrated)")
+    s.add_argument("--bars", type=int, help="bars in the loop: also read the level change at each bar line inside, to compare the seam with")
     s.set_defaults(fn=cmd_seam)
 
     s = sub.add_parser("diff", help="write what changed between two aligned versions as audio")

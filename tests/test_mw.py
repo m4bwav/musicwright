@@ -1790,6 +1790,25 @@ class Seam(unittest.TestCase):
 
 
 @NEEDS_FFMPEG
+class SeamBars(unittest.TestCase):
+    def test_a_level_jump_is_read_against_the_bar_lines_inside(self):
+        d = Path(tempfile.mkdtemp(prefix="mw_seambars_"))
+        # every bar fades by half, so each bar line, the seam too, steps up by 6 dB
+        lavfi("aevalsrc=exprs='0.5*sin(2*PI*220*t)*(1-0.5*mod(t,1))':d=4:s=44100", d / "same.wav")
+        # level all through, and only the last bar fades: the seam stands alone
+        lavfi("aevalsrc=exprs='0.5*sin(2*PI*220*t)*(1-0.5*max(0,t-3))':d=4:s=44100", d / "alone.wav")
+        code, r = run("seam", d / "same.wav", d / "alone.wav", "--bars", "4")
+        self.assertEqual(code, 0, r)
+        same, alone = (f["bar_lines"] for f in r["files"])
+        self.assertEqual((same["inside"], alone["inside"], alone["as_large_inside"]), (3, 3, 0))
+        self.assertAlmostEqual(same["median_db"], same["seam_db"], delta=0.5)
+        self.assertGreater(alone["seam_db"], 4)
+        self.assertLess(alone["largest_db"], 1)
+        self.assertNotIn("bar_lines", run("seam", d / "same.wav")[1]["files"][0])
+        self.assertFalse(run("seam", d / "same.wav", "--bars", "1")[1]["ok"])
+        self.assertFalse(run("seam", d / "same.wav", "--bars", "400")[1]["ok"])
+
+
 class Duck(unittest.TestCase):
     def test_music_drops_under_the_key(self):
         dst = TMP / "ducked.wav"

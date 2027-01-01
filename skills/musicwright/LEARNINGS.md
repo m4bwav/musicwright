@@ -75,8 +75,9 @@ Write an entry the moment a real signal happens: a user correction, the same err
 ### L-loop-fold-tail · 2026-11-12 · `render-from-notes-loops-by-folding-the-tail`
 - Trigger: `mw.py loop` crossfades a cut tail into the head; for pieces rendered from notes a circular render is exact. `mw.py seam` read "check by ear" on two such loops only for its level figure (0.5 and 5.0 dB), which was a composed downbeat after a held note.
 - Hypothesis: the seam's level change means little unless compared with the file's other bar lines (49 of 57 and 5 of 63 changed more).
-- Rule: for note-rendered loops render the bars plus a few seconds, add the ring-on after the last bar onto the first bars and any pickup onto the end, master three copies end to end and keep the middle; judge the seam's level change against the other bar lines.
-- Scope: skill · Status: active · helpful 0 · harmful 0 · last_confirmed 2026-11-12
+- Rule: for note-rendered loops render the bars plus a few seconds, add the ring-on after the last bar onto the first bars and any pickup onto the end, master three copies end to end and keep the middle; judge the seam's level change against the other bar lines with `mw.py seam --bars N`. Two passes of one render are not the same waveform (random plucks, chorus): a loop taken from the second pass needs its end crossed into what stands before its first sample, as `mw.py carry` does.
+- Evidence: 2027-01-01, `carry`: the last sample of a second pass missed the one it should continue from by 0.19 of full scale; 30 ms of crossfade brought it under 0.002. This entry was not read first, and the comparison was done again by hand, so it became an option.
+- Scope: skill · Status: active · helpful 0 · harmful 0 · last_confirmed 2027-01-01
 
 ### L-006 · 2026-10-25 · A workaround that changes the input must not feed the numbers it changes
 - Trigger: the 0.1.2 wiki run on static ffmpeg 7.0.2 found the padded retry reading a 3.5 s 44.1 kHz file at -9.1 LUFS against -8.9 unpadded on 9.0.1, and `duration_s` 4 for 3.5 s; the 0.1.2 retry test used a whole-second fixture, where padding adds nothing.
