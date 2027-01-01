@@ -1,6 +1,6 @@
 ---
 name: musicwright-game
-description: "Use for the game side of music: seamless loops (bar-exact length, seam check), intro then loop, WAV and OGG loop points, vertical layers and stems, stingers, cue lists from a level plan, menu, map, combat and boss conventions, fatigue in long sessions, chiptune for a real chip (NES, Game Boy, C64), Unity AudioClip import, PlayScheduled, FMOD and Wwise basics, Steam's AI disclosure. Runs mw.py loop, seam, carry. Use on 'make this loop seamless', 'combat music with layers', 'import music into Unity', 'why does my loop click', 'a played tune becomes the song'. A new piece of game music from a brief starts at musicwright; generating audio is musicwright-generate. Also 'refresh musicwright-game'."
+description: "Use for the game side of music: seamless loops (bar-exact length, seam check), intro then loop, WAV and OGG loop points, vertical layers and stems, stingers, cue lists (from a level plan or beat chart), menu, map, combat and boss conventions, fatigue in long sessions, chiptune for a real chip (NES, C64), Unity AudioClip import, PlayScheduled, FMOD and Wwise, Steam's AI disclosure. Runs mw.py loop, seam, carry. Use on 'why does my loop click', 'make this loop seamless', 'combat music with layers', 'import music into Unity', 'played notes become a song'. A new piece of game music from a brief starts at musicwright; generating audio is musicwright-generate. Also 'refresh musicwright-game'."
 ---
 
 # musicwright-game

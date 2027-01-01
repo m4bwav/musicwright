@@ -21,3 +21,11 @@ Write an entry the moment a real signal happens: a user correction, the same err
 - Evidence: R-20261223-1, C-20261223-1
 - Scope: skill
 - Status: active · helpful 0 · harmful 0 · last_confirmed 2026-12-23
+
+### L-003 · 2027-01-01 · `compare-triggers-in-one-batch`: old and new description run side by side, nine runs each, before a wording is blamed
+- Trigger: T-20270101-1. Three runs each said the new description had broken trigger-1; the unchanged old one then passed 6 of 9 in one batch and 3 of 9 in the next. The same runs did catch a real loss: 3/3 against 0/4 once "or beat chart" was gone.
+- Hypothesis: on a question the model can answer from memory, loading the skill is close to a coin toss, so small samples swing.
+- Rule: after a description edit, run the cases whose words were touched on both versions at once. All against none is a finding; 2 against 1 is not. Never cut the phrase a trigger case leans on to save characters.
+- Evidence: T-20270101-1
+- Scope: skill
+- Status: active · helpful 0 · harmful 0 · last_confirmed 2027-01-01

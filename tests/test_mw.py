@@ -3788,6 +3788,9 @@ class Carry(unittest.TestCase):
         self.assertEqual(code, 0, d)
         h = json.loads(Path(d["handoff"]).read_text(encoding="utf-8"))
         self.assertEqual((h["music_at_s"], h["loop_s"], h["bleed_s"]), (1.0, 4.0, 0.5))
+        for part in ("enter", "loop", "demo"):  # 24-bit files carry a header that wave reads only from Python 3.12
+            ff("-i", d["files"][part], "-c:a", "pcm_s16le", self.dir / (part + "16.wav"))
+            d["files"][part] = self.dir / (part + "16.wav")
         for part in ("enter", "loop"):
             self.assertAlmostEqual(wav_seconds(d["files"][part]), 4.0, places=3)
         self.assertAlmostEqual(wav_seconds(d["files"]["demo"]), 1 + 1 + 4 + 4, places=2)  # tune, effect, first pass, one loop

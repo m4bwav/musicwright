@@ -8,6 +8,13 @@ Entry shape: `### T-YYYYMMDD-n · date · harness · env · passed/total`, then 
 
 ## Runs
 
+### T-20270101-1 · 2027-01-01 · headless claude -p --model sonnet, --plugin-dir, each run in an empty folder, other plugins installed · Windows 11 dev machine · triggers only
+- Description as released: trigger-3 3/3, trigger-6 (new) 3/3, trigger-1 3/9. Drafts close to it: trigger-4 3/3, trigger-2 1/1, decoy-1 and decoy-2 3/3 each (never this skill).
+- A draft without "or beat chart": trigger-3 0/4, against 3/3 for the old description.
+- trigger-1 (clicking loop) · weak before this change too: the old description passed 16 of 30 runs, batches of nine gave 6, 3 and 4; the drafts and the release together 11 of 37. In a miss the model answers from memory. Likely a little worse, not settled.
+- trigger-5 (NES channels) · weak before this change too: old 0/3, a draft 1/4. Same kind of miss.
+- led to: L-003, C-20270101-1. Action and outcome cases not run.
+
 ### T-20261102-2 · 2026-11-02 · headless claude -p (private eval harness run_evals.py, EVAL_MODE=baseline: fixtures-only folder with the files the prompt names under tests/fixtures, musicwright disabled and absent from every init) · Windows 11 dev machine · baseline only, three runs per action case
 - Baseline: action-1 0/3 (each run cut the loop with its own soundfile script and judged the seam by sample jumps).
 - led to: none
