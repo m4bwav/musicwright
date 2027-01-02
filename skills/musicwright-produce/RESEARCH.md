@@ -51,6 +51,7 @@ Best sources: standards bodies, platform help pages, ffmpeg docs; practitioner b
 ### R-20270102-2 · 2027-01-02 · ffmpeg's afftdn does nothing to noise louder than its floor, and tn=1 does not find the floor
 - Measured with ffmpeg 9.0.1. White noise at -35 dB: `nr=7:nf=-30` takes 7.0 dB off, the same with `tn=1` 0.3 dB. Hiss over 5 kHz mixed under the last 12 s of our own renders at -50, -42 or -34 dB, read in the quietest second, three runs of 12 mixes from 24 tracks: the old recipe (`nf=-50:tn=1`) 2.2, 1.5 and 2.5 dB less (0.1 at -34), the floor at the measured level plus 5 dB 6.9 dB less in every mix. Match of the band over 5 kHz to the clean track (12 mixes): 3.3 dB with hiss, 5.0 old, 7.1 new, better in all 12.
 - With noise of one colour `nf` at the noise's own level gives about four fifths of `nr`, 5 dB above it all of it.
+- Checked on 24 other tracks with white, pink, high-passed and narrow (7 to 9 kHz) hiss: 7.0, 6.8, 7.0 and 3.1 dB less, and every mix closer to the clean track. With the level + 12 the narrow hiss went down 6.6 dB; broad hiss gained nothing more and came out 1 dB or so less close.
 - The filter answers 25 ms late at every sample rate and drops as much at the end.
 - Track: testing
 - Sources: local runs on 2027-01-02; the question came from Jay Rose, *Audio Postproduction for Film and Video* (two gentle passes instead of one; tested on speech in voicewright)
