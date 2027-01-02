@@ -99,8 +99,11 @@ python mw.py join first.wav m3.flac --lengths 34,12 --xfade 2 --fade-out 1.5 --o
 - Web video dialogue sits around -16 to -20 LUFS short-term.
 - `mw.py duck` defaults: threshold 0.03, ratio 4, attack 40 ms, release 500 ms. Raise the ratio
   for a deeper duck.
-- A voice lost under the music: dip the music, leave the voice. `--carve 9` (or up to 15) takes that
-  many dB out around 1.7 kHz, 1.5 octaves wide, while someone speaks, on top of the duck. On loud music
+- A voice lost under the music: dip the music, leave the voice. `--carve 9` (or up to 15) takes up
+  to that many dB out around 1.7 kHz, 1.5 octaves wide, while someone speaks, on top of the duck
+  (about 6 of 9 dB over a spoken line, since the dip eases between words). Give it the clean voice
+  as `--under`: steady noise in that track holds the dip open in the pauses, by about 1 dB at
+  -50 dBFS of noise, 3 at -45 and 5 at -40. On loud music
   a speech recogniser missed 20 % of the words after the plain duck, 13 % with 9 dB and 9 % with 15,
   for under 1 dB of music; that is worth about 2 and 4 dB of turning down, so it does not replace the
   duck. A dip half an octave wide gives half of it, one at 500 Hz little (R-20270102-1). Listen to the
