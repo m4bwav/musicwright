@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.7.0 (2027-01-02)
+
+- `mw.py duck --carve DB` dips the music around 1.7 kHz while somebody speaks and lets it back in the pauses, on top of the duck. On loud music a speech recogniser missed 20 % of the words after the plain duck, 13 % with `--carve 9` and 9 % with `--carve 15`, for under 1 dB of music. People were not asked.
+
 ## 0.6.0 (2027-01-02)
 
 - `mw.py mixcheck` measures left against right (`stereo.lean_db`, `lean_bands_db`) and flags LEAN: one side more than 2 dB louder, or one band more than 5 dB. 84 of 338 AI renders do that, and 6 of 350 released tracks. It takes about two seconds longer for a song.

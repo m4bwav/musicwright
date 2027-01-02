@@ -99,6 +99,12 @@ python mw.py join first.wav m3.flac --lengths 34,12 --xfade 2 --fade-out 1.5 --o
 - Web video dialogue sits around -16 to -20 LUFS short-term.
 - `mw.py duck` defaults: threshold 0.03, ratio 4, attack 40 ms, release 500 ms. Raise the ratio
   for a deeper duck.
+- A voice lost under the music: dip the music, leave the voice. `--carve 9` (or up to 15) takes that
+  many dB out around 1.7 kHz, 1.5 octaves wide, while someone speaks, on top of the duck. On loud music
+  a speech recogniser missed 20 % of the words after the plain duck, 13 % with 9 dB and 9 % with 15,
+  for under 1 dB of music; that is worth about 2 and 4 dB of turning down, so it does not replace the
+  duck. A dip half an octave wide gives half of it, one at 500 Hz little (R-20270102-1). Listen to the
+  music in the dip: nobody has judged how it sounds.
 - Music under a line ruins pitch tracking of that line: measure or tune voices alone.
 - Keep the foreground steady under dialogue: a sudden burst at 2-5 kHz pushes the voice back and
   the ear is slow to settle again (after Oltheten, *Mixing With Impact* 5.4). Check every cue that
@@ -109,7 +115,7 @@ python mw.py join first.wav m3.flac --lengths 34,12 --xfade 2 --fade-out 1.5 --o
   plain take got in the way clearly less on one, the worded take slightly less on the other. Listen
   with the voice in. Voice-over needs the strictest treatment, with no lips to help (Karlin and
   Wright ch. 10).
-- Sort lines into critical (story, instructions, anything the player must hear) and background (barks, crowd chatter). Duck only under critical lines; a narrow cut on the music around 1.7-3 kHz while they play can clear the words without a big level drop (Zdanowicz and Bambrick, book rule, unverified).
+- Sort lines into critical (story, instructions, anything the player must hear) and background (barks, crowd chatter). Duck only under critical lines (Zdanowicz and Bambrick).
 - Too low also fails: music needs enough level to do its job. After `duck`, check `mw.py preview
   --as phone` and `--as quiet` copies of the mix, and ask whether the words are clear and the music
   still works (Karlin and Wright ch. 19).

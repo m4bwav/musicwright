@@ -49,6 +49,15 @@ Best sources: practitioner scoring texts, delivery specs, tool docs. Noisy: SEO 
 
 Newest first. `Track` is subject, tooling, practice, or testing.
 
+### R-20270102-1 · 2027-01-02 · Dipping the music's speech band: worth 2 to 4 dB, if the dip is wide enough
+- Finding: two books say to dip the music (1.5 to 2 kHz, or 1.7 to 3 kHz) before touching the voice. Tried on 160 lines of read speech (LibriSpeech, 25 readers) over 153 generated and released tracks, the music 9 dB louder than the voice, each version brought back to the same music loudness (BS.1770 weighting). Words missed by Whisper small.en: untouched 33.9 %; music down 2, 4, 6 dB: 24.6, 18.7, 13.1 %; a 9 dB dip 1.5 octaves wide at 500 Hz 30.8 %, 1 kHz 27.5 %, 1.7 kHz 24.1 %, 2.4 kHz 23.2 %, 3.5 kHz 25.4 %; at 1.7 kHz 6 dB deep 27.6 %, 15 dB deep 19.1 %; half an octave wide 28.8 %, three octaves wide 21.9 %. The dip alone makes the music about 1 dB quieter at 9 dB and 2 dB at 15 dB.
+- The command itself, on 120 new pairs, the music 14 dB over the voice before the duck: words missed 20.2 % with the default duck, 13.0 % with `--carve 9` and 9.4 % with `--carve 15`, while the music lost 0.6 and 0.9 dB. Turning the ducked music down 2 and 4 dB gave 14.2 and 11.6 %; `--ratio 8` 17.1 % for 0.8 dB.
+- Limits: a recogniser, not people; read English, one voice at a time; nobody has listened to how the dipped music sounds.
+- Track: subject, testing
+- Sources: Jay Rose, *Producing Great Sound for Film and Video*, 4th ed. (2014), ch. 16 and 17; Zdanowicz and Bambrick, *The Game Audio Strategy Guide* (2020), ch. 8; https://www.openslr.org/31/
+- Magnitude: 1
+- Applied: C-20270102-1
+
 ### R-20261223-3 · 2026-12-23 · Practice and delivery: nothing new
 - Finding: the MCP registry (score, soundtrack), new skills on GitHub and Hacker News since 2026-11-20: nothing beyond this unit. Netflix has moved its sound specification to a site that builds its pages in the browser and could not be read, so no delivery number was checked again. Reddit's feeds answered 404.
 - Track: practice, tooling
