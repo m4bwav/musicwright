@@ -53,6 +53,7 @@ Best sources: standards bodies, platform help pages, ffmpeg docs; practitioner b
 - Measured with the released form of `mixcheck`: right minus left over the active seconds. 338 renders and layered mixes of ACE-Step 1.5 and MiniMax Music 3 against 350 released stereo tracks (two draws of 150 and 200; the limits were set on the first): over 2 dB in 50 against 2, and otherwise over 5 dB in one band in 34 against 4. Some renders are in the set twice, in two formats.
 - The cure depends on the cause. Turning the louder side down brought ten real cases to 0.0 dB, but where one part leaned the other bands went over to the other side (one file from -9.5 and +4.3 dB to -2.4 and +11.4). So `edit --lean auto` warns there and the flag says re-roll; 18 of the 50 were whole mixes that lean.
 - Not built: a flag for the spread. The share of energy at the middle, between and at the edges was the same in renders and in released music (edges 7% in the median of both; a prototype on the first 320 files).
+- Second check, by a separate program (FFT per second) on 80 other released tracks and 24 film scores: never more than 0.1 dB apart for the whole. It found two faults, mended with a test: a side that rests for a while was averaged over its playing seconds only (1.8 where 4.8 dB was right), and `edit --lean auto --start` measured the whole file instead of the part that is kept.
 - Track: testing
 - Sources: the book, by chapter; local runs on 2027-01-02
 - Magnitude: 0.3

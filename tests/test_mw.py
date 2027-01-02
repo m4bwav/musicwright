@@ -2107,6 +2107,17 @@ class MixCheck(unittest.TestCase):
             code, d = run("edit", src, "--lean", value, "--out", TMP / "audio" / "no.wav")
             self.assertNotEqual(code, 0, (value, d))
 
+    def test_lean_when_a_side_rests_or_changes(self):
+        tone = "0.3*sin(2*PI*440*t)"
+        rest = stereo(f"{tone}*gte(t\\,3)", tone, "rest.wav")  # the left side is silent for the first half
+        self.assertAlmostEqual(self.check(rest)[0]["stereo"]["lean_db"], 3.0, delta=0.1)
+        swap = stereo(f"{tone}*(1-0.5*lt(t\\,3))", f"{tone}*(1-0.5*gte(t\\,3))", "swap.wav")
+        self.assertAlmostEqual(self.check(swap)[0]["stereo"]["lean_db"], 0.0, delta=0.1)
+        for part, lean in ((("--end", "3"), 6.0), (("--start", "3"), -6.0)):
+            code, d = run("edit", swap, *part, "--lean", "auto", "--out", TMP / "audio" / "part.wav")
+            self.assertEqual((code, d["lean_removed_db"]), (0, lean), d)
+            self.assertAlmostEqual(self.check(TMP / "audio" / "part.wav")[0]["stereo"]["lean_db"], 0.0, delta=0.1)
+
     def test_mono_loss_and_wide_lows(self):
         inph, anti, low = self.check(self.inphase, self.antiphase, self.lowwide)
         self.assertGreater(inph["stereo"]["correlation"], 0.95)

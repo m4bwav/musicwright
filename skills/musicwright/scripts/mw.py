@@ -656,7 +656,11 @@ def cmd_edit(a):
             raise MwError("--lean needs a stereo file")
         try:
             if a.lean == "auto":
-                seen = mixcheck_of(src)["stereo"]
+                seen = mixcheck_of(src)["stereo"] if whole and not start else None
+                if seen is None:  # the part that is kept may lean another way than the whole file
+                    with tempfile.TemporaryDirectory(prefix="mw_lean_") as t:
+                        ffmpeg(["-y", "-i", str(src), "-af", ",".join(f), "-c:a", "pcm_f32le", str(Path(t) / "part.wav")])
+                        seen = mixcheck_of(Path(t) / "part.wav")["stereo"]
                 lean = seen["lean_db"]
                 if abs(lean) > LEAN_DB and lean_pullers(lean, seen["lean_bands_db"]):
                     warn.append("one part leans and not the whole mix, so " + ", ".join(lean_pullers(lean, seen["lean_bands_db"]))
@@ -2010,7 +2014,9 @@ LEAN_DB, LEAN_BAND_DB = 2.0, 5.0
 
 def lean_of(s, act):
     """Right minus left in dB over the active seconds, whole and per band; a band too faint to hear is None."""
-    lvl = {k: (pmean([s["L" + k][i] for i in act]), pmean([s["R" + k][i] for i in act])) for k, _, _ in SIDES}
+    def mean(key):  # a side that is silent for a while counts as silent there, so not pmean
+        return 10 * math.log10(sum(10 ** (s[key][i] / 10) for i in act) / len(act) + 1e-12)
+    lvl = {k: (mean("L" + k), mean("R" + k)) for k, _, _ in SIDES}
     top = max(lvl["all"])
     out = {k: round(max(-60.0, min(60.0, r - x)), 1) if max(x, r) > top - 25 else None for k, (x, r) in lvl.items()}
     return out.pop("all"), out
