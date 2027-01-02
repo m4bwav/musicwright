@@ -2,6 +2,10 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.7.1 (2027-01-02)
+
+- musicwright-produce: the hiss recipe works on loud hiss too. The old one (`nf=-50:tn=1`) took 0 to 3 dB off hiss over -45 dB; with the floor read from the track it is 7 dB every time.
+
 ## 0.7.0 (2027-01-02)
 
 - `mw.py duck --carve DB` dips the music around 1.7 kHz while somebody speaks and lets it back in the pauses, on top of the duck. On loud music a speech recogniser missed 20 % of the words after the plain duck, 13 % with `--carve 9` and 9 % with `--carve 15`, for under 1 dB of music. People were not asked.

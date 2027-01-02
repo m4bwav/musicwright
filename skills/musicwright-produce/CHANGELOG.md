@@ -5,6 +5,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20270102-2 · 2027-01-02 · The hiss recipe reads its noise floor from the track (0.7.1)
+- because: R-20270102-2
+- files: references/mixing.md (AI renders, the hiss row)
+- The row named a fixed floor and noise tracking. It had been tried at one hiss level, where it works.
+
 ### C-20270102-1 · 2027-01-02 · LEAN: one side louder than the other; order of work with stems (0.6.0)
 - because: R-20270102-1
 - files: SKILL.md (Step 1, one flag), references/mixing.md (AI renders, new section "Order of work with stems"), references/flags.md (one row), ../musicwright/scripts/mw.py (`lean_of`, `lean_pullers`, `edit --lean`), ../musicwright/references/cli.md, tests/test_mw.py
