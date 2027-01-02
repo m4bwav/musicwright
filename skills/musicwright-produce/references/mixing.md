@@ -93,6 +93,7 @@ Oltheten, *Mixing With Impact* (2018) and DeSantis, *Making Music* (2015).
 | LOW-WIDE | `mw.py monobass` (below) |
 | MONO-LOSS | the mix plays quieter and thinner on a phone or a mono speaker: check with `mw.py preview --as phone`; re-roll if it must work there |
 | OVER-LIMITED | master to the preset without more limiting; a normalising service only turns a louder master down, but some players do not normalise, so confirm the destination |
+| LEAN | one side is louder, or one bright or low part sits alone there. With stems, pan that part nearer the middle or give it an answer opposite. Without: `mw.py edit in.wav --lean auto --out out.wav` turns the louder side down when the whole mix leans; when mixcheck says "re-roll", one part leans and evening the sides pushes the others over |
 | BELOW-RANGE on a solo brief | a drone or bass the instrument cannot play: re-roll the seed |
 | hiss or "radio static" in the highs (users report it on Suno v6 renders) | a light FFT denoise before mastering: `ffmpeg -i in.wav -af "afftdn=nr=7:nf=-50:tn=1" out.wav` (about 7 dB at most, noise floor tracked); on a sine plus 5 kHz+ pink noise it took the band from -55.9 to -60.9 dB and left the tone at -21.2/-21.3 dB; listen for swirly artefacts and back off `nr` if they appear |
 | a louder take keeps winning | rank on `mw.py preview` copies |
@@ -104,6 +105,16 @@ On four real renders with wide lows the low-end correlation went from -0.46, -0.
 afterwards, which is what a mono speaker would play anyway. A crossover can colour the sound near
 the split, and side changes shift the apparent balance, so have a listener compare result and input
 on `preview` copies (Senior ch. 19).
+
+## Order of work with stems
+
+Izhaki, *Mixing Audio*, 4th ed. (2024), ch. 4, 13, 15 and 17; book rules, not tested here.
+
+1. Fullest section first: a verse mixed first leaves no room for the chorus. Set the loudest part about 6 dB under full and the others against it, most important first.
+2. Level, pan, filters and compression come before delay and reverb; go round twice, coarse and then fine, since each new part changes the ones before.
+3. Find a part's level from both ends: up from silence until it is right, down from too loud until it is right. More than about 6 dB between the two means the part is uneven: ride it (`--automate`) or compress it, then place it.
+4. A lead hidden behind a rival: a small boost on one and the same cut on the other, rather than one large boost.
+5. EQ that keeps rumble from driving a compressor goes before it, every other EQ after.
 
 ## Arrangement density
 

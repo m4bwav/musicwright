@@ -2,6 +2,12 @@
 
 Plugin versions. Reasoned changes per skill are in each `skills/<name>/CHANGELOG.md`.
 
+## 0.6.0 (2027-01-02)
+
+- `mw.py mixcheck` measures left against right (`stereo.lean_db`, `lean_bands_db`) and flags LEAN: one side more than 2 dB louder, or one band more than 5 dB. 84 of 338 AI renders do that, and 6 of 350 released tracks. It takes about two seconds longer for a song.
+- `mw.py edit --lean auto` turns the louder side down when the whole mix leans, and warns when it is one part only, where that would push the others over to the other side. With `--start` or `--end` it measures the part that is kept.
+- musicwright-produce: the order of work for a mix from stems.
+
 ## 0.5.1 (2027-01-01)
 
 - `mw.py seam --bars N` also reads the level change at every bar line inside the loop (`bar_lines`). A seam that changes no more than the others do is the piece's own downbeat, not a bad cut. The verdict itself is unchanged.
