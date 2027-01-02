@@ -1835,6 +1835,23 @@ class Duck(unittest.TestCase):
         self.assertLess(mean_volume(stem, 5, 7, "highpass=f=2000,highpass=f=2000"), -60)  # no key in the stem
         self.assertLess(mean_volume(stem, 5, 7), mean_volume(stem, 1, 3) - 3)  # but the music still ducks
 
+    def test_carve_dips_the_speech_band_under_the_key_and_nowhere_else(self):
+        hiss = lavfi(f"anoisesrc=r={RATE}:c=pink:a=0.3:d=10:s=3", TMP / "audio" / "hiss.wav")
+        band = {f: f"bandpass=f={f}:t=o:w=0.2,bandpass=f={f}:t=o:w=0.2" for f in (200, 1700, 8000)}
+        for carve, at in ((0, 0), (9, -8.7), (15, -14.2)):
+            dst = TMP / f"carve{carve}.wav"
+            code, d = run("duck", hiss, "--under", FX["key"], "--ratio", "1", "--carve", str(carve), "--stem", "--out", dst)
+            self.assertEqual((code, d.get("settings", {}).get("carve_db")), (0, carve), d)
+            for f, want in ((200, 0), (1700, at), (8000, 0)):
+                got = mean_volume(dst, 5, 7, band[f]) - mean_volume(hiss, 5, 7, band[f])
+                self.assertAlmostEqual(got, want, delta=1.0, msg=(carve, f))
+                self.assertAlmostEqual(mean_volume(dst, 1, 3, band[f]), mean_volume(hiss, 1, 3, band[f]), delta=0.2, msg=(carve, f))  # silence: untouched
+            self.assertEqual(frames_of(dst), 10 * RATE)
+        for bad in ("-1", "25", "nan"):
+            code, d = run("duck", hiss, "--under", FX["key"], f"--carve={bad}", "--out", TMP / "no.wav")
+            self.assertEqual((code == 0, d["ok"]), (False, False), bad)
+            self.assertIn("0 to 24", d["error"])
+
     def test_the_end_of_the_music_is_not_lost(self):
         # sidechaincompress stops with either side and drops what it holds of the other: a second or so of a FLAC, another amount in each run
         music, quiet = TMP / "audio" / "bed.flac", lavfi(f"anullsrc=r={RATE}:cl=mono:d=12", TMP / "audio" / "quiet.wav")
