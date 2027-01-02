@@ -4,6 +4,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
+### C-20270102-1 · 2027-01-02 · `duck --carve`: dip the speech band of the music, with what it is worth
+- because: R-20270102-1 (Jay Rose, *Producing Great Sound for Film and Video*); the page had the rule as unverified, with a narrow dip, which buys little
+- files: references/spotting.md (Ducking), SKILL.md (Step 4), hub scripts/mw.py (`duck --carve`), hub references/cli.md
+- The dip comes and goes with the voice; in the pauses the music is untouched.
+
 ### C-20261223-2 · 2026-12-23 · Movements 12 to 15 s longer than their slots; hits land where the page says
 - because: L-score-tail-pad, R-20261223-2
 - files: SKILL.md (Steps 2, 3 and 4), references/spotting.md (Movements)

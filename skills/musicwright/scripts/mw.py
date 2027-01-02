@@ -65,7 +65,7 @@ import comfy_queue as cq  # noqa: E402  (same folder; stdlib only)
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -1086,6 +1086,9 @@ def cmd_loop(a):
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".m4v", ".webm")
 
 
+CARVE_HZ = 1700  # where a dip in the music frees most words (R-20270102-1 in musicwright-score)
+
+
 def cmd_duck(a):
     music = need_file(a.music)
     under = need_file(a.under)
@@ -1100,12 +1103,22 @@ def cmd_duck(a):
     remux = has_video and not a.stem and ext in VIDEO_EXT
     if has_video and not a.stem and not remux and ext not in AUDIO_EXT:
         raise MwError(f"cannot copy the picture into {ext or 'a file with no ending'}; use {', '.join(VIDEO_EXT)}, or an audio ending for the sound alone")
-    g = a.music_gain
+    g, carve = a.music_gain, a.carve
+    if not 0 <= carve <= 24:
+        raise MwError("--carve is how far to dip the speech band, 0 to 24 dB (9 to 15 is usual)")
     # sidechaincompress stops when either side ends and drops what the other still holds, a second or so of a FLAC. So both sides are
     # padded with silence, and a muted copy of the music ends the result at the music's last sample
     key = "[1:a]aresample=48000,apad[sc]" if a.stem else "[1:a]aresample=48000,asplit=2[sc0][keep];[sc0]apad[sc]"
-    fc = (f"[0:a]volume={g}dB,aresample=48000,asplit=2[m0][m1];[m0]apad[mu];[m1]volume=0[len];{key};"
-          f"[mu][sc]sidechaincompress=threshold={a.threshold}:ratio={a.ratio}:attack={a.attack}:release={a.release}[c];"
+    times = f"attack={a.attack}:release={a.release}"
+    dip = ""
+    if carve:  # the dipped music plus what the dip took out is the music again; speech shuts that second part, silence lets it back in
+        q = 0.92  # 1.5 octaves
+        dip = (f"[sc]asplit=2[sc][scb];[mu]asplit=2[mu1][mu2];[mu1]equalizer=f={CARVE_HZ}:t=q:w={q}:g={-carve}[dipped];"
+               f"[mu2]bandpass=f={CARVE_HZ}:t=q:w={q * 10 ** (-carve / 40)},volume={1 - 10 ** (-carve / 20)}[took];"
+               f"[took][scb]sidechaincompress=threshold={max(a.threshold * 0.15, 0.001)}:ratio=20:{times}[back];"
+               "[dipped][back]amix=inputs=2:normalize=0[mu];")
+    fc = (f"[0:a]volume={g}dB,aresample=48000,asplit=2[m0][m1];[m0]apad[mu];[m1]volume=0[len];{key};{dip}"
+          f"[mu][sc]sidechaincompress=threshold={a.threshold}:ratio={a.ratio}:{times}[c];"
           "[len][c]amix=inputs=2:normalize=0:duration=first[d]")
     if not a.stem:
         fc += ";[d][keep]amix=inputs=2:normalize=0:duration=longest[o]"
@@ -1122,7 +1135,7 @@ def cmd_duck(a):
     return {"ok": True, "out": str(dst.resolve()),
             "returns": "the ducked music alone, at the music's length" if a.stem else ("the video with the ducked mix" if remux else "the ducked music mixed with the key"),
             "duration_s": probe(dst)["duration_s"], "remuxed_video": remux,
-            "settings": {"music_gain_db": g, "threshold": a.threshold, "ratio": a.ratio, "attack_ms": a.attack, "release_ms": a.release},
+            "settings": {"music_gain_db": g, "threshold": a.threshold, "ratio": a.ratio, "attack_ms": a.attack, "release_ms": a.release, "carve_db": carve},
             "next": "run measure on the result and master it to the destination preset"}
 
 
@@ -4411,6 +4424,7 @@ def build_parser():
     s.add_argument("--ratio", type=float, default=4)
     s.add_argument("--attack", type=float, default=40)
     s.add_argument("--release", type=float, default=500)
+    s.add_argument("--carve", type=float, default=0.0, metavar="DB", help="also dip the music around 1.7 kHz by DB while the key sounds")
     s.add_argument("--stem", action="store_true", help="write the ducked music alone (its own length), not the mix")
     s.set_defaults(fn=cmd_duck)
 

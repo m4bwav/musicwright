@@ -67,7 +67,7 @@ let the director listen (on an askwright page when `mw.py doctor` reports `askwr
 - Dialogue: duck the music 6-12 dB while people speak (attack 30-80 ms, release 250-700 ms):
   `mw.py duck out/score.wav --under <video or dialogue> --out <out.mp4 or out.wav>`. When `--out`
   ends in .mp4, .mov, .mkv, .m4v or .webm the picture is copied and gets the mix as its sound. Tune
-  by ear; no standard depth exists.
+  by ear; no standard depth exists. Words still lost: `--carve 9` dips the music where speech sits.
 - Too low also fails: make `mw.py preview --as phone` and `--as quiet` copies of the mix and ask the
   director whether the words are clear and the music still does its job.
 - Master the final mix (or the music stem, if a film plugin mixes) to `web-video` (-16 LUFS,
