@@ -16,6 +16,7 @@ threshold sits where a minority fires; they are heuristics, not verdicts.
 | BRIGHT | 2-5 kHz against 200 Hz-2 kHz above -10 dB for half the playing time | 5/78 | a fatigue pointer, not a harshness test: in a blind matched pair (one caption and seed at cfg 9 and 4.5) the take at -7.6 was heard as slightly harder to listen to and neither as harsh; the one render a listener once called harsh read -19.8 and did not fire; flute leads fire it |
 | MONO-LOSS | more side than mid energy (correlation under 0), so mono loses over 3 dB | 13/78 | real: one render loses 10 LU folded, confirmed with `aphasemeter` |
 | LOW-WIDE | correlation under 0.7 below 120 Hz | 14/78 | fixed by `monobass` |
+| LEAN | one side more than 2 dB louder over the file, or even as a whole and one band (under 250, to 2k, to 6k, above) more than 5 dB louder on one side; bands 25 dB under the whole are left out | whole 50/338, band 34/338 (other takes than the 78, some in two formats) | released music: 2/350 and 4/350. In 32 of the 50 one part leaned and not the mix. Not judged by ear: an intended duet fires it |
 | BELOW-RANGE | with `--lowest NOTE`: energy a whole tone under the note above -15 dB against the whole | 1/3 flute solos | the take a listener rejected for "bass a flute can't make" read -4.0; the two kept takes -25.1 and -33.3 |
 
 Not built: sibilance spikes (no vocal material) and a codec-ceiling check (the

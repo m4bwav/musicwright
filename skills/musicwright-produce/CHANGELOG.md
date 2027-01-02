@@ -5,6 +5,11 @@ Every change to [SKILL.md](SKILL.md) and its companions, newest first, each with
 Entry shape: `### C-YYYYMMDD-n · date · one-line summary`, then `because:` (IDs or "user request"), `files:` (file and section), and a sentence on what changed. Cite section headings, not line numbers.
 
 
+### C-20270102-1 · 2027-01-02 · LEAN: one side louder than the other; order of work with stems (0.6.0)
+- because: R-20270102-1
+- files: SKILL.md (Step 1, one flag), references/mixing.md (AI renders, new section "Order of work with stems"), references/flags.md (one row), ../musicwright/scripts/mw.py (`lean_of`, `lean_pullers`, `edit --lean`), ../musicwright/references/cli.md, tests/test_mw.py
+- The order of work is a book rule without a test. Description unchanged; evals not re-run.
+
 ### C-20261223-1 · 2026-12-23 · master applies one gain; when loudnorm goes dynamic; loop tags and OGG length in ffmpeg
 - because: R-20261223-1, R-20261223-2, R-20261223-3, musicwright:C-20261223-1
 - files: SKILL.md (Step 3), references/loudness.md (loudnorm details), references/ffmpeg.md (two-pass recipe, silence strip, cutting an M4A, ducking, shell loops, OGG length, Tagging)

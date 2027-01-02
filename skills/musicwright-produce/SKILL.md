@@ -19,7 +19,8 @@ says whether they will beat. A `KEY-AMBIGUOUS` flag (`key_margin` under 0.05) me
 
 `mw.py mixcheck <files>` measures what a mix engineer listens for: each band's level against the
 whole, peak-to-loudness ratio (PLR), a loudness contour, stereo correlation, the mono-fold loss
-and how wide the lows are. It flags OVER-LIMITED, FLAT, MUDDY, BRIGHT, MONO-LOSS and LOW-WIDE,
+and how wide the lows are. It flags OVER-LIMITED, FLAT, MUDDY, BRIGHT, MONO-LOSS, LOW-WIDE
+and LEAN (one side louder, whole or in one band),
 and BELOW-RANGE with `--lowest C4` when the brief names a solo instrument. Flags say what to listen
 for, not whether it is good; how often each fired on 78 real AI renders is in
 [references/mixing.md](references/mixing.md). `mw.py compare take.wav ref.wav` sets a take beside

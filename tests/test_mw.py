@@ -2077,6 +2077,36 @@ class MixCheck(unittest.TestCase):
         self.assertAlmostEqual(row["lufs_i"], m["lufs_i"], delta=0.3)
         self.assertAlmostEqual(row["true_peak_dbtp"], m["true_peak_dbtp"], delta=0.3)
 
+    def test_a_mix_that_leans_to_one_side(self):
+        s = "sin(2*PI*{}*t)"
+        left = stereo("0.5*" + s.format(440), "0.2*" + s.format(300), "left.wav")
+        hat = stereo(f"0.3*{s.format(440)}", f"0.3*{s.format(440)}+0.06*{s.format(9000)}", "hat.wav")
+        faint = stereo(f"0.3*{s.format(440)}", f"0.3*{s.format(440)}+0.006*{s.format(9000)}", "faint.wav")
+        near = stereo("0.3*" + s.format(440), "0.25*" + s.format(440), "near.wav")
+        one = stereo("0.3*" + s.format(440), "0", "one.wav")
+        rows = self.check(left, hat, faint, near, one, self.inphase)
+        self.assertEqual(["LEAN" in flag_codes(r) for r in rows], [True, True, False, False, True, False])
+        self.assertAlmostEqual(rows[0]["stereo"]["lean_db"], -8.0, delta=0.1)
+        self.assertIn("left side is 8.0 dB louder", next(f["says"] for f in rows[0]["flags"] if f["code"] == "LEAN"))
+        self.assertIn("6000-24000 Hz", next(f["says"] for f in rows[1]["flags"] if f["code"] == "LEAN"))
+        self.assertIsNone(rows[2]["stereo"]["lean_bands_db"]["high"])
+        self.assertEqual((rows[4]["stereo"]["lean_db"], rows[5]["stereo"]["lean_db"]), (-60.0, 0.0))
+        code, d = run("edit", left, "--lean", "auto", "--out", TMP / "audio" / "evened.wav")
+        self.assertEqual((code, d["lean_removed_db"]), (0, -8.0), d)
+        self.assertIn("low now lean the other way", " ".join(d["warnings"]))
+        self.assertIn("re-roll", next(f["try"] for f in rows[0]["flags"] if f["code"] == "LEAN"))
+        whole = stereo(f"0.5*{s.format(440)}+0.2*{s.format(90)}", f"0.3*{s.format(440)}+0.12*{s.format(90)}", "whole.wav")
+        self.assertIn("--lean auto", next(f["try"] for f in self.check(whole)[0]["flags"] if f["code"] == "LEAN"))
+        code, d = run("edit", whole, "--lean", "auto", "--out", TMP / "audio" / "whole_even.wav")
+        self.assertEqual((code, d["lean_removed_db"], d["warnings"]), (0, -4.4, []), d)
+        self.assertAlmostEqual(self.check(TMP / "audio" / "evened.wav")[0]["stereo"]["lean_db"], 0.0, delta=0.1)
+        code, d = run("edit", hat, "--lean", "3", "--out", TMP / "audio" / "turned.wav")
+        self.assertAlmostEqual(self.check(TMP / "audio" / "turned.wav")[0]["stereo"]["lean_db"], self.check(hat)[0]["stereo"]["lean_db"] - 3, delta=0.15)
+        mono = lavfi(f"aevalsrc='0.3*sin(2*PI*440*t)':s={RATE}:d=3", TMP / "audio" / "leanmono.wav")
+        for src, value in ((one, "auto"), (mono, "auto"), (left, "nan"), (left, "x"), (left, "20")):
+            code, d = run("edit", src, "--lean", value, "--out", TMP / "audio" / "no.wav")
+            self.assertNotEqual(code, 0, (value, d))
+
     def test_mono_loss_and_wide_lows(self):
         inph, anti, low = self.check(self.inphase, self.antiphase, self.lowwide)
         self.assertGreater(inph["stereo"]["correlation"], 0.95)

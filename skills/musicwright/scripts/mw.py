@@ -65,7 +65,7 @@ import comfy_queue as cq  # noqa: E402  (same folder; stdlib only)
 import notation  # noqa: E402  (same folder; stdlib only)
 import promptlint  # noqa: E402  (same folder; stdlib only)
 
-VERSION = "0.5.1"
+VERSION = "0.6.0"
 HERE = Path(__file__).resolve().parent
 REFS = HERE.parent / "references"
 NODES = HERE.parent / "comfy_nodes" / "musicwright_nodes"
@@ -650,6 +650,25 @@ def cmd_edit(a):
     end = min(end, dur)
     length = end - start
     f = [f"atrim=start={start}" + ("" if whole else f":end={end}"), "asetpts=PTS-STARTPTS"]
+    lean = None
+    if a.lean is not None:
+        if (probe(src).get("channels") or 0) != 2:
+            raise MwError("--lean needs a stereo file")
+        try:
+            if a.lean == "auto":
+                seen = mixcheck_of(src)["stereo"]
+                lean = seen["lean_db"]
+                if abs(lean) > LEAN_DB and lean_pullers(lean, seen["lean_bands_db"]):
+                    warn.append("one part leans and not the whole mix, so " + ", ".join(lean_pullers(lean, seen["lean_bands_db"]))
+                                + " now lean the other way; pan that part in the stems, or re-roll")
+            else:
+                lean = float(a.lean)
+        except ValueError:
+            raise MwError("--lean takes auto, or the lean in dB as mixcheck prints it (right louder is positive)")
+        if not abs(lean) <= 12:
+            raise MwError(f"a lean of {lean:g} dB is no balance fault: one side is nearly or wholly empty, or it is meant that way")
+        cut = 10 ** (-abs(lean) / 20)  # only the louder side is turned down, so no peak rises
+        f.append(f"pan=stereo|c0={cut if lean < 0 else 1:.6f}*c0|c1={cut if lean > 0 else 1:.6f}*c1")
     for flag, v in (("--fade-in", a.fade_in), ("--fade-out", a.fade_out)):
         if v and v > length + 0.02:
             warn.append(f"{flag} {v:g} is longer than the result ({length:.2f} s), so it was shortened to that")
@@ -663,7 +682,7 @@ def cmd_edit(a):
     ffmpeg(["-y", "-i", str(src), "-af", ",".join(f)] + extra + out_codec(dst) + [str(dst)])
     loop = keep_loop(src, dst, warn, start)
     return {"ok": True, "out": str(dst.resolve()), "length_s": round(length, 3), **{k: v for k, v in probe(dst).items()},
-            **({"loop_points": loop} if loop else {}), "warnings": warn}
+            **({"loop_points": loop} if loop else {}), **({"lean_removed_db": lean} if lean is not None else {}), "warnings": warn}
 
 
 def cmd_join(a):
@@ -1984,17 +2003,35 @@ def note_hz(name):
     return 440.0 * 2 ** ((notation.parse_pitch_name(name) - 69) / 12.0)
 
 
+# harvestwright: mixing-audio-concepts-practices-and-tools Izhaki, Mixing Audio 4th ed., ch. 7 tier A 2027-01-02
+SIDES = (("all", 0, 24000), ("low", 0, 250), ("lowmid", 250, 2000), ("highmid", 2000, 6000), ("high", 6000, 24000))
+LEAN_DB, LEAN_BAND_DB = 2.0, 5.0
+
+
+def lean_of(s, act):
+    """Right minus left in dB over the active seconds, whole and per band; a band too faint to hear is None."""
+    lvl = {k: (pmean([s["L" + k][i] for i in act]), pmean([s["R" + k][i] for i in act])) for k, _, _ in SIDES}
+    top = max(lvl["all"])
+    out = {k: round(max(-60.0, min(60.0, r - x)), 1) if max(x, r) > top - 25 else None for k, (x, r) in lvl.items()}
+    return out.pop("all"), out
+
+
+def lean_pullers(lean, bands):
+    """The bands that evening the whole file out would push over to the other side: then one part leans, not the mix."""
+    return [b for b, v in bands.items() if v is not None and abs(v - lean) > max(abs(v), LEAN_DB)]
+
+
 def mix_series(path, below_hz=None):
     """One ffmpeg pass: per-second RMS (dB) of the mid signal in each band, of mid and side (full and under
-    120 Hz), and short-term loudness every second, plus integrated loudness and true peak."""
+    120 Hz) and of each side (full and above 250 Hz), and short-term loudness every second, plus integrated loudness and true peak."""
     def band(lo, hi):
-        return f"highpass=f={lo},highpass=f={lo}," * (lo > 0) + f"lowpass=f={hi},lowpass=f={hi},"
+        return f"highpass=f={lo},highpass=f={lo}," * (lo > 0) + f"lowpass=f={hi},lowpass=f={hi}," * (hi < MIX_RATE / 2)
     chains = [(n, MID + band(lo, hi)) for n, lo, hi in MIX_BANDS]
     chains += [("body", MID + band(200, 2000)), ("M", MID), ("S", SIDE),
                ("Mlow", MID + band(0, 120)), ("Slow", SIDE + band(0, 120))]
     if below_hz:
         chains.append(("below", MID + band(0, round(below_hz, 1))))
-    n = len(chains) + 1
+    n = len(chains) + len(SIDES) + 1
     # loudness and true peak read the file as it is, like measure (each branch resamples, or the stereo layout
     # spreads back up the split and a mono file's true peak reads 3 dB low)
     fc = (f"[0:a]asplit[r][x];[r]aresample={MIX_RATE}[raw];[x]aresample={MIX_RATE},aformat=channel_layouts=stereo,asplit={n - 1}"
@@ -2002,6 +2039,9 @@ def mix_series(path, below_hz=None):
     for i, (name, pre) in enumerate(chains):
         fc += (f";[s{i}]{pre}asetnsamples=n={MIX_RATE},astats=metadata=1:reset=1:measure_perchannel=none:"
                f"measure_overall=RMS_level,ametadata@{name}=print:key=lavfi.astats.Overall.RMS_level,anullsink")
+    for i, (name, lo, hi) in enumerate(SIDES, len(chains)):  # left and right of the same stream
+        fc += (f";[s{i}]{band(lo, hi)}asetnsamples=n={MIX_RATE},astats=metadata=1:reset=1:measure_overall=none:measure_perchannel=RMS_level,"
+               f"ametadata@L{name}=print:key=lavfi.astats.1.RMS_level,ametadata@R{name}=print:key=lavfi.astats.2.RMS_level,anullsink")
     fc += ";[raw]ebur128=metadata=1:peak=true,ametadata@st=print:key=lavfi.r128.S"
     src = need_file(path)
     p = ffmpeg(["-nostdin", "-i", str(src), "-filter_complex", fc, "-f", "null", "-"], check=False)
@@ -2106,6 +2146,20 @@ def mixcheck_of(path, lowest=None):
     if c_low is not None and c_low < 0.7:
         flag("LOW-WIDE", f"below 120 Hz the channels disagree (correlation {round(c_low, 2)})",
              "mw.py monobass IN --out OUT folds the lows to mono and leaves the rest as it is")
+    lean, lean_bands = lean_of(s, act)
+    row["stereo"].update(lean_db=lean, lean_bands_db=lean_bands)
+    part = max((b for b in lean_bands if lean_bands[b] is not None), key=lambda b: abs(lean_bands[b]), default=None)
+    if lean is not None and abs(lean) > LEAN_DB:
+        alone = lean_pullers(lean, lean_bands)
+        flag("LEAN", f"the {'right' if lean > 0 else 'left'} side is {abs(lean)} dB louder over the whole file"
+             + (f", and most of it in {dict((k, f'{lo}-{hi} Hz') for k, lo, hi in SIDES)[part]}" if alone else ""),
+             "meant that way (a duet, a layered part)? leave it. With stems, pan the part that pulls nearer the middle or answer it on the "
+             "other side; without, " + ("re-roll: one part leans, and evening the sides would push the rest over to the other one" if alone else
+                                       "mw.py edit IN --lean auto --out OUT evens the sides (what sits in the middle moves a little too)"))
+    elif part and abs(lean_bands[part]) > LEAN_BAND_DB:
+        flag("LEAN", f"the sides are even as a whole, but {dict((k, f'{lo}-{hi} Hz') for k, lo, hi in SIDES)[part]} is {abs(lean_bands[part])} dB "
+             f"louder on the {'right' if lean_bands[part] > 0 else 'left'}: one bright or low part sits alone on that side",
+             "with stems, pan that part nearer the middle or give it an answer on the other side; a level change cannot mend it")
     if below:
         lvl = round(pmean([s["below"][i] for i in act]) - ref, 1)
         row["below_lowest"] = {"note": lowest, "under_hz": round(below, 1), "level_db": lvl}
@@ -4301,6 +4355,7 @@ def build_parser():
     s.add_argument("--fade-in", type=float)
     s.add_argument("--fade-out", type=float)
     s.add_argument("--rate", type=int)
+    s.add_argument("--lean", help="even out the two sides: auto, or the lean_db mixcheck printed; turns the louder side down")
     s.set_defaults(fn=cmd_edit)
 
     s = sub.add_parser("join", help="crossfade movements into one cue")
